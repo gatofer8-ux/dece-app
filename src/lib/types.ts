@@ -154,6 +154,8 @@ export interface InstitutionRow {
   zone_code?: string | null;
   district_code?: string | null;
   dece_code?: string | null;
+  report_numbering_mode?: string | null;
+  report_type_codes?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   geofence_radius_meters?: number | null;

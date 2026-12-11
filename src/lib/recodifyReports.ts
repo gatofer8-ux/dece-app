@@ -201,6 +201,27 @@ export function recodifyExistingReports(conn: Database.Database): void {
     }
   } catch {}
 
+  // Las instituciones con numeración propia por equipo y tipo de documento
+  // (024-CZ3-18D01-UER-DECE-IT-26/27) no usan el formato Mineduc-…: sus números
+  // se respetan tal como están y nunca se recodifican.
+  let teamInstitutions = new Set<string>();
+  try {
+    teamInstitutions = new Set(
+      (
+        conn
+          .prepare("SELECT id FROM institutions WHERE report_numbering_mode = 'EQUIPO_TIPO'")
+          .all() as { id: string }[]
+      ).map((r) => r.id)
+    );
+  } catch {
+    // Columna aún no migrada: todas las instituciones usan el formato Mineduc.
+  }
+  if (teamInstitutions.size > 0) {
+    for (let i = pendingReports.length - 1; i >= 0; i--) {
+      if (teamInstitutions.has(pendingReports[i].institution_id)) pendingReports.splice(i, 1);
+    }
+  }
+
   if (pendingReports.length === 0) return;
 
   // Ordenar todos los reportes pendientes por fecha cronológica para que el 001 sea el más antiguo

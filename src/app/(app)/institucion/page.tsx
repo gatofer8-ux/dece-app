@@ -4,11 +4,25 @@ import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import type { InstitutionRow } from "@/lib/types";
 import InstitutionSettingsForm from "./InstitutionSettingsForm";
+import ReportNumberingForm from "./ReportNumberingForm";
+import { getReportConfigParts } from "@/lib/reportNumberingShared";
 
 export default async function MiInstitucionPage() {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
   const institution = db.prepare("SELECT * FROM institutions WHERE id = ?").get(institutionId) as InstitutionRow;
+
+  const activeYear = db
+    .prepare("SELECT name FROM school_years WHERE institution_id = ? AND is_active = 1")
+    .get(institutionId) as { name: string } | undefined;
+  const numbering = getReportConfigParts(db, institutionId, null, activeYear?.name);
+  const lastNumbers: Record<string, number> = Object.fromEntries(
+    (
+      db
+        .prepare("SELECT type_code, last_number FROM report_type_sequences WHERE institution_id = ? AND school_year_code = ?")
+        .all(institutionId, numbering.schoolYearCode) as { type_code: string; last_number: number }[]
+    ).map((r) => [r.type_code, r.last_number])
+  );
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -26,6 +40,20 @@ export default async function MiInstitucionPage() {
         </div>
         <Link href="/institucion/formatos" className="btn-secondary text-xs">Configurar formato de la entrevista</Link>
       </section>
+
+      <ReportNumberingForm
+        mode={numbering.numberingMode}
+        codes={numbering.typeCodes}
+        lastNumbers={lastNumbers}
+        parts={{
+          mineduc: numbering.mineducCode,
+          zone: numbering.zoneCode,
+          district: numbering.districtCode,
+          institution: numbering.institutionCode,
+          dece: numbering.deceCode,
+          schoolYear: numbering.schoolYearCode,
+        }}
+      />
 
       <InstitutionSettingsForm institution={institution} />
     </div>

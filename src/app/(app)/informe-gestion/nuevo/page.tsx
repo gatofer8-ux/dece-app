@@ -35,6 +35,7 @@ export default async function NewAnnualReportPage() {
     userId: session.user.id,
     userName: sig.deceProfessional.fullName || session.user.name,
     schoolYearText: activeYear?.name,
+    reportType: "GESTION_ANUAL",
   });
 
   return (

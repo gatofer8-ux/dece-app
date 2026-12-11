@@ -36,6 +36,10 @@ export interface ReportConfigParts {
   deceCode: string;
   professionalCode: string;
   schoolYearCode: string;
+  /** PROFESIONAL (por defecto) o EQUIPO_TIPO. */
+  numberingMode: ReportNumberingMode;
+  /** Sigla de cada tipo de documento (solo se usa en EQUIPO_TIPO). */
+  typeCodes: Record<string, string>;
 }
 
 /**
@@ -182,6 +186,8 @@ export function getReportConfigParts(
   const deceCode = institution?.dece_code?.trim() || "DECE";
   const professionalCode = getProfessionalReportCode(userObj);
   const schoolYearCode = normalizeSchoolYearCode(schoolYearText);
+  const numberingMode = parseNumberingMode(institution?.report_numbering_mode);
+  const typeCodes = parseReportTypeCodes(institution?.report_type_codes);
 
   return {
     mineducCode,
@@ -191,6 +197,117 @@ export function getReportConfigParts(
     deceCode,
     professionalCode,
     schoolYearCode,
+    numberingMode,
+    typeCodes,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Numeración por equipo DECE y por tipo de documento (modo EQUIPO_TIPO)
+// Ej.: 024-CZ3-18D01-UER-DECE-IT-26/27
+// ---------------------------------------------------------------------------
+
+export type ReportNumberingMode = "PROFESIONAL" | "EQUIPO_TIPO";
+
+export function parseNumberingMode(raw?: string | null): ReportNumberingMode {
+  return raw === "EQUIPO_TIPO" ? "EQUIPO_TIPO" : "PROFESIONAL";
+}
+
+/**
+ * Tipos de documento que SADEX numera. La sigla por defecto es solo una
+ * sugerencia: cada institución la ajusta en "Mi institución".
+ */
+export const NUMBERED_REPORT_TYPES: ReadonlyArray<{ type: string; label: string; defaultCode: string }> = [
+  { type: "SITUACIONAL", label: "Informe técnico situacional", defaultCode: "IT" },
+  { type: "INFORME_TECNICO_ACOMPANAMIENTO", label: "Informe técnico de acompañamiento", defaultCode: "ITA" },
+  { type: "BIMENSUAL", label: "Informe bimensual de acompañamiento", defaultCode: "IB" },
+  { type: "CIERRE", label: "Informe técnico de cierre de caso", defaultCode: "ICC" },
+  { type: "VIOLENCIA", label: "Reporte de hecho de violencia", defaultCode: "RHV" },
+  { type: "INFORME_TALLER", label: "Informe de actividad / taller", defaultCode: "IA" },
+  { type: "GESTION_ANUAL", label: "Informe de gestión anual", defaultCode: "IGA" },
+];
+
+/** Normaliza una sigla de documento: mayúsculas, solo letras y números, máx. 6. */
+export function cleanTypeCode(raw?: string | null): string {
+  return (raw || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .slice(0, 6);
+}
+
+/** Lee el JSON de siglas de la institución y completa con las siglas por defecto. */
+export function parseReportTypeCodes(raw?: string | null): Record<string, string> {
+  let stored: Record<string, unknown> = {};
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) stored = parsed;
+    } catch {
+      stored = {};
+    }
+  }
+  const result: Record<string, string> = {};
+  for (const t of NUMBERED_REPORT_TYPES) {
+    const value = stored[t.type];
+    const code = cleanTypeCode(typeof value === "string" ? value : "");
+    result[t.type] = code || t.defaultCode;
+  }
+  return result;
+}
+
+/** Sigla del tipo de documento; para un tipo no catalogado usa el propio tipo. */
+export function reportTypeCode(reportType: string, typeCodes: Record<string, string>): string {
+  return typeCodes[reportType] || cleanTypeCode(reportType) || "DOC";
+}
+
+/** "2026/2027" -> "26/27" */
+export function shortSchoolYearCode(schoolYearCode: string): string {
+  const m = schoolYearCode.match(/(\d{4})\D+(\d{4})/);
+  return m ? `${m[1].slice(2)}/${m[2].slice(2)}` : schoolYearCode;
+}
+
+/** 024-CZ3-18D01-UER-DECE-IT-26/27 */
+export function buildTeamReportNumberString(parts: {
+  zone: string;
+  district: string;
+  institution: string;
+  dece: string;
+  typeCode: string;
+  schoolYear: string;
+  sequence: number;
+}): string {
+  return `${formatSequenceNumber(parts.sequence)}-${parts.zone}-${parts.district}-${parts.institution}-${parts.dece}-${parts.typeCode}-${shortSchoolYearCode(parts.schoolYear)}`;
+}
+
+/** Clave del año en dece_issued_reports para el modo EQUIPO_TIPO (cada sigla lleva su propio contador). */
+export function teamIssuedYearKey(schoolYearCode: string, typeCode: string): string {
+  return `${schoolYearCode}:${typeCode}`;
+}
+
+/** Arma el número de informe según el modo de numeración de la institución. */
+export function composeReportNumber(config: ReportConfigParts, reportType: string, sequence: number): string {
+  if (config.numberingMode === "EQUIPO_TIPO") {
+    return buildTeamReportNumberString({
+      zone: config.zoneCode,
+      district: config.districtCode,
+      institution: config.institutionCode,
+      dece: config.deceCode,
+      typeCode: reportTypeCode(reportType, config.typeCodes),
+      schoolYear: config.schoolYearCode,
+      sequence,
+    });
+  }
+  return buildReportNumberString({
+    mineduc: config.mineducCode,
+    zone: config.zoneCode,
+    district: config.districtCode,
+    institution: config.institutionCode,
+    dece: config.deceCode,
+    professional: config.professionalCode,
+    schoolYear: config.schoolYearCode,
+    sequence,
+  });
 }
 

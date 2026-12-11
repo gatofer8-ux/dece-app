@@ -29,6 +29,7 @@ export default async function NuevoInformeBimensualPage({ params }: { params: { 
     institutionId,
     schoolYearText,
     userId: session.user.id,
+    reportType: "BIMENSUAL",
   });
 
   const initials = getStudentInitials(student.full_name);

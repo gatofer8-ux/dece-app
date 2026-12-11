@@ -23,6 +23,7 @@ export default async function NuevoInformeSituacionalPage({ params }: { params: 
     userId: session.user.id,
     userName: session.user.name,
     schoolYearText: defaults?.schoolYearText,
+    reportType: "SITUACIONAL",
   });
 
   return (

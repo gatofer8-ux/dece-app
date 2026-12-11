@@ -26,6 +26,7 @@ export default async function NuevoInformeHechoViolenciaPage({ params }: { param
     institutionId,
     schoolYearText: activeYear?.name,
     userId: session.user.id,
+    reportType: "VIOLENCIA",
   });
 
   // Rector/a: primero el perfil de la institución, luego el usuario con rol AUTORIDAD.
