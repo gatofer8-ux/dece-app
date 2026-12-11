@@ -538,6 +538,21 @@ activeYear?: SchoolYearRow | null;
               ]
             : []),
 
+          // El formulario pide la valoración institucional; antes no se imprimía.
+          ...(report.eje_diagnostico_institucional
+            ? [
+                new Paragraph({
+                  children: [new TextRun({ text: "Valoración Institucional:", bold: true, size: 20 })],
+                  spacing: { before: 60, after: 40 },
+                }),
+                new Paragraph({
+                  alignment: AlignmentType.JUSTIFIED,
+                  children: [new TextRun({ text: report.eje_diagnostico_institucional, size: 20 })],
+                  spacing: { after: 80 },
+                }),
+              ]
+            : []),
+
           ...(report.eje_atencion_psicosocial
             ? [
                 new Paragraph({

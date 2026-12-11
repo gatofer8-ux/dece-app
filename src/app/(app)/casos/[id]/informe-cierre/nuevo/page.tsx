@@ -42,6 +42,7 @@ export default async function NuevoInformeCierrePage({
     institutionId,
     schoolYearText,
     userId: session.user.id,
+    reportType: "CIERRE",
   });
   const defaultReportNumber = preview.reportNumber;
   const defaultPsychosocialSummary = getCasePsychosocialActionsSummary(caseFile.id);

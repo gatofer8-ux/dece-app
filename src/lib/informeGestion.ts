@@ -80,6 +80,7 @@ export function generateAnnualManagementReportCode(
       institutionId,
       schoolYearText,
       userName,
+      reportType: "GESTION_ANUAL",
     });
     return preview.reportNumber;
   } catch {
