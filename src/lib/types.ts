@@ -454,6 +454,7 @@ export interface ReferralRow {
   student_nationality: string | null;
   representative_document_id: string | null;
   district_office_label: string | null;
+  referral_number?: string | null;
   signatures_json?: string | null;
   signature_type?: string | null;
   physical_file_ref?: string | null;

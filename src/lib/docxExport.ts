@@ -1,5 +1,5 @@
 import { INTERVENTION_TYPE_OPTIONS, parseCarePlanActions } from "./carePlan";
-import { DESTINATION_OPTIONS } from "./referral";
+import { DESTINATION_OPTIONS, referralFichaNumber } from "./referral";
 import { NORMATIVE_TEXT, CONFIDENTIALITY_TEXT as SOCIALIZATION_CONFIDENTIALITY_TEXT, formatCurricularAdaptationText } from "./socializationAct";
 import {
   Document,
@@ -2891,9 +2891,7 @@ export async function generateReferralDocx(opts: {
   const nationalityDisplay = referral.student_nationality || student.nationality || "ecuatoriana";
   const representativeDocId = referral.representative_document_id || student.representative_document_id || "—";
 
-  const fichaNo = _caseFile?.code
-    ? (_caseFile.code.replace(/[^0-9]/g, "").slice(-3) || _caseFile.code)
-    : (referral.id.length > 5 ? referral.id.slice(0, 5).toUpperCase() : referral.id);
+  const fichaNo = referralFichaNumber(referral, _caseFile?.code);
 
   const deceName = (user?.title_prefix ? `${user.title_prefix} ` : "") + (referral.elaborated_by_name || user?.name || "—");
   const deceRole = user?.job_title || "ANALISTA  DECE";
