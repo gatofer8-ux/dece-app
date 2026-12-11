@@ -141,6 +141,18 @@ export default function ReferralForm({
             </select>
           </div>
         </div>
+        <div className="mt-3">
+          <label className="label text-xs">N.° de ficha de derivación</label>
+          <input
+            name="referral_number"
+            defaultValue={initialData?.referral_number || ""}
+            placeholder="Ej.: 011-CZ3-18D01-UER-DECE-ID-26/27"
+            className="input"
+          />
+          <p className="mt-1 text-xs text-slate-500">
+            Opcional. Si lo deja vacío, la ficha usa los últimos dígitos del código del expediente.
+          </p>
+        </div>
         <input
           name="district_office_label"
           defaultValue={initialData?.district_office_label || defaultDistrictOfficeLabel || ""}
