@@ -83,6 +83,22 @@ function textToParagraphs(text: string, size = 20): Paragraph[] {
   );
 }
 
+/** Un párrafo por línea del texto (sin líneas vacías), para apartados de varios párrafos. */
+function sectionParagraphs(text: string | null | undefined, size = 20): Paragraph[] {
+  return String(text || "")
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map(
+      (line) =>
+        new Paragraph({
+          alignment: smartAlign(line),
+          children: [new TextRun({ text: line, size })],
+          spacing: { after: 80 },
+        })
+    );
+}
+
 /**
  * Encabezado oficial: solo la imagen header_4k.png (ya contiene escudo + texto)
  */
@@ -252,7 +268,7 @@ activeYear?: SchoolYearRow | null;
                   }),
                   new TableCell({
                     shading: { fill: "F3F4F6" },
-                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "C\u00E9dula/ID", bold: true, size: 14, color: "1B2D73" })] })],
+                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Tel\u00E9fono", bold: true, size: 14, color: "1B2D73" })] })],
                   }),
                   new TableCell({
                     shading: { fill: "F3F4F6" },
@@ -271,10 +287,10 @@ activeYear?: SchoolYearRow | null;
                     children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: report.responsible_name || "Lic. Psic\u00F3logo/a DECE", size: 14 })] })],
                   }),
                   new TableCell({
-                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "0999999999", size: 14 })] })],
+                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: report.responsible_phone || "", size: 14 })] })],
                   }),
                   new TableCell({
-                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "correo@educacion.gob.ec", size: 12, color: "2563EB" })] })],
+                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: report.responsible_email || "", size: 12, color: "2563EB" })] })],
                   }),
                   new TableCell({
                     children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: report.responsible_role || "ANALISTA DECE", size: 14 })] })],
@@ -296,7 +312,7 @@ activeYear?: SchoolYearRow | null;
                   }),
                   new TableCell({
                     shading: { fill: "F3F4F6" },
-                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "C\u00E9dula/ID", bold: true, size: 14, color: "1B2D73" })] })],
+                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Tel\u00E9fono", bold: true, size: 14, color: "1B2D73" })] })],
                   }),
                   new TableCell({
                     shading: { fill: "F3F4F6" },
@@ -315,10 +331,10 @@ activeYear?: SchoolYearRow | null;
                     children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: report.addressed_to_name || "Msc. M\u00E1xima Autoridad", size: 14 })] })],
                   }),
                   new TableCell({
-                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "0999999999", size: 14 })] })],
+                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: report.addressed_to_phone || "", size: 14 })] })],
                   }),
                   new TableCell({
-                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "autoridad@educacion.gob.ec", size: 12, color: "2563EB" })] })],
+                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: report.addressed_to_email || "", size: 12, color: "2563EB" })] })],
                   }),
                   new TableCell({
                     children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: report.addressed_to_role || "RECTOR/A U.E.", size: 14 })] })],
@@ -502,11 +518,7 @@ activeYear?: SchoolYearRow | null;
                   children: [new TextRun({ text: "4.2.1 Eje de Detección:", bold: true, size: 20 })],
                   spacing: { before: 60, after: 40 },
                 }),
-                new Paragraph({
-                  alignment: smartAlign(String((report.eje_deteccion) ?? "")),
-                  children: [new TextRun({ text: report.eje_deteccion, size: 20 })],
-                  spacing: { after: 80 },
-                }),
+                ...sectionParagraphs(report.eje_deteccion),
               ]
             : []),
 
@@ -516,11 +528,7 @@ activeYear?: SchoolYearRow | null;
                   children: [new TextRun({ text: "4.2.2 Valoración Psicosocial Individual:", bold: true, size: 20 })],
                   spacing: { before: 60, after: 40 },
                 }),
-                new Paragraph({
-                  alignment: AlignmentType.JUSTIFIED,
-                  children: [new TextRun({ text: report.eje_diagnostico_individual, size: 20 })],
-                  spacing: { after: 80 },
-                }),
+                ...sectionParagraphs(report.eje_diagnostico_individual),
               ]
             : []),
 
@@ -530,11 +538,7 @@ activeYear?: SchoolYearRow | null;
                   children: [new TextRun({ text: "4.2.3 Abordaje Familiar:", bold: true, size: 20 })],
                   spacing: { before: 60, after: 40 },
                 }),
-                new Paragraph({
-                  alignment: AlignmentType.JUSTIFIED,
-                  children: [new TextRun({ text: report.eje_diagnostico_familiar, size: 20 })],
-                  spacing: { after: 80 },
-                }),
+                ...sectionParagraphs(report.eje_diagnostico_familiar),
               ]
             : []),
 
@@ -545,11 +549,7 @@ activeYear?: SchoolYearRow | null;
                   children: [new TextRun({ text: "Valoración Institucional:", bold: true, size: 20 })],
                   spacing: { before: 60, after: 40 },
                 }),
-                new Paragraph({
-                  alignment: AlignmentType.JUSTIFIED,
-                  children: [new TextRun({ text: report.eje_diagnostico_institucional, size: 20 })],
-                  spacing: { after: 80 },
-                }),
+                ...sectionParagraphs(report.eje_diagnostico_institucional),
               ]
             : []),
 
@@ -559,11 +559,7 @@ activeYear?: SchoolYearRow | null;
                   children: [new TextRun({ text: "4.2.4 Eje de Intervención Psicosocial:", bold: true, size: 20 })],
                   spacing: { before: 60, after: 40 },
                 }),
-                new Paragraph({
-                  alignment: AlignmentType.JUSTIFIED,
-                  children: [new TextRun({ text: report.eje_atencion_psicosocial, size: 20 })],
-                  spacing: { after: 80 },
-                }),
+                ...sectionParagraphs(report.eje_atencion_psicosocial),
               ]
             : []),
 
@@ -573,11 +569,7 @@ activeYear?: SchoolYearRow | null;
                   children: [new TextRun({ text: "4.2.5 Eje de Derivación:", bold: true, size: 20 })],
                   spacing: { before: 60, after: 40 },
                 }),
-                new Paragraph({
-                  alignment: AlignmentType.JUSTIFIED,
-                  children: [new TextRun({ text: report.eje_derivacion, size: 20 })],
-                  spacing: { after: 80 },
-                }),
+                ...sectionParagraphs(report.eje_derivacion),
               ]
             : []),
 
@@ -587,11 +579,7 @@ activeYear?: SchoolYearRow | null;
                   children: [new TextRun({ text: "4.2.6 Eje de Seguimiento:", bold: true, size: 20 })],
                   spacing: { before: 60, after: 40 },
                 }),
-                new Paragraph({
-                  alignment: AlignmentType.JUSTIFIED,
-                  children: [new TextRun({ text: report.eje_seguimiento, size: 20 })],
-                  spacing: { after: 80 },
-                }),
+                ...sectionParagraphs(report.eje_seguimiento),
               ]
             : []),
 
@@ -2124,7 +2112,7 @@ export async function generateObservationSheetDocx(opts: {
           columnSpan: 3,
           width: { size: 6465, type: WidthType.DXA },
           margins: cellMargins,
-          children: [new Paragraph({ children: [new TextRun({ text: official.duration || "1:30", size: 18, font: "Arial" })] })],
+          children: [new Paragraph({ children: [new TextRun({ text: official.duration || "", size: 18, font: "Arial" })] })],
         }),
       ],
     })
