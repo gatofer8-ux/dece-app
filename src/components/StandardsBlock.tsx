@@ -17,7 +17,7 @@ export default function StandardsBlock({
   const lines = standards ?? (docKind ? getDocumentStandards(docKind) : []);
   if (lines.length === 0) return null;
   return (
-    <div className={`space-y-px text-[8px] leading-tight text-slate-600 ${className}`}>
+    <div className={`space-y-px text-[8px] leading-tight text-slate-600 ${className}`} data-doc-kind={docKind}>
       {lines.map((s) => (
         <p key={s.code}>
           <span className="font-bold">{s.code}</span> {s.text}

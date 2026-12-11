@@ -43,7 +43,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const selectedYear = effectiveInstitutionId ? await getSelectedSchoolYear(effectiveInstitutionId) : null;
 
   return (
-    <div className="flex min-h-screen relative overflow-x-hidden bg-slate-50/70 dark:bg-slate-950">
+    <div
+      className="flex min-h-screen relative overflow-x-hidden bg-slate-50/70 dark:bg-slate-950"
+      data-can-upload-evidence={user.role === "ADMIN" || user.role === "DECE" || user.role === "SUPERADMIN" ? "1" : undefined}
+    >
       <AmbientBackground />
       <Sidebar role={user.role} institutionName={institution?.name} institutionLogo={institution?.seal_image} />
       <div className="flex-1 flex flex-col min-w-0">

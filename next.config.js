@@ -33,7 +33,7 @@ const nextConfig = {
   },
 
   experimental: {
-    serverComponentsExternalPackages: ["better-sqlite3", "pdf-to-png-converter", "pdfjs-dist"],
+    serverComponentsExternalPackages: ["better-sqlite3", "pdf-to-png-converter", "pdfjs-dist", "tesseract.js"],
     instrumentationHook: true,
     // El build en el "Metal builder" de Railway se moría en silencio al
     // iniciar la compilación de producción: en máquinas de build compartidas,

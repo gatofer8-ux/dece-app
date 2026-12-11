@@ -117,6 +117,16 @@ El asistente de redacción usa la API de Google Gemini. Protecciones aplicadas
 3. **Minimización.** El nombre real nunca se pasa como campo a los prompts; se
    usa "el/la estudiante".
 
+4. **Documentos escaneados (evidencias).** La digitalización de escaneos y
+   fotos se hace **dentro del servidor** con OCR local (Tesseract, poppler):
+   no sale nada a terceros. Solo si el profesional DECE pulsa «Mejorar lectura
+   con IA» en una evidencia concreta, y tras un aviso explícito, la **imagen**
+   del documento se envía a Google Gemini para transcribirla (sirve para la
+   letra manuscrita). Una imagen **no se puede seudonimizar**, por eso: es una
+   acción manual por documento, queda en la auditoría, y está **bloqueada** para
+   documentos vinculados a casos de confidencialidad reforzada
+   (`src/app/(app)/evidencias/actions.ts`).
+
 **Riesgo residual:** si el profesional DECE escribió un nombre a mano dentro de
 un campo de texto libre que el filtro no reconoce (p. ej. el de la abuela), ese
 nombre puede pasar. La interfaz recuerda revisar el borrador antes de guardar.

@@ -5,6 +5,9 @@ import { requireRole, requireInstitutionId } from "@/lib/session";
 import { PageHeader, Badge } from "@/components/ui";
 import { parseActionPlanItems, parseActionPlanAnalysts, calculatePlanStats } from "@/lib/actionPlan";
 import type { ActionPlanRow, ActionPlanItem } from "@/lib/types";
+import { coveragePct, parseInsumos } from "@/lib/evidence/insumos";
+import { evidenceByPlanInsumo } from "@/lib/evidence/store";
+import EvidenceList from "@/components/evidence/EvidenceList";
 
 export default async function PlanAccionGestionDocumentalPage({
   params,
@@ -39,7 +42,7 @@ export default async function PlanAccionGestionDocumentalPage({
   )?.count || 0;
 
   const circlesCount = (
-    db.prepare("SELECT COUNT(*) as count FROM restorative_circles WHERE institution_id = ?").get(plan.institution_id) as any
+    db.prepare("SELECT COUNT(*) as count FROM restorative_circle_fichas WHERE institution_id = ?").get(plan.institution_id) as any
   )?.count || 0;
 
   const casesCount = (
@@ -53,6 +56,23 @@ export default async function PlanAccionGestionDocumentalPage({
   const ovpCount = (
     db.prepare("SELECT COUNT(*) as count FROM ovp_applications WHERE institution_id = ?").get(plan.institution_id) as any
   )?.count || 0;
+
+  // Evidencias (escaneadas o digitales) subidas a cada insumo
+  const evidence = evidenceByPlanInsumo(plan.id, plan.institution_id);
+  const canUpload = session.user.role === "ADMIN" || session.user.role === "DECE" || session.user.role === "SUPERADMIN";
+  const insumosOf = (item: ActionPlanItem) => parseInsumos(item.supplies_inputs);
+  const coverageOf = (list: ActionPlanItem[]) => {
+    let total = 0;
+    let covered = 0;
+    for (const it of list) {
+      for (const ins of insumosOf(it)) {
+        total++;
+        if ((evidence.get(`${it.id}::${ins.key}`) ?? []).length > 0) covered++;
+      }
+    }
+    return { total, covered, pct: coveragePct(total, covered) };
+  };
+  const overall = coverageOf(items);
 
   // Agrupar items por dimensión
   const dimensionsMap = new Map<string, ActionPlanItem[]>();
@@ -168,6 +188,23 @@ export default async function PlanAccionGestionDocumentalPage({
         </div>
       </div>
 
+      {/* Avance de respaldo de insumos */}
+      <div className="card p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="flex-1">
+          <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Insumos respaldados con evidencia</div>
+          <div className="text-sm text-slate-700 mt-0.5">
+            <strong className="text-2xl font-black text-slate-900 mr-1">{overall.pct}%</strong>
+            {overall.covered} de {overall.total} insumos / medios de verificación tienen al menos un documento (escaneado o digital).
+          </div>
+          <div className="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow={overall.pct} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full bg-emerald-500" style={{ width: `${overall.pct}%` }} />
+          </div>
+        </div>
+        <Link href="/evidencias" className="btn-secondary text-xs whitespace-nowrap">
+          📂 Ver todas las evidencias
+        </Link>
+      </div>
+
       {/* Matriz de Gestión Documental por Actividad */}
       <div className="space-y-8">
         {Array.from(dimensionsMap.entries()).map(([dimensionName, dimItems], dIndex) => (
@@ -176,8 +213,18 @@ export default async function PlanAccionGestionDocumentalPage({
               <div className="font-bold text-sm tracking-wide text-slate-100 uppercase">
                 {dimensionName}
               </div>
-              <span className="text-xs bg-slate-800 text-cyan-300 font-semibold px-2.5 py-0.5 rounded-full border border-slate-700">
-                {dimItems.length} estándar(es) planificado(s)
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="text-xs bg-slate-800 text-cyan-300 font-semibold px-2.5 py-0.5 rounded-full border border-slate-700">
+                  {dimItems.length} estándar(es) planificado(s)
+                </span>
+                {(() => {
+                  const c = coverageOf(dimItems);
+                  return c.total > 0 ? (
+                    <span className="text-xs bg-emerald-900/60 text-emerald-200 font-semibold px-2.5 py-0.5 rounded-full border border-emerald-800">
+                      {c.pct}% insumos respaldados
+                    </span>
+                  ) : null;
+                })()}
               </span>
             </div>
 
@@ -193,7 +240,7 @@ export default async function PlanAccionGestionDocumentalPage({
                 const isCase = item.action.toUpperCase().includes("VULNERABILIDAD") || item.action.toUpperCase().includes("ATENCIÓN");
 
                 return (
-                  <div key={item.id || iIndex} className="p-5 hover:bg-slate-50/70 transition-colors">
+                  <div key={item.id || iIndex} id={`item-${item.id}`} className="p-5 hover:bg-slate-50/70 transition-colors scroll-mt-4">
                     <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                       <div className="space-y-2 flex-1 min-w-0">
                         {/* Cabecera del estándar */}
@@ -235,6 +282,55 @@ export default async function PlanAccionGestionDocumentalPage({
                             <span className="font-semibold text-slate-500">Responsable:</span>{" "}
                             <span className="font-bold text-slate-900">{item.responsible || "Equipo DECE"}</span>
                           </div>
+                        </div>
+                        {/* Insumos / medios de verificación con su evidencia */}
+                        <div className="pt-2 space-y-2">
+                          <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Insumos / medios de verificación</div>
+                          {insumosOf(item).length === 0 ? (
+                            <p className="text-xs text-slate-500">
+                              Esta actividad no tiene insumos escritos.{" "}
+                              {canUpload && (
+                                <Link href={`/evidencias/nueva?plan=${plan.id}&item=${item.id}`} className="text-brand-700 font-semibold hover:underline">
+                                  Subir evidencia de la actividad
+                                </Link>
+                              )}
+                            </p>
+                          ) : (
+                            <ul className="space-y-2">
+                              {insumosOf(item).map((ins) => {
+                                const list = evidence.get(`${item.id}::${ins.key}`) ?? [];
+                                return (
+                                  <li key={ins.key} className="rounded-lg border border-slate-200 bg-white p-2.5 space-y-1.5">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span aria-hidden>{list.length > 0 ? "✅" : "⬜"}</span>
+                                      <span className="text-xs font-semibold text-slate-800 flex-1 min-w-[12rem]">{ins.text}</span>
+                                      <span className={`text-[10px] font-semibold rounded-full px-2 py-0.5 border ${list.length > 0 ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
+                                        {list.length > 0 ? `Respaldado (${list.length})` : "Pendiente"}
+                                      </span>
+                                      {canUpload && (
+                                        <Link
+                                          href={`/evidencias/nueva?plan=${plan.id}&item=${item.id}&insumo=${ins.key}`}
+                                          className="text-[11px] font-bold rounded-md border border-cyan-300 bg-cyan-50 px-2 py-1 text-cyan-800 hover:bg-cyan-100"
+                                        >
+                                          📷 Subir escaneado o digital
+                                        </Link>
+                                      )}
+                                    </div>
+                                    <EvidenceList items={list} />
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          )}
+                          {(() => {
+                            const general = evidence.get(`${item.id}::`) ?? [];
+                            return general.length > 0 ? (
+                              <div className="space-y-1">
+                                <div className="text-[11px] text-slate-500">Otras evidencias de la actividad</div>
+                                <EvidenceList items={general} />
+                              </div>
+                            ) : null;
+                          })()}
                         </div>
                       </div>
 

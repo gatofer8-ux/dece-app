@@ -66,3 +66,6 @@ npm-debug.log*
 # Tests
 # ---------------------------------------------------------------------------
 /coverage/
+
+# Datos de idioma que descarga tesseract.js al hacer OCR en local
+*.traineddata
