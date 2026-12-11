@@ -42,7 +42,7 @@ export default function DocumentHeader({
     : defaultInst;
 
   return (
-    <header className="mb-4">
+    <header className="mb-4" data-doc-kind={docKind}>
       {/* Fila superior: Logo MinEduc ("El Nuevo Ecuador") - Membrete Central - Sello Institucional */}
       <div className="flex items-center justify-between gap-3 pb-2 border-b-2 border-[#2F5496]">
         {/* Logo Ministerio de Educación / Planta Central (Izquierda) */}

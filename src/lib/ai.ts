@@ -2756,3 +2756,58 @@ Responde ÚNICAMENTE con un objeto JSON válido con esta estructura exacta:
     body_content: bodyContent,
   };
 }
+
+/**
+ * Transcribe un documento escaneado (fotos o PDF) con Gemini, que lee mucho
+ * mejor la letra manuscrita que el OCR local.
+ *
+ * PRIVACIDAD: a diferencia del resto del asistente, aquí se envía la IMAGEN
+ * del documento, que no se puede seudonimizar. Solo se llama cuando el
+ * profesional DECE lo pide explícitamente para un documento concreto, tras un
+ * aviso, y nunca para casos de confidencialidad reforzada (ver
+ * src/app/(app)/evidencias/actions.ts y SECURITY.md).
+ */
+export async function transcribeDocumentWithAi(
+  pages: { mimeType: string; data: Buffer }[]
+): Promise<{ text: string } | { error: string }> {
+  const ai = getClient();
+  if (!ai) return { error: "La IA no está configurada en este servidor (falta GEMINI_API_KEY)." };
+  if (pages.length === 0) return { error: "No hay páginas que leer." };
+  const instruction =
+    "Transcribe fielmente TODO el texto de este documento escaneado de un Departamento de Consejería Estudiantil de Ecuador, " +
+    "incluida la letra manuscrita. Respeta el orden de lectura, los títulos, las tablas (una fila por línea, celdas separadas por ' | ') " +
+    "y los saltos de párrafo. No resumas, no corrijas la ortografía, no completes ni inventes nada: si una palabra no se lee, escribe [ilegible]. " +
+    "Si hay casillas marcadas, escribe [x]; si están vacías, [ ]. Para firmas escribe [firma]. Responde solo con la transcripción, sin comentarios.";
+  const preferredGemini = process.env.GEMINI_MODEL?.trim();
+  const models = preferredGemini
+    ? [preferredGemini, ...MODEL_FALLBACK_CHAIN.filter((m) => m !== preferredGemini)]
+    : MODEL_FALLBACK_CHAIN;
+  let lastError = "";
+  for (const model of models) {
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents: [
+          {
+            role: "user",
+            parts: [
+              ...pages.map((p) => ({ inlineData: { mimeType: p.mimeType, data: p.data.toString("base64") } })),
+              { text: instruction },
+            ],
+          },
+        ],
+        config: { temperature: 0 },
+      });
+      const text = typeof response.text === "string" ? response.text.trim() : "";
+      if (text) {
+        console.log(`[ai] transcripcion gemini:${model}`);
+        return { text };
+      }
+      lastError = "respuesta vacía";
+    } catch (err: any) {
+      lastError = String(err?.message || err || "");
+      console.warn(`[ai] Transcripción con ${model} falló:`, lastError.slice(0, 200));
+    }
+  }
+  return { error: "La IA no pudo leer el documento en este momento. Intenta más tarde o corrige el texto a mano." };
+}
