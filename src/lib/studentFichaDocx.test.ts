@@ -63,3 +63,20 @@ describe("Word de la ficha personal del estudiante", () => {
     expect(text).not.toContain("18H00313");
   });
 });
+
+describe("membrete oficial de la ficha (franjas del Ministerio)", () => {
+  it("lleva la franja superior en el encabezado y la de la dirección en el pie", async () => {
+    const buffer = await generateStudentFichaDocx({
+      student,
+      institution: { id: "i1", name: 'Unidad Educativa "Rumiñahui"', amie_code: "18H00001", seal_image: null } as any,
+    });
+    const zip = await JSZip.loadAsync(buffer);
+    const names = Object.keys(zip.files);
+    const header = names.find((n) => /^word\/header\d*\.xml$/.test(n));
+    const footer = names.find((n) => /^word\/footer\d*\.xml$/.test(n));
+    expect(header).toBeTruthy();
+    expect(footer).toBeTruthy();
+    expect(await zip.file(header!)!.async("string")).toContain("<wp:anchor");
+    expect(await zip.file(footer!)!.async("string")).toContain("<wp:anchor");
+  });
+});

@@ -32,13 +32,42 @@ export default function DocumentHeader({
   /** Encabezado más angosto para documentos que deben caber en una sola hoja. */
   compact?: boolean;
   /** DUAL: MinEduc + Colegio | MINEDUC: Solo Planta Central | INSTITUCIONAL: Solo Colegio */
-  headerMode?: "DUAL" | "MINEDUC" | "INSTITUTIONAL";
+  headerMode?: "DUAL" | "MINEDUC" | "INSTITUTIONAL" | "GOBIERNO";
 }) {
   const showMineduc = headerMode === "DUAL" || headerMode === "MINEDUC";
   const showInstitutionSeal = headerMode === "DUAL" || headerMode === "INSTITUTIONAL";
   const displaySchoolYear = schoolYear && schoolYear.trim() ? schoolYear : currentSchoolYearSpaced();
 
   const displayName = institutionHeaderName(institutionName, amieCode);
+
+  // Membrete oficial del Ministerio (franja "Gobierno del Ecuador" a todo el ancho)
+  // con el sello y el nombre de la institución entre sus logos. Su pie va en
+  // <GovernmentFooterBand />. Es el mismo diseño del Word (studentFichaDocx.ts).
+  if (headerMode === "GOBIERNO") {
+    return (
+      <header className="mb-4" data-doc-kind={docKind}>
+        <div className="border-b-2 border-[#2F5496] pb-1">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/membrete_gobierno_header.png" alt="Gobierno del Ecuador — Ministerio de Educación, Deporte y Cultura" className="block w-full h-auto select-none" />
+          {/* La fila sube hasta la altura de los logos de la franja (el margen en % es relativo al ancho). */}
+          <div className="relative flex items-center gap-2" style={{ marginTop: "-6%", marginLeft: "17%", marginRight: "29%" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={sealImage || "/institution-logo-default.png"} alt="Sello institucional" className="h-10 sm:h-12 w-auto object-contain shrink-0" />
+            <div className="flex-1 text-center leading-tight">
+              <p className="font-black uppercase text-[#475569] text-[10px] sm:text-[13px]">{displayName}</p>
+              <p className="text-[8px] sm:text-[10px] font-bold text-[#767171] uppercase">DEPARTAMENTO DE CONSEJERÍA ESTUDIANTIL</p>
+              <p className="text-[8px] sm:text-[9px] font-bold text-[#767171] uppercase">AÑO LECTIVO {displaySchoolYear}</p>
+            </div>
+          </div>
+        </div>
+        <div className="text-center mt-2.5 bg-[#2F5496] text-white py-1 px-3 rounded-xs shadow-xs">
+          <h2 className="font-bold uppercase tracking-wide text-xs sm:text-sm">{title}</h2>
+          {subtitle && <p className="text-[10px] text-blue-100 font-medium tracking-normal mt-0.5 opacity-90">{subtitle}</p>}
+        </div>
+        <StandardsBlock docKind={docKind} standards={standards} className="mt-1.5" />
+      </header>
+    );
+  }
 
   return (
     <header className="mb-4" data-doc-kind={docKind}>
@@ -110,5 +139,17 @@ export default function DocumentHeader({
       {/* Codificación según los Estándares de Calidad DECE (como en el registro físico) */}
       <StandardsBlock docKind={docKind} standards={standards} className="mt-1.5" />
     </header>
+  );
+}
+
+/** Pie del membrete oficial del Ministerio (franja con la dirección), pareja de headerMode="GOBIERNO". */
+export function GovernmentFooterBand() {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/membrete_gobierno_footer.png"
+      alt="Ministerio de Educación, Deporte y Cultura — Av. Amazonas N34-451 y Av. Atahualpa, Quito"
+      className="block w-full h-auto mt-6 select-none"
+    />
   );
 }
