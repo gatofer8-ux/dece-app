@@ -2,28 +2,14 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import type { StudentRow, InstitutionRow } from "@/lib/types";
-import {
-  LIVES_WITH_OPTIONS,
-  LEGAL_GUARDIAN_OPTIONS,
-  NEE_TYPE_OPTIONS,
-  EDUCATION_LEVEL_LABELS,
-  parseJsonArray,
-  computeAge,
-  currentSchoolYearLabel,
-} from "@/lib/student";
+import { LIVES_WITH_OPTIONS, NEE_TYPE_OPTIONS, EDUCATION_LEVEL_LABELS, parseJsonArray, currentSchoolYearLabel } from "@/lib/student";
+import { institutionHeaderName, studentFichaData } from "@/lib/studentFicha";
 import PrintButton from "@/components/PrintButton";
 import DocumentHeader from "@/components/DocumentHeader";
 import DocumentFooter from "@/components/DocumentFooter";
 
 function chk(active: boolean) {
   return active ? "☑" : "☐";
-}
-
-function normalize(s: string) {
-  return s
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
 }
 
 // Esta ficha reproduce, campo por campo, la plantilla oficial de la
@@ -42,62 +28,28 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
   const institution = db.prepare("SELECT * FROM institutions WHERE id = ?").get(institutionId) as InstitutionRow;
 
   const neeTypes = parseJsonArray<string>(student.nee_types);
-  const age = computeAge(student.birth_date);
-
-  let day = "",
-    month = "",
-    year = "";
-  if (student.birth_date) {
-    const d = new Date(student.birth_date);
-    if (!Number.isNaN(d.getTime())) {
-      day = String(d.getDate()).padStart(2, "0");
-      month = String(d.getMonth() + 1).padStart(2, "0");
-      year = String(d.getFullYear());
-    }
-  }
-
-  const nat = student.nationality ? normalize(student.nationality) : "";
-  const natEcuatoriana = nat === "" ? false : nat.includes("ecuator");
-  const natColombiana = nat.includes("colomb");
-  const natVenezolana = nat.includes("venezol");
-  const natEstadounidense = nat.includes("estadounidense") || nat.includes("eeuu") || nat.includes("unidos");
-  const natOtra = Boolean(student.nationality) && !natEcuatoriana && !natColombiana && !natVenezolana && !natEstadounidense;
-
-  // Quién firma como padre/madre/representante legal en la autorización de salida,
-  // según quién quedó marcado como representante legal (ver sección "Datos familiares").
-  let authName = student.representative || "";
-  let authDoc = student.representative_document_id || "";
-  if (student.legal_guardian === "PADRE" && student.father_name) {
-    authName = student.father_name;
-    authDoc = student.father_document_id || "";
-  } else if (student.legal_guardian === "MADRE" && student.mother_name) {
-    authName = student.mother_name;
-    authDoc = student.mother_document_id || "";
-  }
+  const ficha = studentFichaData(student);
+  const { age, authName, authDoc, familyRows } = ficha;
+  const { natEcuatoriana, natColombiana, natVenezolana, natEstadounidense, natOtra } = ficha.nationality;
 
   const cell = "border border-[#2F5496]/50 px-2 py-1.5 align-top";
   const labelCell = `${cell} font-semibold bg-[#F0F4F8] text-slate-800`;
   const barCell = "border border-[#2F5496] bg-[#2F5496] text-white uppercase font-bold px-2 py-1.5 tracking-wide";
 
-  const familyRows: { label: string; father: string; mother: string; rep: string }[] = [
-    { label: "Nombres y apellidos", father: student.father_name || "", mother: student.mother_name || "", rep: student.representative || "" },
-    { label: "Cédula de identidad", father: student.father_document_id || "", mother: student.mother_document_id || "", rep: student.representative_document_id || "" },
-    { label: "Instrucción", father: student.father_education || "", mother: student.mother_education || "", rep: student.representative_education || "" },
-    { label: "Domicilio", father: student.father_address || "", mother: student.mother_address || "", rep: student.representative_address || "" },
-    { label: "Teléfono / celular", father: student.father_phone || "", mother: student.mother_phone || "", rep: student.rep_phone || "" },
-    { label: "Profesión u ocupación", father: student.father_occupation || "", mother: student.mother_occupation || "", rep: student.representative_occupation || "" },
-    { label: "Lugar del trabajo", father: student.father_workplace || "", mother: student.mother_workplace || "", rep: student.representative_workplace || "" },
-  ];
-
   return (
     <div className="max-w-[900px] mx-auto bg-white">
-      <PrintButton fileNamePrefix={`ficha-estudiante-${student.full_name.replace(/\s+/g, "-").toLowerCase()}`} />
+      <div className="no-print flex justify-end gap-2 p-4 bg-slate-100 border-b border-slate-200">
+        <a href={`/api/estudiantes/${student.id}/export-word`} className="btn-secondary">
+          ⬇️ Descargar en Word (.docx)
+        </a>
+        <PrintButton hideWordButton className="p-0 bg-transparent border-none" />
+      </div>
       <div id="printable-content" className="p-6 print:p-0 text-[11px] leading-snug">
         <DocumentHeader
           docKind="ficha_estudiantil"
           title="Ficha personal del estudiante"
           subtitle="Departamento de Consejería Estudiantil — DECE"
-          institutionName={institution.name}
+          institutionName={institutionHeaderName(institution.name, institution.amie_code)}
           sealImage={institution.seal_image}
         />
 
@@ -118,7 +70,7 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
             </tr>
             <tr>
               <td className={labelCell}>Jornada</td>
-              <td className={cell}>{student.jornada ? student.jornada.charAt(0) + student.jornada.slice(1).toLowerCase() : "—"}</td>
+              <td className={cell}>{ficha.jornada || "—"}</td>
               <td className={labelCell}>Año lectivo</td>
               <td className={cell}>{currentSchoolYearLabel()}</td>
             </tr>
@@ -145,13 +97,9 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
             </tr>
             <tr>
               <td className={labelCell}>Fecha de nacimiento</td>
-              <td className={cell}>{day && month && year ? `${day}/${month}/${year}` : "—"}</td>
+              <td className={cell}>{ficha.birthDate || "—"}</td>
               <td className={labelCell}>
-                {student.document_type === "PASAPORTE"
-                  ? "N° de pasaporte"
-                  : student.document_type === "OTRO"
-                  ? "N° de documento"
-                  : "N° de cédula"}
+{ficha.documentLabel}
               </td>
               <td className={cell}>{student.document_id || "—"}</td>
             </tr>
@@ -276,7 +224,7 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
             ) : (
               ""
             )}
-            , jornada <strong>{student.jornada ? student.jornada.charAt(0) + student.jornada.slice(1).toLowerCase() : "____________"}</strong>.
+            , jornada <strong>{ficha.jornada || "____________"}</strong>.
           </p>
           <p className="mt-2">
             {chk(student.leaves_alone_authorized === 1)} SI &nbsp;&nbsp; {chk(student.leaves_alone_authorized === 0)} NO

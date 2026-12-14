@@ -36,7 +36,7 @@ export default function DocumentHeader({
 
   const defaultInst = "UNIDAD EDUCATIVA “SANTA ROSA” - 18H00313";
   const displayName = institutionName
-    ? institutionName.includes("18H")
+    ? /\b\d{2}H\d{5}\b/.test(institutionName) || institutionName.includes("18H")
       ? institutionName
       : `${institutionName} - 18H00313`
     : defaultInst;
