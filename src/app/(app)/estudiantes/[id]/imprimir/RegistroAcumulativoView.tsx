@@ -6,7 +6,6 @@ import {
   ESTRUCTURA_OPTIONS,
   ETNIA_OPTIONS,
   GRADE_KEYS,
-  GRADE_LABELS,
   PADRES_SITUACION_OPTIONS,
   PARTO_OPTIONS,
   SERVICIOS_OPTIONS,
@@ -52,7 +51,7 @@ export default function RegistroAcumulativoView({ student, schoolYear }: { stude
     student.parallel ? `paralelo “${student.parallel}”` : "",
     f.jornada ? `jornada ${f.jornada}` : "",
     level ? `nivel ${level}` : "",
-    student.bachillerato_specialty ? `especialidad ${student.bachillerato_specialty}` : "",
+    v.especialidadTexto,
   ]
     .filter(Boolean)
     .join(" — ");
@@ -62,7 +61,7 @@ export default function RegistroAcumulativoView({ student, schoolYear }: { stude
     return (
       <div className={g ? "font-semibold" : ""}>
         <div>
-          {GRADE_LABELS[k]} &ldquo;{g?.paralelo || "  "}&rdquo;
+          {v.gradeLabels[k]} &ldquo;{g?.paralelo || "  "}&rdquo;
         </div>
         <div className="font-normal">
           M {box(g?.jornada === "M")} &nbsp; V {box(g?.jornada === "V")}

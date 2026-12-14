@@ -7,7 +7,7 @@ import {
   ESTADO_CIVIL_OPTIONS,
   ESTRUCTURA_OPTIONS,
   GRADE_KEYS,
-  GRADE_LABELS,
+  gradeLabelsFor,
   PADRES_SITUACION_OPTIONS,
   PARTO_OPTIONS,
   SERVICIOS_OPTIONS,
@@ -30,7 +30,15 @@ function Field({ label, children, wide }: { label: string; children: React.React
   );
 }
 
-export default function RegistroAcumulativoFields({ initialJson }: { initialJson?: string | null }) {
+export default function RegistroAcumulativoFields({
+  initialJson,
+  tecnico = false,
+}: {
+  initialJson?: string | null;
+  /** El estudiante es de Bachillerato Técnico: la grilla dice "BT" en vez de "BGU". */
+  tecnico?: boolean;
+}) {
+  const labels = gradeLabelsFor(tecnico);
   const [r, setR] = useState<Registro>(() => parseRegistro(initialJson));
   const set = <K extends keyof Registro>(k: K, v: Registro[K]) => setR((p) => ({ ...p, [k]: v }));
   const text = (k: keyof Registro) => ({
@@ -124,7 +132,7 @@ export default function RegistroAcumulativoFields({ initialJson }: { initialJson
           <tbody>
             {GRADE_KEYS.map((k) => (
               <tr key={k}>
-                <td className="pr-2 py-0.5 whitespace-nowrap">{GRADE_LABELS[k]}</td>
+                <td className="pr-2 py-0.5 whitespace-nowrap">{labels[k]}</td>
                 <td className="pr-2">
                   <input className="input !py-1 w-16" value={r.grados[k]?.paralelo || ""} onChange={(e) => setGrado(k, { paralelo: e.target.value })} />
                 </td>

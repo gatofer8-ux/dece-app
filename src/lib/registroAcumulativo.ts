@@ -30,6 +30,41 @@ function norm(s?: string | null): string {
     .trim();
 }
 
+// Bachillerato en cualquier forma: "BACHILLERATO", "BACH", "BGU", "BT", "BTC", "BTI", "TÉCNICO".
+const BACH_RE = /BACHILLERATO|\bBACH\b|\bBGU\b|\bBT[A-Z]?\b|TECNICO/;
+
+/** ¿El estudiante cursa Bachillerato Técnico? (por el curso o por la especialidad). */
+export function esBachilleratoTecnico(course?: string | null, specialty?: string | null): boolean {
+  const c = norm(course);
+  return /TECNICO|\bBT[A-Z]?\b/.test(c) || /TECNICO/.test(norm(specialty));
+}
+
+/**
+ * Figura profesional del Bachillerato Técnico: la especialidad registrada o, si no
+ * la hay, la que viene en el nombre del curso ("... TÉCNICO - SEGURIDAD INFORMÁTICA").
+ */
+export function figuraProfesional(course?: string | null, specialty?: string | null): string {
+  const sp = (specialty || "").trim();
+  if (sp) return sp.replace(/^t[ée]cnico\s+(en\s+)?/i, "").trim() || sp;
+  const m = /T[ÉE]CNICO\s*[-–:]\s*(.+)$/i.exec(course || "");
+  return m ? m[1].trim() : "";
+}
+
+function especialidadTexto(student: StudentRow, tecnico: boolean): string {
+  const curso = norm(student.course);
+  if (!tecnico) return student.bachillerato_specialty ? `especialidad ${student.bachillerato_specialty}` : "";
+  const figura = figuraProfesional(student.course, student.bachillerato_specialty);
+  const partes: string[] = [];
+  if (!curso.includes("TECNICO")) partes.push("Bachillerato Técnico");
+  if (figura && !curso.includes(norm(figura))) partes.push(`figura profesional ${figura}`);
+  return partes.join(", ");
+}
+
+/** Etiquetas de la grilla de grados: "BT" en lugar de "BGU" si el estudiante es de Bachillerato Técnico. */
+export function gradeLabelsFor(tecnico: boolean): Record<GradeKey, string> {
+  return tecnico ? { ...GRADE_LABELS, bgu1: "1ro BT", bgu2: "2do BT", bgu3: "3ro BT" } : GRADE_LABELS;
+}
+
 const ORDINAL_WORDS: Record<string, number> = {
   PRIMER: 1, PRIMERO: 1, SEGUNDO: 2, TERCER: 3, TERCERO: 3, CUARTO: 4, QUINTO: 5,
   SEXTO: 6, SEPTIMO: 7, OCTAVO: 8, NOVENO: 9, DECIMO: 10,
@@ -56,7 +91,7 @@ export function courseGradeKey(course?: string | null): GradeKey | null {
     if (word && ORDINAL_WORDS[word[1]]) n = ORDINAL_WORDS[word[1]];
   }
   if (!n) return null;
-  if (/BACHILLERATO|BGU|\bBT\b/.test(c)) return n >= 1 && n <= 3 ? (`bgu${n}` as GradeKey) : null;
+  if (BACH_RE.test(c)) return n >= 1 && n <= 3 ? (`bgu${n}` as GradeKey) : null;
   if (/EGB|BASICA/.test(c)) return n >= 1 && n <= 10 ? (`egb${n}` as GradeKey) : null;
   return null;
 }
@@ -327,10 +362,16 @@ export function registroVista(student: StudentRow, schoolYear: string) {
   const alg = hasCondition(student.medical_allergies);
   const etnia = norm(student.ethnicity);
 
+  const tecnico = esBachilleratoTecnico(student.course, student.bachillerato_specialty);
   return {
     r,
     f,
     grados,
+    tecnico,
+    gradeLabels: gradeLabelsFor(tecnico),
+    figuraProfesional: tecnico ? figuraProfesional(student.course, student.bachillerato_specialty) : "",
+    /** Texto de modalidad/especialidad para la línea del curso, sin repetir lo que ya dice el curso. */
+    especialidadTexto: especialidadTexto(student, tecnico),
     birthPlace: [student.birth_parish, student.birth_canton, student.birth_province, student.birth_country].filter(Boolean).join(", "),
     etnia: {
       marcada: ETNIA_OPTIONS.find((o) => etnia === o.value || (o.value === "AFRODESCENDIENTE" && etnia.startsWith("AFRO")))?.value || "",
