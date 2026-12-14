@@ -20,6 +20,10 @@ import {
 } from "@/lib/registroAcumulativo";
 import type { CampoSugerible, InfoExistente, ModoExpedientes, Sugerencia } from "@/lib/registroSugerencias";
 import AIAssistButton from "@/components/AIAssistButton";
+import dynamic from "next/dynamic";
+import { buscarDireccionAction } from "./registroActions";
+
+const LocationPicker = dynamic(() => import("@/components/LocationPicker"), { ssr: false });
 
 const PARRAFOS = ["antecedentes_familiares", "antecedentes_medicos_familiares", "antecedentes_academicos", "observaciones", "croquis_descripcion"] as const;
 type Parrafo = (typeof PARRAFOS)[number];
@@ -43,12 +47,15 @@ export default function RegistroAcumulativoFields({
   tecnico = false,
   info,
   contextoIA,
+  direccion = "",
 }: {
   initialJson?: string | null;
   /** Información que SADEX ya tiene del estudiante, con detalle y como mención general. */
   info?: InfoExistente;
   /** La misma información, sin datos identificativos, para la ayuda de IA (según el modo). */
   contextoIA?: Record<ModoExpedientes, string>;
+  /** Dirección guardada del estudiante, para buscarla en el mapa si el formulario no la tiene. */
+  direccion?: string;
   /** El estudiante es de Bachillerato Técnico: la grilla dice "BT" en vez de "BGU". */
   tecnico?: boolean;
 }) {
@@ -83,6 +90,35 @@ export default function RegistroAcumulativoFields({
     setPrecargados(usados);
   };
   const ctxIA = contextoIA?.[r.modo_expedientes] || "";
+
+  // Croquis: ubicación del domicilio en el mapa, buscada por la dirección o marcada a mano.
+  const [mapaKey, setMapaKey] = useState(0);
+  const [buscando, setBuscando] = useState(false);
+  const [mapaMsg, setMapaMsg] = useState<string | null>(null);
+  const buscarEnMapa = async (ev: React.MouseEvent<HTMLButtonElement>) => {
+    const form = ev.currentTarget.form;
+    const campo = (n: string) => ((form?.elements.namedItem(n) as HTMLInputElement | null)?.value || "").trim();
+    const texto = [campo("address"), campo("neighborhood")].filter(Boolean).join(", ") || direccion;
+    if (!texto) {
+      setMapaMsg("El estudiante no tiene dirección registrada. Marca el punto a mano en el mapa.");
+      return;
+    }
+    setBuscando(true);
+    setMapaMsg(null);
+    const res = await buscarDireccionAction(texto);
+    setBuscando(false);
+    if ("error" in res) {
+      setMapaMsg(res.error);
+      return;
+    }
+    setR((p) => ({ ...p, croquis_lat: res.lat, croquis_lng: res.lng }));
+    setMapaKey((k) => k + 1);
+    setMapaMsg(
+      res.aproximado
+        ? `Ubicación aproximada (no se encontró la dirección exacta): ${res.encontrado}. Mueve el marcador al domicilio.`
+        : `Encontrado: ${res.encontrado}. Revisa el punto y arrástralo si hace falta.`
+    );
+  };
 
   // Párrafo largo: con ayuda de IA y, si hay, la información existente en SADEX para elegir.
   const parrafo = (k: Parrafo, label: string, rows = 3) => {
@@ -372,6 +408,51 @@ export default function RegistroAcumulativoFields({
       <div className="grid grid-cols-1 gap-4">
         {parrafo("antecedentes_academicos", "Antecedentes académicos (fecha de ingreso a la UE; procedencia; repetición de años; asignaturas)")}
         {parrafo("observaciones", "Observaciones", 2)}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="label !mb-0">Ubicación del domicilio para el croquis</span>
+            <div className="flex gap-2">
+              <button type="button" className="btn-secondary text-xs" onClick={buscarEnMapa} disabled={buscando}>
+                {buscando ? "Buscando..." : "🔎 Buscar la dirección en el mapa"}
+              </button>
+              {r.croquis_lat != null && (
+                <button
+                  type="button"
+                  className="text-xs text-rose-600 underline"
+                  onClick={() => {
+                    setR((p) => ({ ...p, croquis_lat: null, croquis_lng: null }));
+                    setMapaKey((k) => k + 1);
+                    setMapaMsg(null);
+                  }}
+                >
+                  Quitar ubicación
+                </button>
+              )}
+            </div>
+          </div>
+          {mapaMsg && <p className="text-xs text-slate-600">{mapaMsg}</p>}
+          <LocationPicker
+            key={mapaKey}
+            latName="croquis_mapa_lat"
+            lngName="croquis_mapa_lng"
+            defaultLat={r.croquis_lat}
+            defaultLng={r.croquis_lng}
+            onChange={(lat, lng) => setR((p) => ({ ...p, croquis_lat: Math.round(lat * 1e6) / 1e6, croquis_lng: Math.round(lng * 1e6) / 1e6 }))}
+          />
+          {r.croquis_lat != null && r.croquis_lng != null && (
+            <a
+              className="text-xs underline text-indigo-700"
+              target="_blank"
+              rel="noreferrer"
+              href={`https://www.google.com/maps/search/?api=1&query=${r.croquis_lat},${r.croquis_lng}`}
+            >
+              Ver este punto en Google Maps
+            </a>
+          )}
+          <p className="text-xs text-slate-500">
+            El mapa sale en el croquis de la ficha y del Word. La búsqueda envía solo la dirección (sin el nombre) al servicio de mapas de OpenStreetMap.
+          </p>
+        </div>
         {parrafo("croquis_descripcion", "Croquis del domicilio — descripción breve (el croquis se dibuja a mano en la hoja impresa)", 2)}
       </div>
     </details>

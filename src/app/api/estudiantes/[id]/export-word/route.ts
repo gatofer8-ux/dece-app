@@ -5,7 +5,15 @@ import { generateStudentFichaDocx } from "@/lib/studentFichaDocx";
 import type { StudentRow, InstitutionRow } from "@/lib/types";
 import { getFichaModel, getFichaTemplate } from "@/lib/studentFichaTemplateStore";
 import { generateRegistroAcumulativoDocx } from "@/lib/registroAcumulativoDocx";
+import { croquisPng } from "@/lib/croquisMapa";
+import { parseRegistro } from "@/lib/registroAcumulativo";
 import { buildFichaTemplateData, fillFichaTemplate } from "@/lib/studentFichaTemplate";
+
+/** Mapa del domicilio para el croquis, si se marcó la ubicación. */
+async function mapaDelCroquis(student: StudentRow): Promise<Buffer | null> {
+  const r = parseRegistro(student.registro_json);
+  return r.croquis_lat != null && r.croquis_lng != null ? croquisPng(r.croquis_lat, r.croquis_lng) : null;
+}
 
 // Word (.docx) de la ficha del estudiante, en el formato que eligió la institución
 // (Institución → Formatos de documentos): registro acumulativo general, su
@@ -31,7 +39,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   let buffer: Buffer;
   let prefix = "Ficha_Estudiante";
   if (model === "REGISTRO_ACUMULATIVO") {
-    buffer = await generateRegistroAcumulativoDocx({ student, institution });
+    buffer = await generateRegistroAcumulativoDocx({ student, institution, croquisPng: await mapaDelCroquis(student) });
     prefix = "Registro_Acumulativo";
   } else if (template) {
     try {
