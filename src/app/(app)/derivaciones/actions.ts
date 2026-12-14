@@ -40,8 +40,8 @@ function insertReferral(
        destination_detail, background_summary, current_situation_history, actions_taken, care_type_required, observations,
        elaborated_by_name, received_by, authority_name,
        student_age, student_disability, student_nationality, representative_document_id, district_office_label,
-       signatures_json, signature_type, physical_file_ref, physical_evidence_url)
-     VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?, 'PENDIENTE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       signatures_json, signature_type, physical_file_ref, physical_evidence_url, referral_number)
+     VALUES (?, ?, ?, ?, ?, ?, 0, NULL, ?, 'PENDIENTE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     caseId,
@@ -69,7 +69,8 @@ function insertReferral(
     signaturesJson,
     signatureType,
     physicalFileRef,
-    physicalEvidenceUrl
+    physicalEvidenceUrl,
+    str(formData, "referral_number")
   );
 
   const referralReason = str(formData, "reason") || currentSituation || "";
@@ -159,6 +160,7 @@ export async function updateOfficialReferral(
         student_nationality = ?,
         representative_document_id = ?,
         district_office_label = ?,
+        referral_number = ?,
         signatures_json = COALESCE(?, signatures_json),
         signature_type = COALESCE(?, signature_type),
         physical_file_ref = COALESCE(?, physical_file_ref),
@@ -184,6 +186,7 @@ export async function updateOfficialReferral(
       str(formData, "student_nationality"),
       str(formData, "representative_document_id"),
       str(formData, "district_office_label"),
+      str(formData, "referral_number"),
       signaturesJson,
       signatureType,
       physicalFileRef,

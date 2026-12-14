@@ -42,3 +42,18 @@ export function destinationGroup(value: string | null): DestinationOption["group
   if (!value) return null;
   return DESTINATION_OPTIONS.find((o) => o.value === value)?.group || null;
 }
+
+/**
+ * "Ficha No." que se imprime en la ficha de derivación: el número registrado
+ * por el DECE; si no hay, los últimos dígitos del código del expediente
+ * (comportamiento anterior).
+ */
+export function referralFichaNumber(
+  referral: { id: string; referral_number?: string | null },
+  caseCode?: string | null
+): string {
+  const own = (referral.referral_number || "").trim();
+  if (own) return own;
+  if (caseCode) return caseCode.replace(/[^0-9]/g, "").slice(-3) || caseCode;
+  return referral.id.length > 5 ? referral.id.slice(0, 5).toUpperCase() : referral.id;
+}

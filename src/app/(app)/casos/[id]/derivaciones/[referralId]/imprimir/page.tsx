@@ -8,6 +8,7 @@ import PrintButton from "@/components/PrintButton";
 import DocumentHeader from "@/components/DocumentHeader";
 import DocumentFooter from "@/components/DocumentFooter";
 import { estimateReferralOverflow, REFERRAL_OVERFLOW_MESSAGE } from "@/lib/referralOverflow";
+import { referralFichaNumber } from "@/lib/referral";
 
 function formatStudentAge(studentAge: string | null | undefined, birthDate: string | null | undefined, refDate?: string | null): string {
   if (studentAge && studentAge.trim()) {
@@ -98,9 +99,7 @@ export default async function ImprimirDerivacionPage({ params }: { params: { id:
   const nationalityDisplay = referral.student_nationality || student.nationality || "ecuatoriana";
   const representativeDocId = referral.representative_document_id || student.representative_document_id || "—";
 
-  const fichaNo = caseFile.code
-    ? (caseFile.code.replace(/[^0-9]/g, "").slice(-3) || caseFile.code)
-    : (referral.id.length > 5 ? referral.id.slice(0, 5).toUpperCase() : referral.id);
+  const fichaNo = referralFichaNumber(referral, caseFile.code);
 
   const deceName = (deceUser?.title_prefix ? `${deceUser.title_prefix} ` : "") + (referral.elaborated_by_name || deceUser?.name || "—");
   const deceRole = deceUser?.job_title || "ANALISTA  DECE";
