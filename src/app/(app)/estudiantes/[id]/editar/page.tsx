@@ -19,7 +19,7 @@ export default async function EditarEstudiantePage({ params }: { params: { id: s
   const action = updateStudent.bind(null, student.id);
 
   const usaRegistro = getFichaModel(institutionId) === "REGISTRO_ACUMULATIVO";
-  const sugerencias = usaRegistro ? registroSugerencias(student.id, institutionId) : undefined;
+  const info = usaRegistro ? registroSugerencias(student.id, institutionId) : undefined;
   return (
     <div>
       <PageHeader title={`Editar: ${student.full_name}`} />
@@ -27,8 +27,12 @@ export default async function EditarEstudiantePage({ params }: { params: { id: s
         student={student}
         action={action}
         registro={usaRegistro}
-        sugerencias={sugerencias}
-        contextoIA={sugerencias ? contextoIARegistro(sugerencias, student) : undefined}
+        info={info}
+        contextoIA={
+          info
+            ? { DETALLE: contextoIARegistro(info.detalle, student), GENERAL: contextoIARegistro(info.general, student) }
+            : undefined
+        }
       />
     </div>
   );

@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import RegistroAcumulativoFields from "./RegistroAcumulativoFields";
 import { esBachilleratoTecnico } from "@/lib/registroAcumulativo";
-import type { Sugerencias } from "@/lib/registroSugerencias";
+import type { InfoExistente, ModoExpedientes } from "@/lib/registroSugerencias";
 import type { StudentRow } from "@/lib/types";
 import {
   JORNADA_OPTIONS,
@@ -116,7 +116,7 @@ export default function StudentForm({
   student,
   action,
   registro = false,
-  sugerencias,
+  info,
   contextoIA,
 }: {
   student?: StudentRow;
@@ -124,8 +124,8 @@ export default function StudentForm({
   /** La institución usa el registro acumulativo general: se muestran sus campos. */
   registro?: boolean;
   /** Información existente en SADEX para precargar el registro acumulativo. */
-  sugerencias?: Sugerencias;
-  contextoIA?: string;
+  info?: InfoExistente;
+  contextoIA?: Record<ModoExpedientes, string>;
 }) {
   const neeTypes = student ? parseJsonArray<string>(student.nee_types) : [];
 
@@ -474,7 +474,7 @@ export default function StudentForm({
         <RegistroAcumulativoFields
           initialJson={student?.registro_json}
           tecnico={esBachilleratoTecnico(student?.course, student?.bachillerato_specialty)}
-          sugerencias={sugerencias}
+          info={info}
           contextoIA={contextoIA}
         />
       )}
