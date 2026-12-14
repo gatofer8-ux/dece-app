@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
+import { getFichaTemplateName } from "@/lib/studentFichaTemplateStore";
 import type { StudentRow, InstitutionRow } from "@/lib/types";
 import { LIVES_WITH_OPTIONS, NEE_TYPE_OPTIONS, EDUCATION_LEVEL_LABELS, parseJsonArray, currentSchoolYearLabel } from "@/lib/student";
 import { institutionHeaderName, studentFichaData } from "@/lib/studentFicha";
@@ -27,6 +28,7 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
 
   const institution = db.prepare("SELECT * FROM institutions WHERE id = ?").get(institutionId) as InstitutionRow;
 
+  const ownFormat = getFichaTemplateName(institutionId);
   const neeTypes = parseJsonArray<string>(student.nee_types);
   const ficha = studentFichaData(student);
   const { age, authName, authDoc, familyRows } = ficha;
@@ -38,10 +40,24 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
 
   return (
     <div className="max-w-[900px] mx-auto bg-white">
-      <div className="no-print flex justify-end gap-2 p-4 bg-slate-100 border-b border-slate-200">
-        <a href={`/api/estudiantes/${student.id}/export-word`} className="btn-secondary">
-          ⬇️ Descargar en Word (.docx)
-        </a>
+      <div className="no-print flex flex-wrap items-center justify-end gap-2 p-4 bg-slate-100 border-b border-slate-200">
+        {ownFormat ? (
+          <>
+            <span className="text-xs text-slate-600 mr-auto">
+              Tu institución tiene su propio formato de ficha ({ownFormat}). El Word se descarga con ese formato.
+            </span>
+            <a href={`/api/estudiantes/${student.id}/export-word`} className="btn-secondary">
+              ⬇️ Descargar formato de la institución (.docx)
+            </a>
+            <a href={`/api/estudiantes/${student.id}/export-word?formato=sistema`} className="btn-secondary">
+              ⬇️ Ficha del sistema (.docx)
+            </a>
+          </>
+        ) : (
+          <a href={`/api/estudiantes/${student.id}/export-word`} className="btn-secondary">
+            ⬇️ Descargar en Word (.docx)
+          </a>
+        )}
         <PrintButton hideWordButton className="p-0 bg-transparent border-none" />
       </div>
       <div id="printable-content" className="p-6 print:p-0 text-[11px] leading-snug">

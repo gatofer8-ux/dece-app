@@ -4,6 +4,9 @@ import { requireRole, requireInstitutionId } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { getInterviewFormat } from "@/lib/entrevistaPreguntasFormat";
 import FormatoEntrevistaForm from "./FormatoEntrevistaForm";
+import FormatoFichaForm from "./FormatoFichaForm";
+import { getFichaTemplateName } from "@/lib/studentFichaTemplateStore";
+import { FICHA_TEMPLATE_MARKERS } from "@/lib/studentFichaTemplate";
 
 export default async function FormatosDocumentosPage() {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -19,9 +22,11 @@ export default async function FormatosDocumentosPage() {
         <Link href="/institucion" className="text-xs text-brand-700 hover:underline">← Datos y Membrete Institucional</Link>
       </div>
       <PageHeader
-        title="Formato de documentos: Entrevista a estudiantes"
-        description="Adapta el documento al formato de tu institución: membrete, secciones, preguntas o tu propia plantilla Word. Vale para todos los profesionales de tu institución."
+        title="Formatos de documentos"
+        description="Adapta los documentos al formato de tu institución. Vale para todos los profesionales de tu institución."
       />
+      <FormatoFichaForm templateName={getFichaTemplateName(institutionId)} markers={FICHA_TEMPLATE_MARKERS} />
+      <h2 className="text-base font-semibold pt-2">Entrevista a estudiantes</h2>
       <FormatoEntrevistaForm
         initialLetterhead={format.letterhead}
         initialStructure={format.structure}
