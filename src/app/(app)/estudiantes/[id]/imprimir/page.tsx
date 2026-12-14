@@ -49,7 +49,7 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
           docKind="ficha_estudiantil"
           title="Ficha personal del estudiante"
           subtitle="Departamento de Consejería Estudiantil — DECE"
-          institutionName={institutionHeaderName(institution.name, institution.amie_code)}
+          institutionName={institution.name} amieCode={institution.amie_code}
           sealImage={institution.seal_image}
         />
 

@@ -61,7 +61,7 @@ export default async function ImprimirChecklistPage({
           docKind="checklist_expediente"
           title={TITLES[category]}
           subtitle="Departamento de Consejería Estudiantil (DECE)"
-          institutionName={institution?.name}
+          institutionName={institution?.name} amieCode={institution?.amie_code}
           sealImage={institution?.seal_image}
         />
 

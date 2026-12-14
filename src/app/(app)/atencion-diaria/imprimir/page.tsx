@@ -84,7 +84,7 @@ export default async function ImprimirAtencionDiariaPage({
           docKind={attentionRegisterKind(tipo)}
           title={titleByType[tipo]}
           subtitle={`Departamento de Consejería Estudiantil${searchParams.mes ? ` · Período: ${searchParams.mes}` : ""}`}
-          institutionName={institution.name}
+          institutionName={institution.name} amieCode={institution.amie_code}
           sealImage={institution.seal_image}
           compact
         />

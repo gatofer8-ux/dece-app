@@ -54,7 +54,7 @@ export default async function TapasInformePage({ params }: { params: { id: strin
           docKind="ovp"
           title="Perfil de Talentos — Juego de Arquetipos (TaPas)"
           subtitle="Orientación Vocacional y Profesional — Departamento de Consejería Estudiantil"
-          institutionName={institution.name}
+          institutionName={institution.name} amieCode={institution.amie_code}
           sealImage={institution.seal_image}
           compact
         />

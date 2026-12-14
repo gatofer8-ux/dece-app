@@ -66,7 +66,7 @@ export default async function OvpProcessReportPage() {
           docKind="ovp"
           title="Informe Técnico del Proceso Institucional de OVP"
           subtitle="Departamento de Consejería Estudiantil — DECE"
-          institutionName={data.institution.name}
+          institutionName={data.institution.name} amieCode={data.institution.amie_code}
           sealImage={data.institution.seal_image}
           compact
         />

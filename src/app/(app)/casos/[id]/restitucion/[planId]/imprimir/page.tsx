@@ -281,7 +281,7 @@ export default async function ImprimirPlanRestitucionPage({
                   <span>{institution?.name || "Unidad Educativa Santa Rosa"}</span>
                   <span className="inline-block ml-8">
                     <strong>Código AMIE: </strong>
-                    <span>{institution?.amie_code || "18H00313"}</span>
+                    <span>{institution?.amie_code || ""}</span>
                   </span>
                 </td>
               </tr>

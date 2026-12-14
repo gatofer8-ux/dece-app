@@ -65,7 +65,7 @@ export default async function ImprimirInformeTallerPage({
 
       <div id="printable-content" className="p-6 print:p-0 font-serif text-black">
         <style>{`@media print { @page { size: A4; margin: 1.4cm; } }`}</style>
-        <DocumentHeader title="Informe de Talleres" standards={activity ? getActivityStandards(activity.axis) : undefined} subtitle="Departamento de Consejería Estudiantil — DECE" institutionName={institution.name} sealImage={institution.seal_image} compact />
+        <DocumentHeader title="Informe de Talleres" standards={activity ? getActivityStandards(activity.axis) : undefined} subtitle="Departamento de Consejería Estudiantil — DECE" institutionName={institution.name} amieCode={institution.amie_code} sealImage={institution.seal_image} compact />
 
         <table className="w-full border-collapse mt-3">
           <tbody>

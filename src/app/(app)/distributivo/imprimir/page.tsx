@@ -325,7 +325,7 @@ export default async function ImprimirDistributivoPage({
         <DocumentHeader
           title="MATRIZ OFICIAL DE DISTRIBUTIVO DE COBERTURA DE ATENCIÓN PSICOSOCIAL"
           subtitle="DEPARTAMENTO DE CONSEJERÍA ESTUDIANTIL (DECE)"
-          institutionName={institution.name}
+          institutionName={institution.name} amieCode={institution.amie_code}
           sealImage={institution.seal_image}
           schoolYear={distributivo.school_year_text || currentSchoolYearSpaced()}
         />
@@ -339,7 +339,7 @@ export default async function ImprimirDistributivoPage({
           </div>
           <div>
             <span className="text-slate-500 font-medium block">Código AMIE:</span>
-            <span className="font-bold text-slate-800">{institution.amie_code || "18H00313"}</span>
+            <span className="font-bold text-slate-800">{institution.amie_code || ""}</span>
           </div>
           <div>
             <span className="text-slate-500 font-medium block">Zona / Distrito:</span>

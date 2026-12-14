@@ -104,7 +104,7 @@ export default function InstrumentInforme({
           docKind="ovp"
           title={info.reportTitle}
           subtitle="Orientación Vocacional y Profesional — Departamento de Consejería Estudiantil"
-          institutionName={institution.name}
+          institutionName={institution.name} amieCode={institution.amie_code}
           sealImage={institution.seal_image}
           compact
         />

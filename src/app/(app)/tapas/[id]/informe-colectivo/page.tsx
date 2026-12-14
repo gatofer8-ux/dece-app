@@ -247,7 +247,7 @@ export default async function TapasInformeColectivoPage({ params }: { params: { 
 
       <div id="printable-content" className="p-6 print:p-0 font-serif text-black">
         <style>{`@media print { @page { size: A4; margin: 1.6cm; } }`}</style>
-        <DocumentHeader docKind="ovp" title={title} subtitle={subtitle} institutionName={institution.name} sealImage={institution.seal_image} compact />
+        <DocumentHeader docKind="ovp" title={title} subtitle={subtitle} institutionName={institution.name} amieCode={institution.amie_code} sealImage={institution.seal_image} compact />
 
         <h2 className={h}>1. Datos de la aplicación</h2>
         <table className="w-full border-collapse text-[10pt]">

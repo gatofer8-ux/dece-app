@@ -66,7 +66,7 @@ export default async function ImprimirOficioPage({ params }: { params: { id: str
         <DocumentHeader
           title="OFICIO INSTITUCIONAL DEL DECE"
           subtitle={typeOption.label}
-          institutionName={institution?.name}
+          institutionName={institution?.name} amieCode={institution?.amie_code}
           sealImage={institution?.seal_image}
           compact
         />
