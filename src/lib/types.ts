@@ -245,6 +245,8 @@ export interface StudentRow {
   medical_allergies: string | null;
   medical_medication_intolerance: string | null;
   medical_food_intolerance: string | null;
+  /** Datos del registro acumulativo general (JSON, ver registroAcumulativo.ts). */
+  registro_json?: string | null;
 
   created_at: string;
   updated_at: string;

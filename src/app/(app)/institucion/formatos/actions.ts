@@ -18,7 +18,7 @@ import {
 } from "@/lib/entrevistaPreguntasFormat";
 import { db } from "@/lib/db";
 import { validateFichaTemplate } from "@/lib/studentFichaTemplate";
-import { removeFichaTemplate, saveFichaTemplate } from "@/lib/studentFichaTemplateStore";
+import { getFichaTemplateName, removeFichaTemplate, saveFichaTemplate, setFichaModel } from "@/lib/studentFichaTemplateStore";
 
 export interface FormatState {
   error: string | null;
@@ -117,4 +117,21 @@ export async function removeFichaTemplateAction(): Promise<FormatState> {
   logAudit({ userId: session.user.id, action: "EDITAR", entityType: "InstitutionDocumentFormat", entityId: institutionId, details: "Ficha del estudiante: formato propio eliminado", institutionId });
   revalidatePath(PATH);
   return { error: null, ok: "Formato propio eliminado. Se usará la ficha del sistema." };
+}
+
+export async function setFichaModelAction(_prev: FormatState, formData: FormData): Promise<FormatState> {
+  const session = await requireRole(["ADMIN", "DECE"]);
+  const institutionId = requireInstitutionId(session);
+  const model = formData.get("modelo");
+  if (model !== "SISTEMA" && model !== "REGISTRO_ACUMULATIVO" && model !== "PLANTILLA") return { error: "Elige un formato." };
+  if (model === "PLANTILLA" && !getFichaTemplateName(institutionId)) return { error: "Primero sube tu plantilla Word." };
+  if (model === "PLANTILLA") {
+    // Con plantilla subida, quitar la elección explícita hace que la plantilla mande.
+    db.prepare("UPDATE institution_document_formats SET structure_json = NULL WHERE institution_id = ? AND doc_type = 'FICHA_ESTUDIANTIL'").run(institutionId);
+  } else {
+    setFichaModel(institutionId, session.user.id, model);
+  }
+  logAudit({ userId: session.user.id, action: "EDITAR", entityType: "InstitutionDocumentFormat", entityId: institutionId, details: `Ficha del estudiante: formato ${model}`, institutionId });
+  revalidatePath(PATH);
+  return { error: null, ok: "Formato de la ficha guardado." };
 }

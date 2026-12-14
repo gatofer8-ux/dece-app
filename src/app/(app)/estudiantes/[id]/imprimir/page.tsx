@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
-import { getFichaTemplateName } from "@/lib/studentFichaTemplateStore";
+import { getFichaModel, getFichaTemplateName } from "@/lib/studentFichaTemplateStore";
+import { currentSchoolYearText } from "@/lib/schoolYearText";
+import RegistroAcumulativoView from "./RegistroAcumulativoView";
 import type { StudentRow, InstitutionRow } from "@/lib/types";
 import { LIVES_WITH_OPTIONS, NEE_TYPE_OPTIONS, EDUCATION_LEVEL_LABELS, parseJsonArray, currentSchoolYearLabel } from "@/lib/student";
 import { institutionHeaderName, studentFichaData } from "@/lib/studentFicha";
@@ -28,7 +30,9 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
 
   const institution = db.prepare("SELECT * FROM institutions WHERE id = ?").get(institutionId) as InstitutionRow;
 
-  const ownFormat = getFichaTemplateName(institutionId);
+  const model = getFichaModel(institutionId);
+  const ownFormat = model === "REGISTRO_ACUMULATIVO" ? "Registro acumulativo general" : model === "PLANTILLA" ? getFichaTemplateName(institutionId) : null;
+  const registro = model === "REGISTRO_ACUMULATIVO";
   const neeTypes = parseJsonArray<string>(student.nee_types);
   const ficha = studentFichaData(student);
   const { age, authName, authDoc, familyRows } = ficha;
@@ -44,7 +48,7 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
         {ownFormat ? (
           <>
             <span className="text-xs text-slate-600 mr-auto">
-              Tu institución tiene su propio formato de ficha ({ownFormat}). El Word se descarga con ese formato.
+              Formato de ficha de tu institución: {ownFormat}. El Word se descarga con ese formato.
             </span>
             <a href={`/api/estudiantes/${student.id}/export-word`} className="btn-secondary">
               ⬇️ Descargar formato de la institución (.docx)
@@ -60,6 +64,22 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
         )}
         <PrintButton hideWordButton className="p-0 bg-transparent border-none" />
       </div>
+      {registro ? (
+        <div id="printable-content" className="p-6 print:p-0 text-[11px] leading-snug">
+          <DocumentHeader
+            docKind="ficha_estudiantil"
+            headerMode="GOBIERNO"
+            title="Registro acumulativo general"
+            subtitle="Ficha de datos informativos del estudiante — DECE"
+            institutionName={institution.name}
+            amieCode={institution.amie_code}
+            sealImage={institution.seal_image}
+          />
+          <RegistroAcumulativoView student={student} schoolYear={currentSchoolYearText()} />
+          <GovernmentFooterBand />
+          <DocumentFooter institution={institution} />
+        </div>
+      ) : (
       <div id="printable-content" className="p-6 print:p-0 text-[11px] leading-snug">
         <DocumentHeader
           docKind="ficha_estudiantil"
@@ -255,6 +275,7 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
         <GovernmentFooterBand />
         <DocumentFooter institution={institution} />
       </div>
+      )}
     </div>
   );
 }

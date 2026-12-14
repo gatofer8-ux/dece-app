@@ -3,12 +3,13 @@ import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { generateStudentFichaDocx } from "@/lib/studentFichaDocx";
 import type { StudentRow, InstitutionRow } from "@/lib/types";
-import { getFichaTemplate } from "@/lib/studentFichaTemplateStore";
+import { getFichaModel, getFichaTemplate } from "@/lib/studentFichaTemplateStore";
+import { generateRegistroAcumulativoDocx } from "@/lib/registroAcumulativoDocx";
 import { buildFichaTemplateData, fillFichaTemplate } from "@/lib/studentFichaTemplate";
 
-// Word (.docx) de la ficha del estudiante. Si la institución subió su propio
-// formato (Formatos de documentos), se llena esa plantilla; si no, o con
-// ?formato=sistema, se usa la ficha del sistema (mismo diseño que la vista previa).
+// Word (.docx) de la ficha del estudiante, en el formato que eligió la institución
+// (Institución → Formatos de documentos): registro acumulativo general, su
+// plantilla Word propia o la ficha del sistema. ?formato=sistema fuerza la del sistema.
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await getSession();
   if (!session?.user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
@@ -25,9 +26,14 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   if (!student) return NextResponse.json({ error: "Estudiante no encontrado" }, { status: 404 });
   const institution = db.prepare("SELECT * FROM institutions WHERE id = ?").get(institutionId) as InstitutionRow;
 
-  const template = req.nextUrl.searchParams.get("formato") === "sistema" ? null : getFichaTemplate(institutionId);
+  const model = req.nextUrl.searchParams.get("formato") === "sistema" ? "SISTEMA" : getFichaModel(institutionId);
+  const template = model === "PLANTILLA" ? getFichaTemplate(institutionId) : null;
   let buffer: Buffer;
-  if (template) {
+  let prefix = "Ficha_Estudiante";
+  if (model === "REGISTRO_ACUMULATIVO") {
+    buffer = await generateRegistroAcumulativoDocx({ student, institution });
+    prefix = "Registro_Acumulativo";
+  } else if (template) {
     try {
       buffer = fillFichaTemplate(template.data, buildFichaTemplateData(student, institution));
     } catch {
@@ -43,7 +49,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   return new NextResponse(buffer, {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "Content-Disposition": `attachment; filename="Ficha_Estudiante_${safeName}.docx"`,
+      "Content-Disposition": `attachment; filename="${prefix}_${safeName}.docx"`,
     },
   });
 }

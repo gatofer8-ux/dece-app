@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { parseRegistro } from "@/lib/registroAcumulativo";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
 import { str, num as intOrNull, getAllStr } from "@/lib/formData";
@@ -55,6 +56,21 @@ function assertValidStudent(formData: FormData) {
       throw new Error(validation.reason ?? "El número de documento no es válido.");
     }
   }
+}
+
+/**
+ * Registro acumulativo general: solo se guarda si el formulario lo envía (las
+ * instituciones que no usan ese formato no lo ven y su dato no se toca).
+ */
+function saveRegistro(formData: FormData, studentId: string, institutionId: string) {
+  if (!formData.has("registro_json")) return;
+  const raw = formData.get("registro_json");
+  const registro = parseRegistro(typeof raw === "string" ? raw : null);
+  db.prepare("UPDATE students SET registro_json = ? WHERE id = ? AND institution_id = ?").run(
+    JSON.stringify(registro),
+    studentId,
+    institutionId
+  );
 }
 
 /** Campos de la ficha ampliada del estudiante (ronda 17), compartidos entre crear y editar. */
@@ -154,6 +170,7 @@ export async function createStudent(formData: FormData) {
     throw err;
   }
 
+  saveRegistro(formData, id, institutionId);
   logAudit({ userId: session.user.id, action: "CREAR", entityType: "Student", entityId: id, institutionId });
   revalidatePath("/estudiantes");
   redirect(`/estudiantes/${id}`);
@@ -213,6 +230,7 @@ export async function updateStudent(id: string, formData: FormData) {
     throw err;
   }
 
+  saveRegistro(formData, id, institutionId);
   logAudit({ userId: session.user.id, action: "EDITAR", entityType: "Student", entityId: id, institutionId });
   revalidatePath("/estudiantes");
   revalidatePath(`/estudiantes/${id}`);

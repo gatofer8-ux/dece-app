@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui";
 import StudentForm from "../../StudentForm";
 import { updateStudent } from "../../actions";
 import type { StudentRow } from "@/lib/types";
+import { getFichaModel } from "@/lib/studentFichaTemplateStore";
 
 export default async function EditarEstudiantePage({ params }: { params: { id: string } }) {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -19,7 +20,7 @@ export default async function EditarEstudiantePage({ params }: { params: { id: s
   return (
     <div>
       <PageHeader title={`Editar: ${student.full_name}`} />
-      <StudentForm student={student} action={action} />
+      <StudentForm student={student} action={action} registro={getFichaModel(institutionId) === "REGISTRO_ACUMULATIVO"} />
     </div>
   );
 }

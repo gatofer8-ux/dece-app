@@ -23,6 +23,8 @@ import {
   HorizontalPositionRelativeFrom,
   VerticalPositionRelativeFrom,
   VerticalPositionAlign,
+  TableAnchorType,
+  OverlapType,
 } from "docx";
 import path from "path";
 import fs from "fs";
@@ -32,13 +34,13 @@ import { currentSchoolYearSpaced } from "./schoolYearText";
 import { createStandardsParagraphs } from "./docxStandards";
 import { institutionHeaderName, studentFichaData } from "./studentFicha";
 
-const FONT = "Calibri";
-const SIZE = 17; // 8,5 pt (la vista previa usa 11 px)
-const BLUE = "2F5496";
-const LABEL_FILL = "F0F4F8";
-const GRID = "97AACB"; // azul institucional al 50 %, como en la vista previa
+export const FONT = "Calibri";
+export const SIZE = 17; // 8,5 pt (la vista previa usa 11 px)
+export const BLUE = "2F5496";
+export const LABEL_FILL = "F0F4F8";
+export const GRID = "97AACB"; // azul institucional al 50 %, como en la vista previa
 const BOX = "94A3B8";
-const CONTENT_WIDTH = 10506; // A4 vertical (11906) menos márgenes de 700 + 700
+export const CONTENT_WIDTH = 10506; // A4 vertical (11906) menos márgenes de 700 + 700
 const COLS = [2300, 2953, 2300, 2953];
 // Ancho de la hoja A4 en píxeles a 96 ppp (21 cm), para las franjas del membrete.
 const PAGE_WIDTH_PX = 794;
@@ -63,13 +65,13 @@ function dataUrlImage(dataUrl?: string | null): { data: Buffer; type: "png" | "j
   }
 }
 
-const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+export const none = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
 const noBorders = { top: none, bottom: none, left: none, right: none, insideHorizontal: none, insideVertical: none };
-const line = (color: string) => ({ style: BorderStyle.SINGLE, size: 4, color });
+export const line = (color: string) => ({ style: BorderStyle.SINGLE, size: 4, color });
 
-type Run = { text: string; bold?: boolean; symbol?: boolean };
+export type Run = { text: string; bold?: boolean; symbol?: boolean };
 
-function runs(parts: Run[], color?: string): TextRun[] {
+export function runs(parts: Run[], color?: string): TextRun[] {
   return parts.map(
     (p) =>
       new TextRun({
@@ -82,9 +84,9 @@ function runs(parts: Run[], color?: string): TextRun[] {
   );
 }
 
-const chk = (on: boolean): Run => ({ text: on ? "☑" : "☐", symbol: true });
+export const chk = (on: boolean): Run => ({ text: on ? "☑" : "☐", symbol: true });
 
-function cell(
+export function cell(
   content: string | Run[],
   opts: { span?: number; label?: boolean; bar?: boolean; center?: boolean; muted?: boolean; width?: number } = {}
 ): TableCell {
@@ -116,7 +118,7 @@ const row = (...cells: TableCell[]) => new TableRow({ cantSplit: true, children:
 const dash = (v?: string | number | null) => (v === null || v === undefined || v === "" ? "—" : String(v));
 
 /** Opciones con casilla, separadas como en la vista previa. */
-function options(list: { on: boolean; label: string }[], tail = ""): Run[] {
+export function options(list: { on: boolean; label: string }[], tail = ""): Run[] {
   const out: Run[] = [];
   list.forEach((o, i) => {
     if (i > 0) out.push({ text: "     " });
@@ -126,11 +128,21 @@ function options(list: { on: boolean; label: string }[], tail = ""): Run[] {
   return out;
 }
 
-export async function generateStudentFichaDocx(opts: { student: StudentRow; institution: InstitutionRow }): Promise<Buffer> {
-  const { student, institution } = opts;
-  const f = studentFichaData(student);
-  const nee = parseJsonArray<string>(student.nee_types);
-
+/**
+ * Membrete oficial (formato del Ministerio que usa el DECE): franja "Gobierno
+ * del Ecuador / Ministerio de Educación, Deporte y Cultura" en el encabezado y
+ * franja con la dirección del Ministerio en el pie, a todo el ancho de la hoja;
+ * entre los logos, el sello y el nombre de la institución; y la barra de título.
+ * Lo comparten la ficha personal y el registro acumulativo.
+ */
+export function officialChrome(
+  institution: InstitutionRow,
+  title: string,
+  subtitle: string,
+  /** Documentos de varias hojas: el membrete del cuerpo flota a esta altura (twips desde el borde
+   *  superior) sobre la franja, y el margen superior deja libre la franja en todas las hojas. */
+  floatTop?: number
+) {
   // ---- Membrete oficial (formato del Ministerio que usa el DECE):
   // franja superior "Gobierno del Ecuador / Ministerio de Educación, Deporte y
   // Cultura" en el encabezado y franja con la dirección del Ministerio en el pie,
@@ -192,6 +204,17 @@ export async function generateStudentFichaDocx(opts: { student: StudentRow; inst
   // Columnas: hueco bajo el logo "Gobierno del Ecuador" | sello | nombre | hueco bajo "Ministerio..."
   const LH = [1250, 900, 5150, CONTENT_WIDTH - 1250 - 900 - 5150];
   const letterhead = new Table({
+    ...(floatTop !== undefined
+      ? {
+          float: {
+            horizontalAnchor: TableAnchorType.MARGIN,
+            verticalAnchor: TableAnchorType.PAGE,
+            absoluteHorizontalPosition: 0,
+            absoluteVerticalPosition: floatTop,
+            overlap: OverlapType.NEVER,
+          },
+        }
+      : {}),
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
     columnWidths: LH,
     layout: TableLayoutType.FIXED,
@@ -250,10 +273,24 @@ export async function generateStudentFichaDocx(opts: { student: StudentRow; inst
     border: { top: line(BLUE), bottom: line(BLUE), left: line(BLUE), right: line(BLUE) },
     spacing: { before: 140, after: 0 },
     children: [
-      new TextRun({ text: "FICHA PERSONAL DEL ESTUDIANTE", bold: true, font: FONT, size: 22, color: "FFFFFF" }),
-      new TextRun({ text: "Departamento de Consejería Estudiantil — DECE", font: FONT, size: 17, color: "DBEAFE", break: 1 }),
+      new TextRun({ text: title, bold: true, font: FONT, size: 22, color: "FFFFFF" }),
+      new TextRun({ text: subtitle, font: FONT, size: 17, color: "DBEAFE", break: 1 }),
     ],
   });
+
+  return { pageHeader, pageFooter, letterhead, titleBar };
+}
+
+export async function generateStudentFichaDocx(opts: { student: StudentRow; institution: InstitutionRow }): Promise<Buffer> {
+  const { student, institution } = opts;
+  const f = studentFichaData(student);
+  const nee = parseJsonArray<string>(student.nee_types);
+
+  const { pageHeader, pageFooter, letterhead, titleBar } = officialChrome(
+    institution,
+    "FICHA PERSONAL DEL ESTUDIANTE",
+    "Departamento de Consejería Estudiantil — DECE"
+  );
 
   // ---- Tabla principal (cuatro columnas, como en la vista previa)
   const n = f.nationality;
