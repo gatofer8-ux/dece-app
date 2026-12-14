@@ -4,6 +4,7 @@
 import { currentSchoolYearSpaced } from "@/lib/schoolYearText";
 import type { DocumentKind, DocumentStandardLine } from "@/lib/documentStandards";
 import StandardsBlock from "./StandardsBlock";
+import { institutionHeaderName } from "@/lib/institutionHeader";
 
 export default function DocumentHeader({
   title,
@@ -11,6 +12,7 @@ export default function DocumentHeader({
   docKind,
   standards,
   institutionName,
+  amieCode,
   sealImage,
   schoolYear,
   compact = false,
@@ -23,6 +25,8 @@ export default function DocumentHeader({
   /** Códigos explícitos (p. ej. según el eje de una actividad); tienen prioridad sobre `docKind`. */
   standards?: DocumentStandardLine[];
   institutionName?: string;
+  /** Código AMIE de la institución (va junto al nombre en el membrete). */
+  amieCode?: string | null;
   sealImage?: string | null;
   schoolYear?: string;
   /** Encabezado más angosto para documentos que deben caber en una sola hoja. */
@@ -34,12 +38,7 @@ export default function DocumentHeader({
   const showInstitutionSeal = headerMode === "DUAL" || headerMode === "INSTITUTIONAL";
   const displaySchoolYear = schoolYear && schoolYear.trim() ? schoolYear : currentSchoolYearSpaced();
 
-  const defaultInst = "UNIDAD EDUCATIVA “SANTA ROSA” - 18H00313";
-  const displayName = institutionName
-    ? /\b\d{2}H\d{5}\b/.test(institutionName) || institutionName.includes("18H")
-      ? institutionName
-      : `${institutionName} - 18H00313`
-    : defaultInst;
+  const displayName = institutionHeaderName(institutionName, amieCode);
 
   return (
     <header className="mb-4" data-doc-kind={docKind}>

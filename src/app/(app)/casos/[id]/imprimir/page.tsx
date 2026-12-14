@@ -45,7 +45,7 @@ export default async function ImprimirCasoPage({ params }: { params: { id: strin
           docKind="expediente_caso"
           title={`EXPEDIENTE DE ATENCIÓN PSICOSOCIAL — CASO N° ${caseFile.code}`}
           subtitle="Departamento de Consejería Estudiantil (DECE) · Ecuador"
-          institutionName={institution?.name}
+          institutionName={institution?.name} amieCode={institution?.amie_code}
           sealImage={institution?.seal_image}
         />
 

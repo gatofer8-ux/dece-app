@@ -33,6 +33,7 @@ import { INTERVENTION_TYPE_LABELS } from "@/lib/types";
 import { currentSchoolYearSpaced } from "@/lib/schoolYearText";
 import type { CaseActionRow, InstitutionRow, StudentRow } from "@/lib/types";
 import { injectStandardsIntoDocx } from "./docxStandards";
+import { institutionHeaderName } from "./institutionHeader";
 
 const FONT_NAME = "Calibri";
 const TITLE_BLUE = "2F5496";
@@ -93,9 +94,7 @@ export async function generateSeguimientoDocx(data: SeguimientoDocxData): Promis
   const mineducLogo = getPublicImageBuffer("mineduc-logo.png");
   const sealImage = dataUrlToBuffer(institution?.seal_image) || getPublicImageBuffer("institution-logo-default.png");
 
-  const displayInstName = institution?.name
-    ? institution.name.includes("18H") ? institution.name : `${institution.name} - 18H00313`
-    : "UNIDAD EDUCATIVA";
+  const displayInstName = institutionHeaderName(institution?.name, institution?.amie_code);
 
   // Fila superior (membrete): logo Mineduc | nombre institución / depto / año | sello institucional
   const letterheadTable = new Table({

@@ -27,3 +27,26 @@ describe("DocumentHeader - codificación de estándares", () => {
     expect(html).not.toMatch(/E\.D\d\.C\d\.DE\d+/);
   });
 });
+
+describe("DocumentHeader - código AMIE de la institución", () => {
+  it("usa el AMIE de cada institución y no el de Santa Rosa", () => {
+    const html = renderToStaticMarkup(
+      <DocumentHeader title="Oficio" institutionName='Unidad Educativa "Mario Cobo Barona"' amieCode="18H00036" />
+    );
+    expect(html).toContain("18H00036");
+    expect(html).not.toContain("18H00313");
+  });
+
+  it("no repite el código si el nombre ya lo trae", () => {
+    const html = renderToStaticMarkup(
+      <DocumentHeader title="Oficio" institutionName="UE Prueba - 18H00036" amieCode="18H00036" />
+    );
+    expect(html.match(/18H00036/g)).toHaveLength(1);
+  });
+
+  it("sin AMIE registrado muestra solo el nombre", () => {
+    const html = renderToStaticMarkup(<DocumentHeader title="Oficio" institutionName="UE Sin Código" />);
+    expect(html).toContain("UE Sin Código");
+    expect(html).not.toMatch(/\d{2}H\d{5}/);
+  });
+});

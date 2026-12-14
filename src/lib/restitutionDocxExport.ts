@@ -274,7 +274,7 @@ export async function generateRestitutionPlanDocx(data: {
                 new TextRun({ text: "Institución educativa: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({ text: institution?.name || "Unidad Educativa Santa Rosa", font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({ text: "        Código AMIE: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: institution?.amie_code || "18H00313", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: institution?.amie_code || "", font: FONT_NAME, size: FONT_SIZE }),
               ],
             }),
           ],

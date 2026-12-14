@@ -66,7 +66,7 @@ export default async function OvpInformePage({
           docKind="ovp"
           title="Informe de Orientación Vocacional y Profesional"
           subtitle="Inventario de Preferencias Profesionales para Jóvenes (IPPJ) — Departamento de Consejería Estudiantil"
-          institutionName={institution.name}
+          institutionName={institution.name} amieCode={institution.amie_code}
           sealImage={institution.seal_image}
           compact
         />

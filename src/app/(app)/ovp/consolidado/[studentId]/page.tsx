@@ -67,7 +67,7 @@ export default async function ConsolidatedVocationalPage({
           docKind="ovp"
           title="Informe Psicopedagógico de Orientación Vocacional y Profesional"
           subtitle="Evaluación Vocacional Integrada: Talentos (TaPas) + Intereses (IPPJ - MINEDUC) + Proyecto de Vida"
-          institutionName={institution.name}
+          institutionName={institution.name} amieCode={institution.amie_code}
           sealImage={institution.seal_image}
           compact
         />

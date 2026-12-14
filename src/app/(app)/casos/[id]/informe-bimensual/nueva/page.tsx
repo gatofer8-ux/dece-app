@@ -45,7 +45,7 @@ export default async function NuevoInformeBimensualPage({ params }: { params: { 
         studentName={student.full_name}
         victimInitials={initials}
         institutionName={institution?.name || "Unidad Educativa Santa Rosa"}
-        amieCode={institution?.amie_code || "18H00313"}
+        amieCode={institution?.amie_code || ""}
         schoolYearText={schoolYearText}
         defaultReportNumber={preview.reportNumber}
         defaultResponsibleName={defaults?.deceProfessional.fullName || session.user.name || ""}

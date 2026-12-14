@@ -10,14 +10,7 @@ function normalize(s: string) {
     .replace(/[̀-ͯ]/g, "");
 }
 
-/** Nombre de la institución con su código AMIE, como en el membrete de la vista previa. */
-export function institutionHeaderName(name?: string | null, amieCode?: string | null): string {
-  const n = (name || "").trim();
-  const amie = (amieCode || "").trim();
-  if (!n) return amie ? `UNIDAD EDUCATIVA - ${amie}` : "UNIDAD EDUCATIVA";
-  if (amie) return n.includes(amie) ? n : `${n} - ${amie}`;
-  return /\b\d{2}H\d{5}\b/.test(n) || n.includes("18H") ? n : `${n} - 18H00313`;
-}
+export { institutionHeaderName } from "./institutionHeader";
 
 function capitalizeFirst(s?: string | null): string {
   return s ? s.charAt(0) + s.slice(1).toLowerCase() : "";

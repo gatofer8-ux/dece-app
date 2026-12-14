@@ -63,7 +63,7 @@ export default async function ImprimirActaReunionPage({ params }: { params: { id
           docKind="acta_reunion"
           title={`Acta de Reunión${m.title_suffix ? ` ${m.title_suffix}` : ""}`}
           subtitle="Ministerio de Educación — Departamento de Consejería Estudiantil (DECE)"
-          institutionName={institution.name}
+          institutionName={institution.name} amieCode={institution.amie_code}
           sealImage={institution.seal_image}
           compact
         />

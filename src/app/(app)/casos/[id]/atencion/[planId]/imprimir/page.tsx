@@ -88,7 +88,7 @@ export default async function ImprimirPlanAtencionPage({ params }: { params: { i
           docKind="plan_atencion"
           title="Plan de Atención Psicosocial y Seguimiento"
           subtitle="Departamento de Consejería Estudiantil"
-          institutionName={institution.name}
+          institutionName={institution.name} amieCode={institution.amie_code}
           sealImage={institution.seal_image}
         />
 

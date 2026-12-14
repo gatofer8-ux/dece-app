@@ -86,7 +86,7 @@ export default async function ImprimirActaSocializacionPage({ params }: { params
           docKind="acta_socializacion"
           title="Acta de Socialización de Estudiantes en Situación de Vulnerabilidad"
           subtitle="Departamento de Consejería Estudiantil"
-          institutionName={institution.name}
+          institutionName={institution.name} amieCode={institution.amie_code}
           sealImage={institution.seal_image}
         />
         <p className="text-center text-xs text-slate-500 mb-4">

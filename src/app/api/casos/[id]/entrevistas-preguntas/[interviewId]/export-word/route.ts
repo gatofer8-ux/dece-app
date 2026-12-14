@@ -6,6 +6,7 @@ import { currentSchoolYearSpaced } from "@/lib/schoolYearText";
 import { isoToDmy, parseAnswers, parseStructure } from "@/lib/entrevistaPreguntas";
 import { getInterviewFormat, getInterviewTemplate } from "@/lib/entrevistaPreguntasFormat";
 import { fillCustomTemplate, generateDefaultInterviewDocx, type InterviewDocData } from "@/lib/entrevistaPreguntasDocx";
+import { injectStandardsIntoDocx } from "@/lib/docxStandards";
 import { generateMineducInterviewDocx } from "@/lib/entrevistaPreguntasMineduc";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -63,6 +64,9 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string;
     console.error("[entrevista-preguntas] no se pudo generar con el formato institucional, se usa el formato básico:", e);
     buffer = await generateDefaultInterviewDocx(data);
   }
+
+  // Código del estándar de calidad que evidencia la entrevista (E.D3.C1.DE11 y DE12).
+  buffer = injectStandardsIntoDocx(buffer, "entrevista_estudiante");
 
   logAudit({ userId: session.user.id, action: "EXPORTAR", entityType: "StudentQuestionInterview", entityId: params.interviewId, institutionId });
   const fileName = `Entrevista_a_estudiantes_${(row.interviewee_name || "estudiante").replace(/[^a-zA-Z0-9-_]/g, "_")}.docx`;

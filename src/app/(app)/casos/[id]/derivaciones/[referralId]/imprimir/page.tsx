@@ -185,7 +185,7 @@ export default async function ImprimirDerivacionPage({ params }: { params: { id:
           docKind="derivacion"
           title="Ficha de Derivación"
           subtitle="Departamento de Consejería Estudiantil — DECE"
-          institutionName={institution.name}
+          institutionName={institution.name} amieCode={institution.amie_code}
           sealImage={institution.seal_image}
           compact
         />

@@ -68,7 +68,7 @@ export default async function ImprimirActaAsesoramientoAutoridadPage({
         <DocumentHeader
           title="Acta de Asesoramiento a la Máxima Autoridad Institucional"
           subtitle={act.issuing_entity ? `Sobre disposiciones de: ${act.issuing_entity}` : "Departamento de Consejería Estudiantil"}
-          institutionName={institution.name}
+          institutionName={institution.name} amieCode={institution.amie_code}
           sealImage={institution.seal_image}
         />
         {act.standard_code && (

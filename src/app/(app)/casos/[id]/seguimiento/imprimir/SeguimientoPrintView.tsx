@@ -220,7 +220,7 @@ export default function SeguimientoPrintView({
         <DocumentHeader
           docKind="ficha_seguimiento"
           title="Seguimiento de la Atención Psicosocial"
-          institutionName={institution?.name}
+          institutionName={institution?.name} amieCode={institution?.amie_code}
           sealImage={institution?.seal_image}
         />
 
