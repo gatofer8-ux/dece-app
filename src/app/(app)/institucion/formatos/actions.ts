@@ -17,6 +17,8 @@ import {
   saveInterviewTemplate,
 } from "@/lib/entrevistaPreguntasFormat";
 import { db } from "@/lib/db";
+import { validateFichaTemplate } from "@/lib/studentFichaTemplate";
+import { removeFichaTemplate, saveFichaTemplate } from "@/lib/studentFichaTemplateStore";
 
 export interface FormatState {
   error: string | null;
@@ -85,4 +87,34 @@ export async function removeInterviewTemplateAction(): Promise<FormatState> {
   logAudit({ userId: session.user.id, action: "EDITAR", entityType: "InstitutionDocumentFormat", entityId: institutionId, details: "Plantilla propia eliminada", institutionId });
   revalidatePath(PATH);
   return { error: null, ok: "Plantilla eliminada. Se usará el formato del sistema." };
+}
+
+// ---- Ficha del estudiante: formato propio de la institución
+export async function uploadFichaTemplateAction(_prev: FormatState, formData: FormData): Promise<FormatState> {
+  const session = await requireRole(["ADMIN", "DECE"]);
+  const institutionId = requireInstitutionId(session);
+
+  const file = formData.get("template");
+  if (!(file instanceof File) || file.size === 0) return { error: "Selecciona un archivo .docx." };
+  if (!file.name.toLowerCase().endsWith(".docx")) return { error: "El formato debe ser un archivo Word (.docx)." };
+  if (file.size > MAX_TEMPLATE_BYTES) return { error: "El archivo pesa más de 2 MB. Reduce el tamaño de las imágenes." };
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const problem = validateFichaTemplate(buffer);
+  if (problem) return { error: problem };
+
+  const safeName = file.name.replace(/[^\w.\- ()áéíóúÁÉÍÓÚñÑ]/g, "_").slice(0, 120);
+  saveFichaTemplate(institutionId, session.user.id, safeName, buffer);
+  logAudit({ userId: session.user.id, action: "EDITAR", entityType: "InstitutionDocumentFormat", entityId: institutionId, details: `Ficha del estudiante, formato propio: ${safeName}`, institutionId });
+  revalidatePath(PATH);
+  return { error: null, ok: "Formato subido. Las fichas de los estudiantes se descargarán en Word con este formato." };
+}
+
+export async function removeFichaTemplateAction(): Promise<FormatState> {
+  const session = await requireRole(["ADMIN", "DECE"]);
+  const institutionId = requireInstitutionId(session);
+  removeFichaTemplate(institutionId);
+  logAudit({ userId: session.user.id, action: "EDITAR", entityType: "InstitutionDocumentFormat", entityId: institutionId, details: "Ficha del estudiante: formato propio eliminado", institutionId });
+  revalidatePath(PATH);
+  return { error: null, ok: "Formato propio eliminado. Se usará la ficha del sistema." };
 }
