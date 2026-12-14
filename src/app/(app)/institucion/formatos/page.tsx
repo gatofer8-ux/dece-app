@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/ui";
 import { getInterviewFormat } from "@/lib/entrevistaPreguntasFormat";
 import FormatoEntrevistaForm from "./FormatoEntrevistaForm";
 import FormatoFichaForm from "./FormatoFichaForm";
-import { getFichaTemplateName } from "@/lib/studentFichaTemplateStore";
+import { getFichaModel, getFichaTemplateName } from "@/lib/studentFichaTemplateStore";
 import { FICHA_TEMPLATE_MARKERS } from "@/lib/studentFichaTemplate";
 
 export default async function FormatosDocumentosPage() {
@@ -25,7 +25,7 @@ export default async function FormatosDocumentosPage() {
         title="Formatos de documentos"
         description="Adapta los documentos al formato de tu institución. Vale para todos los profesionales de tu institución."
       />
-      <FormatoFichaForm templateName={getFichaTemplateName(institutionId)} markers={FICHA_TEMPLATE_MARKERS} />
+      <FormatoFichaForm templateName={getFichaTemplateName(institutionId)} markers={FICHA_TEMPLATE_MARKERS} model={getFichaModel(institutionId)} />
       <h2 className="text-base font-semibold pt-2">Entrevista a estudiantes</h2>
       <FormatoEntrevistaForm
         initialLetterhead={format.letterhead}

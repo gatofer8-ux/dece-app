@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import RegistroAcumulativoFields from "./RegistroAcumulativoFields";
 import type { StudentRow } from "@/lib/types";
 import {
   JORNADA_OPTIONS,
@@ -112,9 +113,12 @@ function ParentDocumentInput({
 export default function StudentForm({
   student,
   action,
+  registro = false,
 }: {
   student?: StudentRow;
   action: (formData: FormData) => void;
+  /** La institución usa el registro acumulativo general: se muestran sus campos. */
+  registro?: boolean;
 }) {
   const neeTypes = student ? parseJsonArray<string>(student.nee_types) : [];
 
@@ -458,6 +462,8 @@ export default function StudentForm({
           <input name="medical_food_intolerance" defaultValue={student?.medical_food_intolerance || ""} className="input" />
         </div>
       </div>
+
+      {registro && <RegistroAcumulativoFields initialJson={student?.registro_json} />}
 
       <div>
         <label className="label">Notas adicionales</label>

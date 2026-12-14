@@ -10,6 +10,7 @@ import { studentFichaData, institutionHeaderName } from "./studentFicha";
 import { currentSchoolYearText } from "./schoolYearText";
 import { getDocumentStandards } from "./documentStandards";
 import { injectStandardsIntoDocx } from "./docxStandards";
+import { courseGradeKey, GRADE_KEYS } from "./registroAcumulativo";
 
 export const DOC_TYPE_FICHA_ESTUDIANTIL = "FICHA_ESTUDIANTIL";
 
@@ -25,43 +26,7 @@ function norm(s?: string | null): string {
     .trim();
 }
 
-const ORDINAL_WORDS: Record<string, number> = {
-  PRIMER: 1, PRIMERO: 1, SEGUNDO: 2, TERCER: 3, TERCERO: 3, CUARTO: 4, QUINTO: 5,
-  SEXTO: 6, SEPTIMO: 7, OCTAVO: 8, NOVENO: 9, DECIMO: 10,
-};
-
-/** Grados del registro acumulativo: Inicial 1-2, EGB 1-10 y BGU 1-3. */
-export const GRADE_KEYS = [
-  "i1", "i2",
-  ...Array.from({ length: 10 }, (_, i) => `egb${i + 1}`),
-  "bgu1", "bgu2", "bgu3",
-] as const;
-
-/**
- * Convierte el curso guardado ("8VO DE EGB", "3RO DE BACHILLERATO, CIENCIAS",
- * "GRUPO DE 4 AÑOS", "10° EGB"...) en la clave de grado del registro acumulativo.
- * Devuelve null si no se reconoce (no se marca ningún grado).
- */
-export function courseGradeKey(course?: string | null): string | null {
-  const c = norm(course);
-  if (!c) return null;
-  const grupo = /GRUPO\s+DE\s+(\d)\s+ANOS/.exec(c);
-  if (grupo) return grupo[1] === "3" ? "i1" : grupo[1] === "4" ? "i2" : null;
-  const inicial = /INICIAL\s*(1|2|I{1,2})\b/.exec(c);
-  if (inicial) return inicial[1] === "1" || inicial[1] === "I" ? "i1" : "i2";
-
-  let n: number | null = null;
-  const digits = /^(\d{1,2})/.exec(c);
-  if (digits) n = Number(digits[1]);
-  else {
-    const word = /^([A-Z]+)/.exec(c);
-    if (word && ORDINAL_WORDS[word[1]]) n = ORDINAL_WORDS[word[1]];
-  }
-  if (!n) return null;
-  if (/BACHILLERATO|BGU|\bBT\b/.test(c)) return n >= 1 && n <= 3 ? `bgu${n}` : null;
-  if (/EGB|BASICA/.test(c)) return n >= 1 && n <= 10 ? `egb${n}` : null;
-  return null;
-}
+export { courseGradeKey, GRADE_KEYS };
 
 /** "Sí/No": null cuando el dato está vacío (no se marca ninguna casilla). */
 function hasCondition(v?: string | null): boolean | null {

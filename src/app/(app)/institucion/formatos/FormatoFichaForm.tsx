@@ -4,7 +4,7 @@ import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useFormState, useFormStatus } from "react-dom";
 import { useToastOnChange } from "@/components/Toast";
-import { removeFichaTemplateAction, uploadFichaTemplateAction, type FormatState } from "./actions";
+import { removeFichaTemplateAction, setFichaModelAction, uploadFichaTemplateAction, type FormatState } from "./actions";
 
 const initial: FormatState = { error: null, ok: null };
 
@@ -12,7 +12,7 @@ function Btn({ children }: { children: React.ReactNode }) {
   const { pending } = useFormStatus();
   return (
     <button type="submit" disabled={pending} className="btn-secondary text-xs disabled:opacity-60">
-      {pending ? "Subiendo..." : children}
+      {pending ? "Guardando..." : children}
     </button>
   );
 }
@@ -21,10 +21,15 @@ function Btn({ children }: { children: React.ReactNode }) {
 export default function FormatoFichaForm({
   templateName,
   markers,
+  model,
 }: {
   templateName: string | null;
   markers: { group: string; markers: string[] }[];
+  model: "SISTEMA" | "REGISTRO_ACUMULATIVO" | "PLANTILLA";
 }) {
+  const [modelState, modelAction] = useFormState(setFichaModelAction, initial);
+  useToastOnChange(modelState.error, "error");
+  useToastOnChange(modelState.ok, "success");
   const router = useRouter();
   const [, startTransition] = useTransition();
   const [state, action] = useFormState(uploadFichaTemplateAction, initial);
@@ -41,7 +46,29 @@ export default function FormatoFichaForm({
 
   return (
     <section className="card p-5 space-y-3">
-      <h2 className="text-sm font-semibold">Ficha del estudiante: formato propio de la institución</h2>
+      <h2 className="text-sm font-semibold">Ficha del estudiante</h2>
+      <form action={modelAction} className="space-y-2 text-sm">
+        <p className="text-xs text-slate-500">Formato con el que se ven, imprimen y descargan las fichas de los estudiantes:</p>
+        {[
+          { v: "SISTEMA", t: "Ficha personal del estudiante (SADEX)", d: "Una hoja, con el membrete del Ministerio." },
+          {
+            v: "REGISTRO_ACUMULATIVO",
+            t: "Registro acumulativo general",
+            d: "Ficha de datos informativos con grados cursados, estructura familiar, vivienda, anamnesis y croquis, con el membrete del Ministerio. Agrega sus campos al formulario del estudiante.",
+          },
+          ...(templateName ? [{ v: "PLANTILLA", t: `Plantilla Word propia (${templateName})`, d: "Solo en Word; la vista previa muestra la ficha del sistema." }] : []),
+        ].map((o) => (
+          <label key={o.v} className="flex items-start gap-2">
+            <input type="radio" name="modelo" value={o.v} defaultChecked={model === o.v} className="mt-1" />
+            <span>
+              <span className="font-medium">{o.t}</span>
+              <span className="block text-xs text-slate-500">{o.d}</span>
+            </span>
+          </label>
+        ))}
+        <Btn>Guardar formato</Btn>
+      </form>
+      <h3 className="text-sm font-semibold pt-2">Plantilla Word propia (opcional)</h3>
       <p className="text-xs text-slate-500">
         Si tu institución tiene su propia ficha o registro acumulativo, súbelo en Word con los marcadores de SADEX y el botón
         «Descargar en Word» de cada estudiante lo llenará con sus datos. Lo que SADEX no registra queda en blanco para
