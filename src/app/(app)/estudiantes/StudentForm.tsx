@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import RegistroAcumulativoFields from "./RegistroAcumulativoFields";
+import { esBachilleratoTecnico } from "@/lib/registroAcumulativo";
 import type { StudentRow } from "@/lib/types";
 import {
   JORNADA_OPTIONS,
@@ -463,7 +464,12 @@ export default function StudentForm({
         </div>
       </div>
 
-      {registro && <RegistroAcumulativoFields initialJson={student?.registro_json} />}
+      {registro && (
+        <RegistroAcumulativoFields
+          initialJson={student?.registro_json}
+          tecnico={esBachilleratoTecnico(student?.course, student?.bachillerato_specialty)}
+        />
+      )}
 
       <div>
         <label className="label">Notas adicionales</label>

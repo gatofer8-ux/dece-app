@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import JSZip from "jszip";
-import { parseRegistro, registroVista } from "./registroAcumulativo";
+import { courseGradeKey, esBachilleratoTecnico, figuraProfesional, parseRegistro, registroVista } from "./registroAcumulativo";
 import { generateRegistroAcumulativoDocx } from "./registroAcumulativoDocx";
 
 const student = {
@@ -59,6 +59,37 @@ describe("datos del registro acumulativo", () => {
     const conMadre = registroVista({ ...student, legal_guardian: "MADRE" }, "2026-2027");
     expect(conMadre.personas.find((p) => p.rol === "Representante")!.nombre).toBe("");
     expect(conMadre.personas.find((p) => p.rol === "Madre")!.esRepresentante).toBe(true);
+  });
+});
+
+describe("Bachillerato Técnico", () => {
+  it("reconoce el grado en las formas en que se escriben los cursos", () => {
+    expect(courseGradeKey("2DO DE BACHILLERATO, TÉCNICO - SEGURIDAD INFORMÁTICA")).toBe("bgu2");
+    expect(courseGradeKey("2DO BTC")).toBe("bgu2");
+    expect(courseGradeKey("1RO  BTI")).toBe("bgu1");
+    expect(courseGradeKey("1RO BACH")).toBe("bgu1");
+    expect(courseGradeKey("3.° BGU")).toBe("bgu3");
+    expect(courseGradeKey("8VO DE EGB")).toBe("egb8");
+  });
+
+  it("distingue técnico de BGU y saca la figura profesional", () => {
+    expect(esBachilleratoTecnico("2DO BTI", null)).toBe(true);
+    expect(esBachilleratoTecnico("1.° BGU", "Técnico en Informática")).toBe(true);
+    expect(esBachilleratoTecnico("3RO DE BACHILLERATO, CIENCIAS", null)).toBe(false);
+    expect(esBachilleratoTecnico("3RO BGU", "Ciencias")).toBe(false);
+    expect(figuraProfesional("1RO DE BACHILLERATO, TÉCNICO - MECÁNICA INDUSTRIAL", null)).toBe("MECÁNICA INDUSTRIAL");
+    expect(figuraProfesional("1.° BGU", "Técnico en Informática")).toBe("Informática");
+  });
+
+  it("la ficha dice BT y no repite la figura que ya está en el curso", () => {
+    const v = registroVista({ ...student, course: "2DO DE BACHILLERATO, TÉCNICO - GESTIÓN FINANCIERA Y CONTABLE", registro_json: null }, "2026-2027");
+    expect(v.tecnico).toBe(true);
+    expect(v.gradeLabels.bgu2).toBe("2do BT");
+    expect(v.grados.bgu2?.paralelo).toBe("B");
+    expect(v.especialidadTexto).toBe("");
+    const corto = registroVista({ ...student, course: "2DO BTI", bachillerato_specialty: "Técnico en Informática", registro_json: null }, "2026-2027");
+    expect(corto.especialidadTexto).toBe("Bachillerato Técnico, figura profesional Informática");
+    expect(registroVista(student, "2026-2027").gradeLabels.bgu3).toBe("3ro BGU");
   });
 });
 

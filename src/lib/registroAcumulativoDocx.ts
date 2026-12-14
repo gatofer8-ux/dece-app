@@ -22,7 +22,6 @@ import { currentSchoolYearText } from "./schoolYearText";
 import {
   ESTRUCTURA_OPTIONS,
   GRADE_KEYS,
-  GRADE_LABELS,
   PADRES_SITUACION_OPTIONS,
   PARTO_OPTIONS,
   SERVICIOS_OPTIONS,
@@ -133,7 +132,7 @@ export async function generateRegistroAcumulativoDocx(opts2: { student: StudentR
   const gradeLines = (k: GradeKey): Run[][] => {
     const g = v.grados[k];
     return [
-      [{ text: `${GRADE_LABELS[k]} “${g?.paralelo || "   "}”`, bold: Boolean(g) }],
+      [{ text: `${v.gradeLabels[k]} “${g?.paralelo || "   "}”`, bold: Boolean(g) }],
       [{ text: "M " }, chk(g?.jornada === "M"), { text: "   V " }, chk(g?.jornada === "V")],
       ...(k.startsWith("i") ? [] : [[{ text: `AÑO: ${g?.anio || ""}` }]]),
     ];
@@ -153,7 +152,7 @@ export async function generateRegistroAcumulativoDocx(opts2: { student: StudentR
     student.parallel ? `paralelo “${student.parallel}”` : "",
     f.jornada ? `jornada ${f.jornada}` : "",
     level ? `nivel ${level}` : "",
-    student.bachillerato_specialty ? `especialidad ${student.bachillerato_specialty}` : "",
+    v.especialidadTexto,
   ]
     .filter(Boolean)
     .join(" — ");
