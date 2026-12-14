@@ -18,6 +18,14 @@ import {
   type GradeKey,
   type Registro,
 } from "@/lib/registroAcumulativo";
+import type { CampoSugerible, Sugerencias } from "@/lib/registroSugerencias";
+import AIAssistButton from "@/components/AIAssistButton";
+
+const PARRAFOS = ["antecedentes_familiares", "antecedentes_medicos_familiares", "antecedentes_academicos", "observaciones", "croquis_descripcion"] as const;
+type Parrafo = (typeof PARRAFOS)[number];
+
+const AI_PURPOSE =
+  "Registro acumulativo general del estudiante (ficha de datos informativos del DECE). Redacción breve, objetiva y descriptiva, sin juicios ni diagnósticos, con enfoque de derechos.";
 
 type Opt = { value: string; label: string };
 
@@ -33,13 +41,92 @@ function Field({ label, children, wide }: { label: string; children: React.React
 export default function RegistroAcumulativoFields({
   initialJson,
   tecnico = false,
+  sugerencias = {},
+  contextoIA = "",
 }: {
   initialJson?: string | null;
+  /** Información que SADEX ya tiene del estudiante (expedientes no confidenciales). */
+  sugerencias?: Sugerencias;
+  /** La misma información, sin datos identificativos, para la ayuda de IA. */
+  contextoIA?: string;
   /** El estudiante es de Bachillerato Técnico: la grilla dice "BT" en vez de "BGU". */
   tecnico?: boolean;
 }) {
   const labels = gradeLabelsFor(tecnico);
-  const [r, setR] = useState<Registro>(() => parseRegistro(initialJson));
+  // Los párrafos vacíos se precargan con la información más reciente que ya existe en SADEX.
+  const [precarga] = useState(() => {
+    const base = parseRegistro(initialJson);
+    const fuentes: Partial<Record<CampoSugerible, string>> = {};
+    for (const campo of Object.keys(sugerencias) as CampoSugerible[]) {
+      const primera = sugerencias[campo]?.[0];
+      if (primera && !base[campo].trim()) {
+        base[campo] = primera.texto;
+        fuentes[campo] = primera.fuente;
+      }
+    }
+    return { base, fuentes };
+  });
+  const [r, setR] = useState<Registro>(precarga.base);
+  const [precargados, setPrecargados] = useState(precarga.fuentes);
+
+  // Párrafo largo: con ayuda de IA y, si hay, la información existente en SADEX para elegir.
+  const parrafo = (k: Parrafo, label: string, rows = 3) => {
+    const lista = sugerencias[k as CampoSugerible] || [];
+    const fuente = precargados[k as CampoSugerible];
+    return (
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <label className="label" htmlFor={`reg_${k}`}>{label}</label>
+          <AIAssistButton
+            targetId={`reg_${k}`}
+            fieldLabel={label}
+            documentType="REGISTRO_ACUMULATIVO_GENERAL"
+            sectionPurpose={AI_PURPOSE}
+            customContext={contextoIA ? `Información ya registrada en SADEX sobre el estudiante:\n${contextoIA}` : undefined}
+            // Solo los otros párrafos del registro: no se envían nombre, cédula ni dirección del formulario.
+            relatedFieldIds={PARRAFOS.filter((p) => p !== k).map((p) => `reg_${p}`)}
+            compact
+          />
+        </div>
+        <textarea id={`reg_${k}`} aria-label={label} className="textarea" rows={rows} {...text(k)} />
+        {fuente && (
+          <p className="mt-1 text-xs text-amber-700">
+            Precargado de: {fuente}. Revísalo antes de guardar.{" "}
+            <button
+              type="button"
+              className="underline"
+              onClick={() => {
+                set(k, "");
+                setPrecargados((p) => ({ ...p, [k]: undefined }));
+              }}
+            >
+              Vaciar
+            </button>
+          </p>
+        )}
+        {lista.length > (fuente ? 1 : 0) && (
+          <details className="mt-1 text-xs text-slate-600">
+            <summary className="cursor-pointer">Información existente en SADEX ({lista.length})</summary>
+            <ul className="mt-1 space-y-1">
+              {lista.map((s, i) => (
+                <li key={i} className="rounded border border-slate-200 p-2">
+                  <div className="font-medium">{s.fuente}</div>
+                  <div className="whitespace-pre-line line-clamp-4">{s.texto}</div>
+                  <button
+                    type="button"
+                    className="mt-1 underline text-indigo-700"
+                    onClick={() => setR((p) => ({ ...p, [k]: p[k].trim() ? `${p[k].trim()}\n\n${s.texto}` : s.texto }))}
+                  >
+                    Añadir al campo
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </div>
+    );
+  };
   const set = <K extends keyof Registro>(k: K, v: Registro[K]) => setR((p) => ({ ...p, [k]: v }));
   const text = (k: keyof Registro) => ({
     value: (r[k] as string) || "",
@@ -174,9 +261,7 @@ export default function RegistroAcumulativoFields({
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Field label="Padres" wide>{multi("padres_situacion", PADRES_SITUACION_OPTIONS)}</Field>
         <Field label="Estructura familiar" wide>{one("estructura", ESTRUCTURA_OPTIONS)}</Field>
-        <Field label="Descripción de la estructura familiar – antecedentes familiares" wide>
-          <textarea className="textarea" rows={2} {...text("antecedentes_familiares")} />
-        </Field>
+        <div className="md:col-span-2">{parrafo("antecedentes_familiares", "Descripción de la estructura familiar – antecedentes familiares")}</div>
         <Field label="Hermanos"><input className="input" {...text("hermanos")} /></Field>
         <Field label="Lugar que ocupa"><input className="input" {...text("lugar_que_ocupa")} /></Field>
       </div>
@@ -240,22 +325,14 @@ export default function RegistroAcumulativoFields({
         <Field label="Balbuceo"><input className="input" {...text("balbuceo")} /></Field>
         <Field label="Primeras palabras"><input className="input" {...text("primeras_palabras")} /></Field>
         <Field label="Primeras oraciones"><input className="input" {...text("primeras_oraciones")} /></Field>
-        <Field label="Antecedentes médicos familiares" wide>
-          <textarea className="textarea" rows={2} {...text("antecedentes_medicos_familiares")} />
-        </Field>
+        <div className="md:col-span-2">{parrafo("antecedentes_medicos_familiares", "Antecedentes médicos familiares", 2)}</div>
       </div>
 
       <h4 className="text-xs font-semibold uppercase text-slate-500">Antecedentes académicos, observaciones y croquis</h4>
       <div className="grid grid-cols-1 gap-4">
-        <Field label="Antecedentes académicos (fecha de ingreso a la UE; procedencia; repetición de años; asignaturas)">
-          <textarea className="textarea" rows={3} {...text("antecedentes_academicos")} />
-        </Field>
-        <Field label="Observaciones">
-          <textarea className="textarea" rows={2} {...text("observaciones")} />
-        </Field>
-        <Field label="Croquis del domicilio — descripción breve (el croquis se dibuja a mano en la hoja impresa)">
-          <textarea className="textarea" rows={2} {...text("croquis_descripcion")} />
-        </Field>
+        {parrafo("antecedentes_academicos", "Antecedentes académicos (fecha de ingreso a la UE; procedencia; repetición de años; asignaturas)")}
+        {parrafo("observaciones", "Observaciones", 2)}
+        {parrafo("croquis_descripcion", "Croquis del domicilio — descripción breve (el croquis se dibuja a mano en la hoja impresa)", 2)}
       </div>
     </details>
   );
