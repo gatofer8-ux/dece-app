@@ -2,6 +2,7 @@
 // el Word (src/lib/registroAcumulativoDocx.ts).
 import type { StudentRow } from "@/lib/types";
 import { EDUCATION_LEVEL_LABELS } from "@/lib/student";
+import { ATRIBUCION_OSM, enlaceGoogleMaps } from "@/lib/croquisMapa";
 import {
   ESTRUCTURA_OPTIONS,
   ETNIA_OPTIONS,
@@ -320,7 +321,24 @@ export default function RegistroAcumulativoView({ student, schoolYear }: { stude
       </div>
 
       <div className={bar}>Croquis del lugar del domicilio</div>
-      <div className={`${cell} h-32`} />
+      {r.croquis_lat != null && r.croquis_lng != null ? (
+        <div className={`${cell} text-center`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`/api/estudiantes/${student.id}/croquis?v=${r.croquis_lat},${r.croquis_lng}`}
+            alt="Mapa de la ubicación del domicilio"
+            className="mx-auto w-[440px] max-w-full aspect-[2/1] object-cover"
+          />
+          <div className="text-[9px] text-slate-500">
+            {ATRIBUCION_OSM} ·{" "}
+            <a href={enlaceGoogleMaps(r.croquis_lat, r.croquis_lng)} target="_blank" rel="noreferrer" className="underline text-[#1F4E9E]">
+              Ver en Google Maps
+            </a>
+          </div>
+        </div>
+      ) : (
+        <div className={`${cell} h-32`} />
+      )}
       <div className={cell}><KV k="Descripción breve" v={r.croquis_descripcion} /></div>
 
       <p className="mt-3">

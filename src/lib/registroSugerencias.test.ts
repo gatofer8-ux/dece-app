@@ -28,6 +28,7 @@ describe("información existente para el registro acumulativo", () => {
   });
   afterEach(() => {
     db.prepare("DELETE FROM case_interviews WHERE institution_id = ?").run(INST);
+    db.prepare("DELETE FROM daily_attentions WHERE institution_id = ?").run(INST);
     db.prepare("DELETE FROM case_files WHERE institution_id = ?").run(INST);
     db.prepare("DELETE FROM students WHERE institution_id = ?").run(INST);
     db.prepare("DELETE FROM users WHERE id = 'user-test-reg'").run();
@@ -66,6 +67,19 @@ describe("información existente para el registro acumulativo", () => {
 
   it("sin expedientes no hay nada que precargar", () => {
     expect(registroSugerencias(STU, INST)).toEqual({ detalle: {}, general: {} });
+  });
+
+  it("toma la atención diaria por el nombre escrito, solo con detalle", () => {
+    db.prepare(
+      "INSERT INTO daily_attentions (id, institution_id, professional_id, attendee_type, attention_date, student_name, reason, observations) VALUES (?, ?, 'user-test-reg', 'ESTUDIANTE', '2026-05-02', ?, ?, ?)"
+    ).run("da1", INST, "ana perez", "Dificultad para concentrarse en clase.", "Se acuerda seguimiento.");
+    caso("c6", "OTRO");
+    const { detalle, general } = registroSugerencias(STU, INST);
+    expect(detalle.observaciones?.[0]).toMatchObject({
+      texto: "Dificultad para concentrarse en clase. Se acuerda seguimiento.",
+      fuente: "Atención diaria del 02/05/2026",
+    });
+    expect(JSON.stringify(general)).not.toContain("concentrarse");
   });
 
   it("el contexto para la IA no lleva el nombre del estudiante", () => {

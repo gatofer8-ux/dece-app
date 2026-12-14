@@ -15,6 +15,8 @@ import { createDailyAttention, deleteDailyAttention } from "./actions";
 import AIAssistButton from "./AIAssistButton";
 import DeleteButton from "@/components/DeleteButton";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
+import { getFichaModel } from "@/lib/studentFichaTemplateStore";
+import { indiceNombres } from "@/lib/studentNameMatch";
 
 export default async function AtencionDiariaPage({
   searchParams,
@@ -50,6 +52,16 @@ export default async function AtencionDiariaPage({
     .all(...params) as DailyAttentionRow[];
 
   const axisOptions = actionAxisOptionsFor(tipo);
+
+  // Registro acumulativo: si el nombre anotado coincide con un estudiante registrado,
+  // se puede completar su registro desde aquí.
+  const usaRegistro = getFichaModel(institutionId) === "REGISTRO_ACUMULATIVO";
+  const estudianteDe = usaRegistro && entries.some((e) => e.student_name)
+    ? indiceNombres(
+        db.prepare("SELECT id, full_name FROM students WHERE institution_id = ?").all(institutionId) as { id: string; full_name: string }[]
+      )
+    : () => null;
+  const volverAqui = `/atencion-diaria?${new URLSearchParams({ tipo, ...(mes ? { mes } : {}), ...(q ? { q } : {}) }).toString()}`;
 
   const queryParams = new URLSearchParams();
   queryParams.set("tipo", tipo);
@@ -269,6 +281,18 @@ export default async function AtencionDiariaPage({
                   <td className="px-4 py-3 text-slate-400 max-w-xs truncate" title={e.observations || ""}>{e.observations || "—"}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <div className="flex items-center justify-end gap-1.5">
+                      {(() => {
+                        const sid = estudianteDe(e.student_name);
+                        return sid ? (
+                          <Link
+                            href={`/estudiantes/${sid}/registro?volver=${encodeURIComponent(volverAqui)}`}
+                            className="px-2 py-1 text-xs font-medium bg-amber-50 text-amber-800 hover:bg-amber-100 rounded border border-amber-200"
+                            title="Completar el registro acumulativo general de este estudiante"
+                          >
+                            📋 Registro
+                          </Link>
+                        ) : null;
+                      })()}
                       {e.case_file_id ? (
                         <Link
                           href={`/casos/${e.case_file_id}`}

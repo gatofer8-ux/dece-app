@@ -203,6 +203,9 @@ export interface Registro {
   croquis_descripcion: string;
   /** Cómo se incluyen los expedientes del DECE al precargar: mención general o con detalle. */
   modo_expedientes: "GENERAL" | "DETALLE";
+  /** Ubicación del domicilio marcada en el mapa (croquis). */
+  croquis_lat: number | null;
+  croquis_lng: number | null;
 }
 
 export function emptyRegistro(): Registro {
@@ -221,7 +224,18 @@ export function emptyRegistro(): Registro {
     balbuceo: "", primeras_palabras: "", primeras_oraciones: "", antecedentes_medicos_familiares: "",
     antecedentes_academicos: "", observaciones: "", croquis_descripcion: "",
     modo_expedientes: "GENERAL",
+    croquis_lat: null, croquis_lng: null,
   };
+}
+
+/** Coordenadas del croquis: ambas válidas o ninguna. */
+function coordenadas(lat: unknown, lng: unknown): { croquis_lat: number | null; croquis_lng: number | null } {
+  const a = typeof lat === "string" ? Number(lat) : lat;
+  const b = typeof lng === "string" ? Number(lng) : lng;
+  const ok =
+    typeof a === "number" && typeof b === "number" && Number.isFinite(a) && Number.isFinite(b) &&
+    Math.abs(a) <= 85 && Math.abs(b) <= 180 && !(a === 0 && b === 0);
+  return ok ? { croquis_lat: Math.round(a * 1e6) / 1e6, croquis_lng: Math.round(b * 1e6) / 1e6 } : { croquis_lat: null, croquis_lng: null };
 }
 
 const MAX = 2000;
@@ -293,6 +307,7 @@ export function parseRegistro(raw?: string | null | object): Registro {
     observaciones: s(o.observaciones),
     croquis_descripcion: s(o.croquis_descripcion, 1000),
     modo_expedientes: o.modo_expedientes === "DETALLE" ? "DETALLE" : "GENERAL",
+    ...coordenadas(o.croquis_lat, o.croquis_lng),
   };
 }
 

@@ -44,17 +44,24 @@ export default function LocationPicker({
   defaultLat,
   defaultLng,
   required = false,
+  onChange,
 }: {
   latName?: string;
   lngName?: string;
   defaultLat?: number | null;
   defaultLng?: number | null;
   required?: boolean;
+  /** Se llama cada vez que cambia el punto marcado. */
+  onChange?: (lat: number, lng: number) => void;
 }) {
   const [position, setPosition] = useState<[number, number] | null>(
     defaultLat != null && defaultLng != null ? [defaultLat, defaultLng] : null
   );
   const [locating, setLocating] = useState(false);
+  useEffect(() => {
+    if (position && onChange) onChange(position[0], position[1]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [position]);
   const [error, setError] = useState<string | null>(null);
 
   const useMyLocation = () => {

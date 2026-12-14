@@ -4,7 +4,9 @@
 import {
   AlignmentType,
   Document,
+  ExternalHyperlink,
   HeightRule,
+  ImageRun,
   Packer,
   Paragraph,
   Table,
@@ -19,6 +21,10 @@ import type { InstitutionRow, StudentRow } from "./types";
 import { EDUCATION_LEVEL_LABELS } from "./student";
 import { createStandardsParagraphs } from "./docxStandards";
 import { currentSchoolYearText } from "./schoolYearText";
+import { ATRIBUCION_OSM, enlaceGoogleMaps } from "./croquisMapa";
+
+/** Ancho del mapa del croquis en el Word, en píxeles (alto = la mitad). */
+const CROQUIS_DOCX_ANCHO = 440;
 import {
   ESTRUCTURA_OPTIONS,
   GRADE_KEYS,
@@ -115,8 +121,13 @@ const opts = (list: { value: string; label: string }[], selected: string[] | str
   options(list.map((o) => ({ label: o.label, on: Array.isArray(selected) ? selected.includes(o.value) : selected === o.value })));
 const kv = (label: string, value: string): Run[] => [{ text: `${label}: `, bold: true }, { text: value }];
 
-export async function generateRegistroAcumulativoDocx(opts2: { student: StudentRow; institution: InstitutionRow }): Promise<Buffer> {
-  const { student, institution } = opts2;
+export async function generateRegistroAcumulativoDocx(opts2: {
+  student: StudentRow;
+  institution: InstitutionRow;
+  /** Imagen del mapa del domicilio (ver croquisMapa.ts); sin ella el recuadro queda para dibujar a mano. */
+  croquisPng?: Buffer | null;
+}): Promise<Buffer> {
+  const { student, institution, croquisPng } = opts2;
   const v = registroVista(student, currentSchoolYearText());
   const { r, f } = v;
   const { pageHeader, pageFooter, letterhead, titleBar } = officialChrome(
@@ -303,8 +314,37 @@ export async function generateRegistroAcumulativoDocx(opts2: { student: StudentR
     table([W], [
       tr([c([[{ text: title, bold: true }, ...(hint ? [{ text: ` ${hint}` }] : [])], ...text.split("\n").map((t) => [{ text: t }])], W)], min),
     ]);
+  const conMapa = Boolean(croquisPng) && r.croquis_lat != null && r.croquis_lng != null;
+  const mapaCelda = conMapa
+    ? new TableCell({
+        width: { size: W, type: WidthType.DXA },
+        margins: { top: 60, bottom: 40, left: 80, right: 80 },
+        children: [
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: [
+              new ImageRun({
+                type: "png",
+                data: croquisPng as Buffer,
+                transformation: { width: CROQUIS_DOCX_ANCHO, height: CROQUIS_DOCX_ANCHO / 2 },
+              }),
+            ],
+          }),
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            children: [
+              new TextRun({ text: `${ATRIBUCION_OSM} · `, font: FONT, size: 14, color: "666666" }),
+              new ExternalHyperlink({
+                link: enlaceGoogleMaps(r.croquis_lat as number, r.croquis_lng as number),
+                children: [new TextRun({ text: "Ver en Google Maps", font: FONT, size: 14, color: "1F4E9E", underline: {} })],
+              }),
+            ],
+          }),
+        ],
+      })
+    : null;
   const croquis = table([W], [
-    tr([c([[{ text: "" }]], W)], 1900),
+    conMapa ? new TableRow({ cantSplit: true, children: [mapaCelda as TableCell] }) : tr([c([[{ text: "" }]], W)], 1900),
     tr([c([kv("Descripción breve", r.croquis_descripcion)], W)], 300),
   ]);
 

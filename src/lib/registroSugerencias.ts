@@ -9,6 +9,7 @@
 import { db } from "./db";
 import { isHeightenedRiskType, pseudonymize } from "./aiPrivacy";
 import type { StudentRow } from "./types";
+import { nombreCoincide } from "./studentNameMatch";
 
 /** Tipos de expediente cuyo relato expone especialmente al estudiante: se avisa antes de usarlo con detalle. */
 export const RIESGOS_SENSIBLES = new Set<string>([
@@ -96,7 +97,7 @@ export function registroSugerencias(studentId: string, institutionId: string): I
     antecedentes_academicos: [],
     observaciones: [],
   };
-  const add = (campo: CampoSugerible, texto: unknown, tipo: string, fecha: string | null, caseId?: string | null) => {
+  const add = (campo: CampoSugerible, texto: unknown, tipo: string, fecha: string | null, caseId?: string | null, soloDetalle = false) => {
     const t = limpio(texto);
     if (t.length < 3) return;
     if (res[campo].some((s) => s.texto === t)) return;
@@ -110,7 +111,7 @@ export function registroSugerencias(studentId: string, institutionId: string): I
     };
     res[campo].push(sug);
     // Lo que no viene de un expediente (visita domiciliaria suelta) vale también para la mención general.
-    if (!caso) general[campo].push(sug);
+    if (!caso && !soloDetalle) general[campo].push(sug);
   };
   const safe = (fn: () => void) => {
     try {
@@ -168,6 +169,26 @@ export function registroSugerencias(studentId: string, institutionId: string): I
     for (const r of rows) {
       add("antecedentes_familiares", r.family_dynamics, "Visita domiciliaria", r.visit_date, r.case_file_id);
       add("observaciones", r.housing_conditions ? `Condiciones de vivienda: ${limpio(r.housing_conditions)}` : "", "Visita domiciliaria", r.visit_date, r.case_file_id);
+    }
+  });
+
+  // Atención diaria: el estudiante se anota con su nombre escrito; solo en "detalle".
+  safe(() => {
+    const st = db.prepare("SELECT full_name FROM students WHERE id = ? AND institution_id = ?").get(studentId, institutionId) as
+      | { full_name: string }
+      | undefined;
+    if (!st) return;
+    const rows = db
+      .prepare(
+        `SELECT attention_date, reason, observations, case_file_id, student_name FROM daily_attentions
+         WHERE institution_id = ? AND student_name IS NOT NULL AND attendee_type IN ('ESTUDIANTE', 'REPRESENTANTE')
+         ORDER BY attention_date DESC LIMIT 2000`
+      )
+      .all(institutionId) as { attention_date: string | null; reason: string | null; observations: string | null; case_file_id: string | null; student_name: string }[];
+    for (const r of rows) {
+      if (!nombreCoincide(r.student_name, st.full_name)) continue;
+      const texto = [limpio(r.reason), limpio(r.observations)].filter(Boolean).join(" ");
+      add("observaciones", texto, "Atención diaria", r.attention_date, r.case_file_id, true);
     }
   });
 
