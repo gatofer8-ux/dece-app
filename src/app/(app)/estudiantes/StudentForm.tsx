@@ -476,6 +476,7 @@ export default function StudentForm({
           tecnico={esBachilleratoTecnico(student?.course, student?.bachillerato_specialty)}
           info={info}
           contextoIA={contextoIA}
+          direccion={[student?.address, student?.neighborhood].filter(Boolean).join(", ")}
         />
       )}
 

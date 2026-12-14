@@ -95,12 +95,19 @@ export default function RegistroAcumulativoFields({
   const [mapaKey, setMapaKey] = useState(0);
   const [buscando, setBuscando] = useState(false);
   const [mapaMsg, setMapaMsg] = useState<string | null>(null);
-  const buscarEnMapa = async (ev: React.MouseEvent<HTMLButtonElement>) => {
-    const form = ev.currentTarget.form;
-    const campo = (n: string) => ((form?.elements.namedItem(n) as HTMLInputElement | null)?.value || "").trim();
-    const texto = [campo("address"), campo("neighborhood")].filter(Boolean).join(", ") || direccion;
+  // Dirección a buscar: editable; empieza con la dirección registrada del estudiante.
+  const [consulta, setConsulta] = useState(direccion);
+  const buscarEnMapa = async (el: HTMLElement) => {
+    let texto = consulta.trim();
     if (!texto) {
-      setMapaMsg("El estudiante no tiene dirección registrada. Marca el punto a mano en el mapa.");
+      // Si el campo está vacío, se usa lo escrito en Dirección y Barrio del formulario del estudiante.
+      const form = el.closest("form");
+      const campo = (n: string) => ((form?.elements.namedItem(n) as HTMLInputElement | null)?.value || "").trim();
+      texto = [campo("address"), campo("neighborhood")].filter(Boolean).join(", ");
+      if (texto) setConsulta(texto);
+    }
+    if (!texto) {
+      setMapaMsg("Escribe la dirección (calle, barrio, ciudad) o marca el punto a mano en el mapa.");
       return;
     }
     setBuscando(true);
@@ -410,11 +417,8 @@ export default function RegistroAcumulativoFields({
         {parrafo("observaciones", "Observaciones", 2)}
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="label !mb-0">Ubicación del domicilio para el croquis</span>
+            <label className="label !mb-0" htmlFor="croquis_buscar">Ubicación del domicilio para el croquis</label>
             <div className="flex gap-2">
-              <button type="button" className="btn-secondary text-xs" onClick={buscarEnMapa} disabled={buscando}>
-                {buscando ? "Buscando..." : "🔎 Buscar la dirección en el mapa"}
-              </button>
               {r.croquis_lat != null && (
                 <button
                   type="button"
@@ -430,6 +434,29 @@ export default function RegistroAcumulativoFields({
               )}
             </div>
           </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              id="croquis_buscar"
+              className="input flex-1"
+              value={consulta}
+              onChange={(e) => setConsulta(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter busca en el mapa en vez de enviar el formulario.
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (!buscando) void buscarEnMapa(e.currentTarget);
+                }
+              }}
+              placeholder="Ej.: Av. General Enríquez y Venezuela, Sangolquí"
+              aria-label="Dirección a buscar en el mapa"
+            />
+            <button type="button" className="btn-secondary text-xs whitespace-nowrap" onClick={(e) => buscarEnMapa(e.currentTarget)} disabled={buscando}>
+              {buscando ? "Buscando..." : "🔎 Buscar en el mapa"}
+            </button>
+          </div>
+          <p className="text-xs text-slate-500">
+            Escribe calle principal y secundaria, barrio y ciudad. Si no aparece exacta, se ubica el barrio o la ciudad y puedes mover el marcador.
+          </p>
           {mapaMsg && <p className="text-xs text-slate-600">{mapaMsg}</p>}
           <LocationPicker
             key={mapaKey}
