@@ -34,28 +34,44 @@ describe("información existente para el registro acumulativo", () => {
     db.prepare("DELETE FROM institutions WHERE id = ?").run(INST);
   });
 
-  it("toma entrevistas de casos comunes (aunque estén marcados como confidenciales), la más reciente primero", () => {
+  it("con detalle: toma las entrevistas, la más reciente primero, con su fuente", () => {
     caso("c1", "CONFLICTO_FAMILIAR", 1);
     entrevista("e1", "c1", "2026-03-12", "Vive con la abuela.", "Repitió 8vo de EGB.");
     entrevista("e2", "c1", "2026-06-01", "Mejoró la relación con la madre.", "");
-    const s = registroSugerencias(STU, INST);
-    expect(s.antecedentes_familiares?.map((x) => x.texto)).toEqual(["Mejoró la relación con la madre.", "Vive con la abuela."]);
-    expect(s.antecedentes_familiares?.[0].fuente).toBe("Entrevista del 01/06/2026 (caso C-c1)");
-    expect(s.antecedentes_academicos?.[0].texto).toBe("Repitió 8vo de EGB.");
+    const { detalle } = registroSugerencias(STU, INST);
+    expect(detalle.antecedentes_familiares?.map((x) => x.texto)).toEqual(["Mejoró la relación con la madre.", "Vive con la abuela."]);
+    expect(detalle.antecedentes_familiares?.[0].fuente).toBe("Entrevista del 01/06/2026 (caso C-c1)");
+    expect(detalle.antecedentes_academicos?.[0].texto).toBe("Repitió 8vo de EGB.");
+    expect(detalle.antecedentes_familiares?.[0].sensible).toBeUndefined();
   });
 
-  it("no usa expedientes de tipos delicados", () => {
-    caso("c2", "VIOLENCIA_SEXUAL");
-    caso("c3", "VIOLENCIA_INTRAFAMILIAR");
-    entrevista("e3", "c2", "2026-03-12", "Relato delicado.", "x académico");
-    entrevista("e4", "c3", "2026-03-12", "Relato confidencial.", "y académico");
-    expect(registroSugerencias(STU, INST)).toEqual({});
+  it("usa también los expedientes delicados, marcados como tales", () => {
+    caso("c2", "VIOLENCIA_INTRAFAMILIAR");
+    entrevista("e3", "c2", "2026-03-12", "Relato del caso.", "");
+    const { detalle } = registroSugerencias(STU, INST);
+    expect(detalle.antecedentes_familiares?.[0]).toMatchObject({ texto: "Relato del caso.", sensible: true });
+  });
+
+  it("mención general: solo el acompañamiento del DECE, sin relato, tipo ni código", () => {
+    caso("c3", "VIOLENCIA_SEXUAL");
+    caso("c4", "DIFICULTAD_APRENDIZAJE");
+    entrevista("e4", "c3", "2026-03-12", "Relato delicado.", "Dato académico.");
+    const { general } = registroSugerencias(STU, INST);
+    expect(general.antecedentes_familiares).toBeUndefined();
+    expect(general.antecedentes_academicos).toBeUndefined();
+    expect(general.observaciones?.[0].texto).toMatch(/^Recibe acompañamiento del Departamento de Consejería Estudiantil \(DECE\)/);
+    const todo = JSON.stringify(general);
+    for (const s of ["Relato", "VIOLENCIA", "C-c3", "académico"]) expect(todo).not.toContain(s);
+  });
+
+  it("sin expedientes no hay nada que precargar", () => {
+    expect(registroSugerencias(STU, INST)).toEqual({ detalle: {}, general: {} });
   });
 
   it("el contexto para la IA no lleva el nombre del estudiante", () => {
-    caso("c4", "CONFLICTO_FAMILIAR");
-    entrevista("e5", "c4", "2026-03-12", "Ana Pérez Loor vive con su abuela; teléfono 0991234567.", "");
-    const ctx = contextoIARegistro(registroSugerencias(STU, INST), { id: STU, full_name: "Ana Pérez Loor" } as any);
+    caso("c5", "CONFLICTO_FAMILIAR");
+    entrevista("e5", "c5", "2026-03-12", "Ana Pérez Loor vive con su abuela; teléfono 0991234567.", "");
+    const ctx = contextoIARegistro(registroSugerencias(STU, INST).detalle, { id: STU, full_name: "Ana Pérez Loor" } as any);
     expect(ctx).not.toContain("Ana");
     expect(ctx).not.toContain("0991234567");
     expect(ctx).toContain("vive con su abuela");

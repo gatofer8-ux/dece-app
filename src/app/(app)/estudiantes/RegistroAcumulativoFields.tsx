@@ -18,7 +18,7 @@ import {
   type GradeKey,
   type Registro,
 } from "@/lib/registroAcumulativo";
-import type { CampoSugerible, Sugerencias } from "@/lib/registroSugerencias";
+import type { CampoSugerible, InfoExistente, ModoExpedientes, Sugerencia } from "@/lib/registroSugerencias";
 import AIAssistButton from "@/components/AIAssistButton";
 
 const PARRAFOS = ["antecedentes_familiares", "antecedentes_medicos_familiares", "antecedentes_academicos", "observaciones", "croquis_descripcion"] as const;
@@ -41,38 +41,54 @@ function Field({ label, children, wide }: { label: string; children: React.React
 export default function RegistroAcumulativoFields({
   initialJson,
   tecnico = false,
-  sugerencias = {},
-  contextoIA = "",
+  info,
+  contextoIA,
 }: {
   initialJson?: string | null;
-  /** Información que SADEX ya tiene del estudiante (expedientes no confidenciales). */
-  sugerencias?: Sugerencias;
-  /** La misma información, sin datos identificativos, para la ayuda de IA. */
-  contextoIA?: string;
+  /** Información que SADEX ya tiene del estudiante, con detalle y como mención general. */
+  info?: InfoExistente;
+  /** La misma información, sin datos identificativos, para la ayuda de IA (según el modo). */
+  contextoIA?: Record<ModoExpedientes, string>;
   /** El estudiante es de Bachillerato Técnico: la grilla dice "BT" en vez de "BGU". */
   tecnico?: boolean;
 }) {
   const labels = gradeLabelsFor(tecnico);
-  // Los párrafos vacíos se precargan con la información más reciente que ya existe en SADEX.
-  const [precarga] = useState(() => {
-    const base = parseRegistro(initialJson);
-    const fuentes: Partial<Record<CampoSugerible, string>> = {};
-    for (const campo of Object.keys(sugerencias) as CampoSugerible[]) {
-      const primera = sugerencias[campo]?.[0];
-      if (primera && !base[campo].trim()) {
-        base[campo] = primera.texto;
-        fuentes[campo] = primera.fuente;
-      }
+  // Los párrafos vacíos se precargan con la información más reciente que ya existe en SADEX,
+  // con detalle o como mención general de los expedientes, según elija el profesional.
+  const sugerenciasDe = (modo: ModoExpedientes) => (modo === "DETALLE" ? info?.detalle : info?.general) || {};
+  const precargar = (base: Registro, modo: ModoExpedientes, previos: Partial<Record<CampoSugerible, Sugerencia>>) => {
+    const out = { ...base };
+    const usados: Partial<Record<CampoSugerible, Sugerencia>> = {};
+    for (const campo of ["antecedentes_familiares", "antecedentes_academicos", "observaciones"] as CampoSugerible[]) {
+      // Solo se toca un campo vacío o que sigue con el texto precargado sin editar.
+      const intacto = !out[campo].trim() || (previos[campo] && out[campo] === previos[campo]!.texto);
+      if (!intacto) continue;
+      const primera = sugerenciasDe(modo)[campo]?.[0];
+      out[campo] = primera ? primera.texto : "";
+      if (primera) usados[campo] = primera;
     }
-    return { base, fuentes };
+    return { registro: out, usados };
+  };
+  const [inicial] = useState(() => {
+    const base = parseRegistro(initialJson);
+    return precargar(base, base.modo_expedientes, {});
   });
-  const [r, setR] = useState<Registro>(precarga.base);
-  const [precargados, setPrecargados] = useState(precarga.fuentes);
+  const [r, setR] = useState<Registro>(inicial.registro);
+  const [precargados, setPrecargados] = useState(inicial.usados);
+  const sugerencias = sugerenciasDe(r.modo_expedientes);
+  const hayExpedientes = Boolean(info && (Object.keys(info.detalle).length || Object.keys(info.general).length));
+  const cambiarModo = (modo: ModoExpedientes) => {
+    const { registro, usados } = precargar({ ...r, modo_expedientes: modo }, modo, precargados);
+    setR(registro);
+    setPrecargados(usados);
+  };
+  const ctxIA = contextoIA?.[r.modo_expedientes] || "";
 
   // Párrafo largo: con ayuda de IA y, si hay, la información existente en SADEX para elegir.
   const parrafo = (k: Parrafo, label: string, rows = 3) => {
     const lista = sugerencias[k as CampoSugerible] || [];
-    const fuente = precargados[k as CampoSugerible];
+    const pre = precargados[k as CampoSugerible];
+    const fuente = pre && r[k] === pre.texto ? pre.fuente : undefined;
     return (
       <div>
         <div className="flex items-center justify-between gap-2">
@@ -82,7 +98,7 @@ export default function RegistroAcumulativoFields({
             fieldLabel={label}
             documentType="REGISTRO_ACUMULATIVO_GENERAL"
             sectionPurpose={AI_PURPOSE}
-            customContext={contextoIA ? `Información ya registrada en SADEX sobre el estudiante:\n${contextoIA}` : undefined}
+            customContext={ctxIA ? `Información ya registrada en SADEX sobre el estudiante:\n${ctxIA}` : undefined}
             // Solo los otros párrafos del registro: no se envían nombre, cédula ni dirección del formulario.
             relatedFieldIds={PARRAFOS.filter((p) => p !== k).map((p) => `reg_${p}`)}
             compact
@@ -91,7 +107,7 @@ export default function RegistroAcumulativoFields({
         <textarea id={`reg_${k}`} aria-label={label} className="textarea" rows={rows} {...text(k)} />
         {fuente && (
           <p className="mt-1 text-xs text-amber-700">
-            Precargado de: {fuente}. Revísalo antes de guardar.{" "}
+            Precargado de: {fuente}.{pre?.sensible ? " Viene de un expediente delicado: el representante firma este registro." : ""} Revísalo antes de guardar.{" "}
             <button
               type="button"
               className="underline"
@@ -110,7 +126,10 @@ export default function RegistroAcumulativoFields({
             <ul className="mt-1 space-y-1">
               {lista.map((s, i) => (
                 <li key={i} className="rounded border border-slate-200 p-2">
-                  <div className="font-medium">{s.fuente}</div>
+                  <div className="font-medium">
+                    {s.fuente}
+                    {s.sensible && <span className="ml-1 text-amber-700">· expediente delicado</span>}
+                  </div>
                   <div className="whitespace-pre-line line-clamp-4">{s.texto}</div>
                   <button
                     type="button"
@@ -204,6 +223,27 @@ export default function RegistroAcumulativoFields({
         Datos del registro acumulativo que no están en el resto de la ficha. El grado actual se toma del curso del estudiante;
         aquí puedes anotar los años anteriores.
       </p>
+      {hayExpedientes && (
+        <fieldset className="rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">
+          <legend className="px-1 text-xs font-semibold text-amber-800">Información de los casos del DECE en este registro</legend>
+          <div className="flex flex-wrap gap-x-6 gap-y-1">
+            <label className="inline-flex items-center gap-1.5">
+              <input type="radio" checked={r.modo_expedientes === "GENERAL"} onChange={() => cambiarModo("GENERAL")} />
+              Mencionar de forma general
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <input type="radio" checked={r.modo_expedientes === "DETALLE"} onChange={() => cambiarModo("DETALLE")} />
+              Redactar el caso con detalle
+            </label>
+          </div>
+          <p className="mt-1 text-xs text-amber-800">
+            {r.modo_expedientes === "GENERAL"
+              ? "Solo se indica que el estudiante recibe acompañamiento del DECE, sin el relato ni el tipo de caso."
+              : "Se precarga lo redactado en entrevistas, informes y visitas. El representante firma este registro: revisa lo que quede escrito."}{" "}
+            Los párrafos que ya editaste no se cambian.
+          </p>
+        </fieldset>
+      )}
 
       <h4 className="text-xs font-semibold uppercase text-slate-500">Grados cursados</h4>
       <div className="overflow-x-auto">

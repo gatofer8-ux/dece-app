@@ -201,6 +201,8 @@ export interface Registro {
   antecedentes_academicos: string;
   observaciones: string;
   croquis_descripcion: string;
+  /** Cómo se incluyen los expedientes del DECE al precargar: mención general o con detalle. */
+  modo_expedientes: "GENERAL" | "DETALLE";
 }
 
 export function emptyRegistro(): Registro {
@@ -218,6 +220,7 @@ export function emptyRegistro(): Registro {
     gatear: "", caminar: "", esfinter_urinal: "", esfinter_anal: "", destete: "",
     balbuceo: "", primeras_palabras: "", primeras_oraciones: "", antecedentes_medicos_familiares: "",
     antecedentes_academicos: "", observaciones: "", croquis_descripcion: "",
+    modo_expedientes: "GENERAL",
   };
 }
 
@@ -289,6 +292,7 @@ export function parseRegistro(raw?: string | null | object): Registro {
     antecedentes_academicos: s(o.antecedentes_academicos),
     observaciones: s(o.observaciones),
     croquis_descripcion: s(o.croquis_descripcion, 1000),
+    modo_expedientes: o.modo_expedientes === "DETALLE" ? "DETALLE" : "GENERAL",
   };
 }
 

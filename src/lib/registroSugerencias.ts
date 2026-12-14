@@ -1,21 +1,30 @@
 // Información que SADEX ya tiene de un estudiante y que sirve para precargar los
 // párrafos del registro acumulativo general (antecedentes familiares y
-// académicos, observaciones). El registro acumulativo es un documento general
-// del estudiante que firma el representante, así que solo se toma información de
-// expedientes de tipos en los que el relato no expone al estudiante (lista
-// cerrada: un tipo nuevo queda fuera hasta que se agregue aquí). Todo expediente
-// DECE se guarda como confidencial, por eso no se filtra por ese indicador.
+// académicos, observaciones). Se usan todos los expedientes del estudiante, en
+// dos versiones que el profesional elige en el formulario:
+//  - "detalle": lo redactado en entrevistas, informes y visitas;
+//  - "general": solo una mención de que recibe acompañamiento del DECE, sin el
+//    relato ni el tipo de caso (el registro lo firma el representante).
+// Los expedientes de tipos delicados se marcan como "sensible" para avisarlo.
 import { db } from "./db";
 import { isHeightenedRiskType, pseudonymize } from "./aiPrivacy";
-
-/** Tipos de expediente cuya información puede pasar al registro acumulativo (siempre revisada por el profesional). */
-export const RIESGOS_PERMITIDOS = new Set<string>([
-  "DIFICULTAD_APRENDIZAJE",
-  "CONFLICTO_FAMILIAR",
-  "VIOLENCIA_ESCOLAR_BULLYING",
-  "OTRO",
-]);
 import type { StudentRow } from "./types";
+
+/** Tipos de expediente cuyo relato expone especialmente al estudiante: se avisa antes de usarlo con detalle. */
+export const RIESGOS_SENSIBLES = new Set<string>([
+  "VIOLENCIA_SEXUAL",
+  "VIOLENCIA_INTRAFAMILIAR",
+  "SALUD_MENTAL",
+  "CONSUMO_SUSTANCIAS",
+  "EMBARAZO_ADOLESCENTE",
+  "VULNERACION_DERECHOS",
+]);
+
+export function esRiesgoSensible(riskType: string | null | undefined): boolean {
+  return Boolean(riskType) && (RIESGOS_SENSIBLES.has(riskType as string) || isHeightenedRiskType(riskType));
+}
+
+export type ModoExpedientes = "GENERAL" | "DETALLE";
 
 export type CampoSugerible = "antecedentes_familiares" | "antecedentes_academicos" | "observaciones";
 
@@ -24,9 +33,17 @@ export interface Sugerencia {
   /** De dónde sale, para que el profesional lo revise: "Entrevista del 12/03/2026 (caso C-001)". */
   fuente: string;
   fecha: string;
+  /** Viene de un expediente de tipo delicado. */
+  sensible?: boolean;
 }
 
 export type Sugerencias = Partial<Record<CampoSugerible, Sugerencia[]>>;
+
+/** Las dos versiones de la información existente, según cómo se quiera mencionar los casos. */
+export interface InfoExistente {
+  detalle: Sugerencias;
+  general: Sugerencias;
+}
 
 const MAX_POR_CAMPO = 3;
 const MAX_TEXTO = 2000;
@@ -40,15 +57,20 @@ function limpio(s: unknown): string {
   return typeof s === "string" ? s.replace(/\r\n/g, "\n").trim().slice(0, MAX_TEXTO) : "";
 }
 
-/** Expedientes del estudiante que se pueden usar como fuente. */
-function casosUsables(studentId: string, institutionId: string): Map<string, string> {
+interface Caso {
+  code: string;
+  fecha: string;
+  sensible: boolean;
+}
+
+/** Todos los expedientes del estudiante. */
+function casosDelEstudiante(studentId: string, institutionId: string): Map<string, Caso> {
   const rows = db
-    .prepare("SELECT id, code, risk_type FROM case_files WHERE student_id = ? AND institution_id = ?")
-    .all(studentId, institutionId) as { id: string; code: string | null; risk_type: string | null }[];
-  const out = new Map<string, string>();
+    .prepare("SELECT id, code, risk_type, detection_date, created_at FROM case_files WHERE student_id = ? AND institution_id = ?")
+    .all(studentId, institutionId) as { id: string; code: string | null; risk_type: string | null; detection_date: string | null; created_at: string | null }[];
+  const out = new Map<string, Caso>();
   for (const r of rows) {
-    if (!r.risk_type || !RIESGOS_PERMITIDOS.has(r.risk_type) || isHeightenedRiskType(r.risk_type)) continue;
-    out.set(r.id, r.code || "sin código");
+    out.set(r.id, { code: r.code || "sin código", fecha: r.detection_date || r.created_at || "", sensible: esRiesgoSensible(r.risk_type) });
   }
   return out;
 }
@@ -61,10 +83,15 @@ function placeholders(n: number) {
  * Sugerencias por campo, de la más reciente a la más antigua (máximo 3 por campo).
  * Nunca lanza: si una tabla no existe o falla, se omite esa fuente.
  */
-export function registroSugerencias(studentId: string, institutionId: string): Sugerencias {
-  const casos = casosUsables(studentId, institutionId);
+export function registroSugerencias(studentId: string, institutionId: string): InfoExistente {
+  const casos = casosDelEstudiante(studentId, institutionId);
   const ids = [...casos.keys()];
   const res: Record<CampoSugerible, Sugerencia[]> = {
+    antecedentes_familiares: [],
+    antecedentes_academicos: [],
+    observaciones: [],
+  };
+  const general: Record<CampoSugerible, Sugerencia[]> = {
     antecedentes_familiares: [],
     antecedentes_academicos: [],
     observaciones: [],
@@ -75,11 +102,15 @@ export function registroSugerencias(studentId: string, institutionId: string): S
     if (res[campo].some((s) => s.texto === t)) return;
     const f = fechaCorta(fecha);
     const caso = caseId ? casos.get(caseId) : null;
-    res[campo].push({
+    const sug: Sugerencia = {
       texto: t,
-      fuente: `${tipo}${f ? ` del ${f}` : ""}${caso ? ` (caso ${caso})` : ""}`,
+      fuente: `${tipo}${f ? ` del ${f}` : ""}${caso ? ` (caso ${caso.code})` : ""}`,
       fecha: fecha || "",
-    });
+      ...(caso?.sensible ? { sensible: true } : {}),
+    };
+    res[campo].push(sug);
+    // Lo que no viene de un expediente (visita domiciliaria suelta) vale también para la mención general.
+    if (!caso) general[campo].push(sug);
   };
   const safe = (fn: () => void) => {
     try {
@@ -135,18 +166,31 @@ export function registroSugerencias(studentId: string, institutionId: string): S
       )
       .all(institutionId, studentId) as { case_file_id: string | null; visit_date: string | null; family_dynamics: string | null; housing_conditions: string | null }[];
     for (const r of rows) {
-      if (r.case_file_id && !casos.has(r.case_file_id)) continue;
       add("antecedentes_familiares", r.family_dynamics, "Visita domiciliaria", r.visit_date, r.case_file_id);
       add("observaciones", r.housing_conditions ? `Condiciones de vivienda: ${limpio(r.housing_conditions)}` : "", "Visita domiciliaria", r.visit_date, r.case_file_id);
     }
   });
 
-  const out: Sugerencias = {};
-  for (const campo of Object.keys(res) as CampoSugerible[]) {
-    const lista = res[campo].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, MAX_POR_CAMPO);
-    if (lista.length) out[campo] = lista;
+  // Mención general: que recibe acompañamiento del DECE, sin relato, tipo de caso ni código.
+  if (casos.size > 0) {
+    const desde = [...casos.values()].map((c) => c.fecha).filter(Boolean).sort()[0] || "";
+    const f = fechaCorta(desde);
+    general.observaciones.unshift({
+      texto: `Recibe acompañamiento del Departamento de Consejería Estudiantil (DECE)${f ? ` desde el ${f}` : ""}.`,
+      fuente: `Expedientes del DECE (${casos.size})`,
+      fecha: desde,
+    });
   }
-  return out;
+
+  const ordenar = (src: Record<CampoSugerible, Sugerencia[]>, porFecha: boolean): Sugerencias => {
+    const out: Sugerencias = {};
+    for (const campo of Object.keys(src) as CampoSugerible[]) {
+      const lista = (porFecha ? [...src[campo]].sort((a, b) => b.fecha.localeCompare(a.fecha)) : src[campo]).slice(0, MAX_POR_CAMPO);
+      if (lista.length) out[campo] = lista;
+    }
+    return out;
+  };
+  return { detalle: ordenar(res, true), general: ordenar(general, false) };
 }
 
 /**
