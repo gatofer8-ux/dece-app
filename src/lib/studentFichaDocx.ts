@@ -18,6 +18,11 @@ import {
   WidthType,
   VerticalAlign,
   TableLayoutType,
+  Header,
+  Footer,
+  HorizontalPositionRelativeFrom,
+  VerticalPositionRelativeFrom,
+  VerticalPositionAlign,
 } from "docx";
 import path from "path";
 import fs from "fs";
@@ -35,6 +40,8 @@ const GRID = "97AACB"; // azul institucional al 50 %, como en la vista previa
 const BOX = "94A3B8";
 const CONTENT_WIDTH = 10506; // A4 vertical (11906) menos márgenes de 700 + 700
 const COLS = [2300, 2953, 2300, 2953];
+// Ancho de la hoja A4 en píxeles a 96 ppp (21 cm), para las franjas del membrete.
+const PAGE_WIDTH_PX = 794;
 
 function publicImage(fileName: string): Buffer | null {
   try {
@@ -124,34 +131,89 @@ export async function generateStudentFichaDocx(opts: { student: StudentRow; inst
   const f = studentFichaData(student);
   const nee = parseJsonArray<string>(student.nee_types);
 
-  // ---- Membrete: logo del Ministerio | institución, DECE, año lectivo | sello
-  const mineduc = publicImage("mineduc-logo.png");
+  // ---- Membrete oficial (formato del Ministerio que usa el DECE):
+  // franja superior "Gobierno del Ecuador / Ministerio de Educación, Deporte y
+  // Cultura" en el encabezado y franja con la dirección del Ministerio en el pie,
+  // ambas a todo el ancho de la hoja. Entre los logos de la franja van el sello
+  // de la institución y su nombre, como en el modelo entregado por el DECE.
+  const bandHeader = publicImage("membrete_gobierno_header.png");
+  const bandFooter = publicImage("membrete_gobierno_footer.png");
   const seal = dataUrlImage(institution.seal_image) || (() => {
     const b = publicImage("institution-logo-default.png");
     return b ? { data: b, type: "png" as const } : null;
   })();
 
+  const pageHeader = new Header({
+    children: [
+      new Paragraph({
+        children: bandHeader
+          ? [
+              new ImageRun({
+                data: bandHeader,
+                type: "png",
+                transformation: { width: PAGE_WIDTH_PX, height: Math.round((PAGE_WIDTH_PX * 128) / 1274) },
+                floating: {
+                  horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 },
+                  verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: 0 },
+                  behindDocument: true,
+                  allowOverlap: true,
+                },
+              }),
+            ]
+          : [],
+      }),
+    ],
+  });
+
+  const pageFooter = new Footer({
+    children: [
+      new Paragraph({
+        children: bandFooter
+          ? [
+              new ImageRun({
+                data: bandFooter,
+                type: "png",
+                transformation: { width: PAGE_WIDTH_PX, height: Math.round((PAGE_WIDTH_PX * 108) / 1274) },
+                floating: {
+                  horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 },
+                  verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, align: VerticalPositionAlign.BOTTOM },
+                  behindDocument: true,
+                  allowOverlap: true,
+                },
+              }),
+            ]
+          : [],
+      }),
+    ],
+  });
+
+  const blueRule = { style: BorderStyle.SINGLE, size: 12, color: BLUE };
+  const noCell = { top: none, left: none, right: none, bottom: blueRule };
+  // Columnas: hueco bajo el logo "Gobierno del Ecuador" | sello | nombre | hueco bajo "Ministerio..."
+  const LH = [1250, 900, 5150, CONTENT_WIDTH - 1250 - 900 - 5150];
   const letterhead = new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: [2400, 6306, 1800],
+    columnWidths: LH,
     layout: TableLayoutType.FIXED,
-    borders: { ...noBorders, bottom: { style: BorderStyle.SINGLE, size: 12, color: BLUE } },
+    borders: { ...noBorders, bottom: blueRule },
     rows: [
       new TableRow({
         children: [
+          new TableCell({ width: { size: LH[0], type: WidthType.DXA }, borders: noCell, children: [new Paragraph({})] }),
           new TableCell({
-            width: { size: 2400, type: WidthType.DXA },
-            borders: { top: none, left: none, right: none, bottom: { style: BorderStyle.SINGLE, size: 12, color: BLUE } },
+            width: { size: LH[1], type: WidthType.DXA },
+            borders: noCell,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
-                children: mineduc ? [new ImageRun({ data: mineduc, transformation: { width: 148, height: 40 }, type: "png" })] : [],
+                alignment: AlignmentType.CENTER,
+                children: seal ? [new ImageRun({ data: seal.data, transformation: { width: 46, height: 46 }, type: seal.type })] : [],
               }),
             ],
           }),
           new TableCell({
-            width: { size: 6306, type: WidthType.DXA },
-            borders: { top: none, left: none, right: none, bottom: { style: BorderStyle.SINGLE, size: 12, color: BLUE } },
+            width: { size: LH[2], type: WidthType.DXA },
+            borders: noCell,
             verticalAlign: VerticalAlign.CENTER,
             children: [
               new Paragraph({
@@ -176,17 +238,7 @@ export async function generateStudentFichaDocx(opts: { student: StudentRow; inst
               }),
             ],
           }),
-          new TableCell({
-            width: { size: 1800, type: WidthType.DXA },
-            borders: { top: none, left: none, right: none, bottom: { style: BorderStyle.SINGLE, size: 12, color: BLUE } },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.RIGHT,
-                children: seal ? [new ImageRun({ data: seal.data, transformation: { width: 52, height: 52 }, type: seal.type })] : [],
-              }),
-            ],
-          }),
+          new TableCell({ width: { size: LH[3], type: WidthType.DXA }, borders: noCell, children: [new Paragraph({})] }),
         ],
       }),
     ],
@@ -360,9 +412,13 @@ export async function generateStudentFichaDocx(opts: { student: StudentRow; inst
         properties: {
           page: {
             size: { width: 11906, height: 16838 },
-            margin: { top: 600, bottom: 600, left: 700, right: 700 },
+            // Arriba: el membrete del cuerpo queda a la altura de los logos de la franja.
+            // Abajo: se deja libre la franja del pie (1,8 cm).
+            margin: { top: 560, bottom: 1080, left: 700, right: 700, header: 0, footer: 0 },
           },
         },
+        headers: { default: pageHeader },
+        footers: { default: pageFooter },
         children: [
           letterhead,
           titleBar,

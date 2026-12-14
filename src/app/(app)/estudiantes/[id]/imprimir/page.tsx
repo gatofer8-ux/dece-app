@@ -5,7 +5,7 @@ import type { StudentRow, InstitutionRow } from "@/lib/types";
 import { LIVES_WITH_OPTIONS, NEE_TYPE_OPTIONS, EDUCATION_LEVEL_LABELS, parseJsonArray, currentSchoolYearLabel } from "@/lib/student";
 import { institutionHeaderName, studentFichaData } from "@/lib/studentFicha";
 import PrintButton from "@/components/PrintButton";
-import DocumentHeader from "@/components/DocumentHeader";
+import DocumentHeader, { GovernmentFooterBand } from "@/components/DocumentHeader";
 import DocumentFooter from "@/components/DocumentFooter";
 
 function chk(active: boolean) {
@@ -47,6 +47,7 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
       <div id="printable-content" className="p-6 print:p-0 text-[11px] leading-snug">
         <DocumentHeader
           docKind="ficha_estudiantil"
+          headerMode="GOBIERNO"
           title="Ficha personal del estudiante"
           subtitle="Departamento de Consejería Estudiantil — DECE"
           institutionName={institution.name} amieCode={institution.amie_code}
@@ -235,6 +236,7 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
           </div>
         </div>
 
+        <GovernmentFooterBand />
         <DocumentFooter institution={institution} />
       </div>
     </div>
