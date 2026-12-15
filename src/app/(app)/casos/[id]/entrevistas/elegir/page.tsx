@@ -4,9 +4,11 @@ import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { getInterviewFormat } from "@/lib/entrevistaPreguntasFormat";
-import { REPRESENTANTES_STRUCTURE } from "@/lib/entrevistaPreguntas";
+import { DOCENTES_STRUCTURE, REPRESENTANTES_STRUCTURE, type InterviewStructure } from "@/lib/entrevistaPreguntas";
 
-const REPRESENTANTES_TOTAL = REPRESENTANTES_STRUCTURE.sections.reduce((n, s) => n + s.questions.length, 0);
+const total = (s: InterviewStructure) => s.sections.reduce((n, sec) => n + sec.questions.length, 0);
+const REPRESENTANTES_TOTAL = total(REPRESENTANTES_STRUCTURE);
+const DOCENTES_TOTAL = total(DOCENTES_STRUCTURE);
 import type { CaseFileRow, StudentRow } from "@/lib/types";
 
 export default async function ElegirFormatoEntrevistaPage({
@@ -34,7 +36,7 @@ export default async function ElegirFormatoEntrevistaPage({
     <div className="space-y-5 max-w-3xl">
       <PageHeader title="Nueva entrevista" description={`${student.full_name} — ${caseFile.code}. ¿Qué formato vas a usar?`} />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Link
           href={`/casos/${caseFile.id}/entrevistas/nueva${cita}`}
           className="card p-5 hover:border-brand-400 hover:shadow-md transition-all block"
@@ -65,6 +67,17 @@ export default async function ElegirFormatoEntrevistaPage({
           <p className="text-xs text-slate-500">
             Formato del Modelo DECE con {REPRESENTANTES_TOTAL} preguntas para el representante legal (motivo, adaptación,
             relaciones familiares y otros aspectos). Se exporta a Word con el membrete y los estándares.
+          </p>
+        </Link>
+
+        <Link
+          href={`/casos/${caseFile.id}/entrevistas-preguntas/nueva?tipo=docente`}
+          className="card p-5 hover:border-brand-400 hover:shadow-md transition-all block"
+        >
+          <div className="text-sm font-semibold text-slate-800 mb-1">Entrevista para docentes</div>
+          <p className="text-xs text-slate-500">
+            Formato del Modelo DECE con {DOCENTES_TOTAL} preguntas para el docente tutor/a, de área o de apoyo a la inclusión
+            (motivo, adaptación, relaciones familiares y comentarios). Se exporta a Word con el membrete y los estándares.
           </p>
         </Link>
       </div>

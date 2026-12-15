@@ -30,6 +30,7 @@ export const DOCUMENT_KIND_INFO: Record<DocumentKind, { label: string; keywords:
   ficha_observacion: { label: "Ficha de observación", keywords: ["ficha de observacion", "guia de observacion"] },
   entrevista_estudiante: { label: "Entrevista al estudiante", keywords: ["entrevista al estudiante", "entrevista a estudiante", "entrevista estudiantil"] },
   entrevista_representante: { label: "Entrevista al representante", keywords: ["entrevista al representante", "entrevista a representante", "entrevista a la familia"] },
+  entrevista_docente: { label: "Entrevista al docente", keywords: ["entrevista al docente", "entrevista a docente", "entrevista para docentes", "entrevista al tutor"] },
   plan_atencion: { label: "Plan de atención y seguimiento", keywords: ["plan de atencion", "plan de intervencion"] },
   ficha_seguimiento: { label: "Ficha de seguimiento", keywords: ["ficha de seguimiento", "registro de seguimiento"] },
   acta_socializacion: { label: "Acta de socialización", keywords: ["acta de socializacion", "socializacion"] },

@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { requireOwnedCase } from "@/lib/scopedDb";
 import { logAudit } from "@/lib/audit";
-import { MAX_NARRATIVE, REPRESENTANTES_STRUCTURE, parseDistribution, parseStructure, tipoEntrevista } from "@/lib/entrevistaPreguntas";
+import { MAX_NARRATIVE, TIPOS_ENTREVISTA, parseDistribution, parseStructure, tipoEntrevista } from "@/lib/entrevistaPreguntas";
 import { generateWithFallback, isAiConfigured, sanitizeAiText } from "@/lib/ai";
 import { isHeightenedConfidentiality, pseudonymize } from "@/lib/aiPrivacy";
 import { caseEntities } from "@/lib/caseContext";
@@ -40,11 +40,9 @@ export async function createQuestionInterview(caseId: string, formData: FormData
   requireOwnedCase(caseId, institutionId);
 
   // La estructura se "congela": la de estudiantes, con la que tiene la institución hoy;
-  // la de representantes es el formato fijo del Modelo DECE.
+  // las de representantes y docentes son formatos fijos del Modelo DECE.
   const tipo = tipoEntrevista(formData.get("interviewee_type"));
-  const structureJson = JSON.stringify(
-    tipo === "REPRESENTANTE" ? REPRESENTANTES_STRUCTURE : getInterviewFormat(institutionId).structure
-  );
+  const structureJson = JSON.stringify(TIPOS_ENTREVISTA[tipo].estructura ?? getInterviewFormat(institutionId).structure);
   const id = randomUUID();
   const name = text(formData, "interviewee_name") || "s/n";
 
@@ -65,7 +63,7 @@ export async function createQuestionInterview(caseId: string, formData: FormData
     tipo
   );
 
-  const accion = tipo === "REPRESENTANTE" ? "Entrevista a representantes" : "Entrevista a estudiantes";
+  const accion = TIPOS_ENTREVISTA[tipo].accion;
   db.prepare(`INSERT INTO case_actions (id, case_file_id, author_id, type, description) VALUES (?, ?, ?, ?, ?)`).run(
     randomUUID(),
     caseId,
@@ -164,7 +162,7 @@ export async function distributeNarrativeAi(
   const safeNarrative = pseudonymize(text, caseEntities(caseFile, student));
   const list = qs.map((q) => `- "${q.id}": ${q.text}`).join("\n");
 
-  const prompt = `Eres un profesional del Departamento de Consejería Estudiantil (DECE) del Ministerio de Educación del Ecuador. Tienes el relato de una entrevista con ${tipoEntrevista(tipo) === "REPRESENTANTE" ? "el representante legal de un estudiante" : "un estudiante"} y debes ubicar lo dicho en las preguntas del formato institucional.
+  const prompt = `Eres un profesional del Departamento de Consejería Estudiantil (DECE) del Ministerio de Educación del Ecuador. Tienes el relato de una entrevista con ${TIPOS_ENTREVISTA[tipoEntrevista(tipo)].conQuien} y debes ubicar lo dicho en las preguntas del formato institucional.
 
 RELATO DE LA ENTREVISTA:
 """

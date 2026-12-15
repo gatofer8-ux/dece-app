@@ -1,6 +1,6 @@
 // Entrevista "por preguntas" a estudiantes (estructura por defecto que cada
 // institución puede ajustar: mostrar/ocultar secciones y preguntas o renombrarlas)
-// y a representantes (formato fijo del Modelo DECE).
+// y a representantes o docentes (formatos fijos del Modelo DECE).
 
 export const DOC_TYPE_ENTREVISTA_PREGUNTAS = "ENTREVISTA_PREGUNTAS";
 
@@ -90,9 +90,13 @@ export const DEFAULT_STRUCTURE: InterviewStructure = {
 };
 
 /** A quién se entrevista con el formato por preguntas. */
-export type TipoEntrevista = "ESTUDIANTE" | "REPRESENTANTE";
-export const tipoEntrevista = (v: unknown): TipoEntrevista =>
-  typeof v === "string" && v.toUpperCase().startsWith("REPRESENTANTE") ? "REPRESENTANTE" : "ESTUDIANTE";
+export type TipoEntrevista = "ESTUDIANTE" | "REPRESENTANTE" | "DOCENTE";
+export function tipoEntrevista(v: unknown): TipoEntrevista {
+  const t = typeof v === "string" ? v.toUpperCase() : "";
+  if (t.startsWith("REPRESENTANTE")) return "REPRESENTANTE";
+  if (t.startsWith("DOCENTE")) return "DOCENTE";
+  return "ESTUDIANTE";
+}
 
 /**
  * "Entrevista para representantes" del Modelo de Gestión del DECE (formato de
@@ -152,6 +156,123 @@ export const REPRESENTANTES_STRUCTURE: InterviewStructure = {
       ],
     },
   ],
+};
+
+/**
+ * "Entrevista para docentes" de la Guía del Modelo de Gestión del DECE
+ * (sección 6.3: docente tutor/a, de área o pedagogo de apoyo a la inclusión).
+ * Fija, con los mismos estándares que las demás (E.D3.C1.DE11 y E.D3.C1.DE12).
+ */
+export const DOCENTES_STRUCTURE: InterviewStructure = {
+  title: "ENTREVISTA PARA DOCENTES",
+  sections: [
+    {
+      id: "A",
+      title: "A.- MOTIVO",
+      visible: true,
+      questions: [
+        q("da1", "¿Por qué considera que su estudiante requiere la atención psicosocial del departamento de consejería estudiantil?"),
+        q("da2", "¿Cuáles son las dificultades o problemas en el ámbito psicosocial que está presentando él o la estudiante?"),
+        q("da3", "¿Cuáles cree que son las causas para que se estén presentando las dificultades?"),
+        q("da4", "¿Cómo cree que se siente él o la estudiante ante las dificultades que se están presentando?"),
+        q("da5", "¿Qué se ha venido haciendo para intentar solucionar el problema al interior de la institución educativa y quienes se han involucrado?"),
+        q("da6", "¿Qué considera que hace falta para solucionar el problema y quiénes deberían involucrarse?"),
+      ],
+    },
+    {
+      id: "B",
+      title: "B.- ADAPTACIÓN EN EL CONTEXTO EDUCATIVO",
+      visible: true,
+      questions: [
+        q("db1", "¿Cómo cree que él o la estudiante se siente en la institución educativa?"),
+        q("db2", "¿Cómo se siente él o la estudiante con sus compañeros/as de aula?"),
+        q("db3", "¿Hay alguna/s materia/s que le genere preocupación a él o la estudiante? ¿Qué le preocupa?"),
+        q("db4", "¿Cómo considera que es la relación entre usted y él o la estudiante?"),
+        q("db5", "¿Cómo considera que es la relación entre el estudiante con otros/as docentes?"),
+        q("db6", "¿Cómo considera que es la relación entre él o la estudiante con las autoridades de su institución?"),
+        q("db7", "¿Tal vez él o la estudiante ha cambiado de actitud? ¿En qué ha cambiado? ¿Desde cuándo? ¿Sabe si existe alguna razón para el cambio de actitud?"),
+        q("db8", "¿Usted ha visto que él o la estudiante comparte tiempo con amigos/as? ¿Qué hacen cuando están juntos/as? ¿Quiénes son sus amigos/as? ¿Cómo son sus relaciones?"),
+        q("db9", "¿Ha observado o identificado tal vez alguna conducta o situación que pueda poner en riesgo a él o la estudiante?"),
+        q("db10", "¿Qué aspectos usted destacaría de él o la estudiante? (habilidades, valores, saberes, etc.)"),
+      ],
+    },
+    {
+      id: "C",
+      title: "C.- RELACIONES FAMILIARES",
+      visible: true,
+      questions: [
+        q("dc1", "¿Cómo considera que él o la estudiante se siente en su hogar?"),
+        q("dc2", "¿Conoce quiénes conforman el hogar de él o la estudiante?"),
+        q("dc3", "¿Conoce si él o la estudiante comparte suficiente tiempo con su familia?"),
+        q("dc4", "¿Conoce cómo se relaciona él o la estudiante con los/as integrantes de su familia?"),
+        q("dc5", "¿Conoce si él o la representante cumple su responsabilidad de apoyar y acompañar a él o la estudiante en su proceso de desarrollo integral?"),
+      ],
+    },
+    {
+      id: "D",
+      title: "D.- COMENTARIOS ADICIONALES U OBSERVACIONES",
+      visible: true,
+      questions: [q("dd1", "Comentarios adicionales u observaciones")],
+    },
+  ],
+};
+
+/** Datos de cada tipo de entrevista por preguntas (textos, firma, estándar, archivo). */
+export const TIPOS_ENTREVISTA: Record<
+  TipoEntrevista,
+  {
+    /** Estructura fija del Modelo DECE; la de estudiantes la configura cada institución. */
+    estructura: InterviewStructure | null;
+    accion: string;
+    etiqueta: string;
+    datos: string;
+    nombre: string;
+    curso: string;
+    firma?: string;
+    estandar: "entrevista_estudiante" | "entrevista_representante" | "entrevista_docente";
+    archivo: string;
+    conQuien: string;
+    ejemplo: string;
+  }
+> = {
+  ESTUDIANTE: {
+    estructura: null,
+    accion: "Entrevista a estudiantes",
+    etiqueta: "Por preguntas",
+    datos: "Datos del estudiante",
+    nombre: "Nombres y apellidos",
+    curso: "Curso / paralelo / jornada",
+    estandar: "entrevista_estudiante",
+    archivo: "Entrevista_a_estudiantes",
+    conQuien: "un estudiante",
+    ejemplo: "Ej.: El estudiante refiere que se siente bien en el colegio, que tiene dos amigos con quienes comparte el recreo...",
+  },
+  REPRESENTANTE: {
+    estructura: REPRESENTANTES_STRUCTURE,
+    accion: "Entrevista a representantes",
+    etiqueta: "Para representantes",
+    datos: "Datos de la entrevista",
+    nombre: "Nombres y apellidos del representante",
+    curso: "Curso / paralelo / jornada del estudiante",
+    firma: "Representante Legal",
+    estandar: "entrevista_representante",
+    archivo: "Entrevista_a_representantes",
+    conQuien: "el representante legal de un estudiante",
+    ejemplo: "Ej.: La madre refiere que su hijo se muestra más callado en casa desde hace un mes, que comparten los fines de semana...",
+  },
+  DOCENTE: {
+    estructura: DOCENTES_STRUCTURE,
+    accion: "Entrevista a docentes",
+    etiqueta: "Para docentes",
+    datos: "Datos de la entrevista",
+    nombre: "Nombres y apellidos del docente",
+    curso: "Curso / paralelo / jornada del estudiante",
+    firma: "Docente",
+    estandar: "entrevista_docente",
+    archivo: "Entrevista_a_docentes",
+    conQuien: "un/a docente del estudiante (tutor/a, de área o de apoyo a la inclusión)",
+    ejemplo: "Ej.: La docente tutora refiere que el estudiante dejó de entregar tareas hace dos semanas y se aísla en el recreo...",
+  },
 };
 
 export function defaultLetterhead(institutionName: string): Letterhead {

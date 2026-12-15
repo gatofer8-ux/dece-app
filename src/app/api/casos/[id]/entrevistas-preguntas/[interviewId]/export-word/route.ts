@@ -3,7 +3,7 @@ import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
 import { currentSchoolYearSpaced } from "@/lib/schoolYearText";
-import { isoToDmy, parseAnswers, parseStructure, tipoEntrevista } from "@/lib/entrevistaPreguntas";
+import { TIPOS_ENTREVISTA, isoToDmy, parseAnswers, parseStructure, tipoEntrevista } from "@/lib/entrevistaPreguntas";
 import { getInterviewFormat, getInterviewTemplate } from "@/lib/entrevistaPreguntasFormat";
 import { fillCustomTemplate, generateDefaultInterviewDocx, type InterviewDocData } from "@/lib/entrevistaPreguntasDocx";
 import { injectStandardsIntoDocx } from "@/lib/docxStandards";
@@ -44,7 +44,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string;
     | undefined;
 
   const format = getInterviewFormat(institutionId);
-  const representante = tipoEntrevista(row.interviewee_type) === "REPRESENTANTE";
+  const tipo = TIPOS_ENTREVISTA[tipoEntrevista(row.interviewee_type)];
   const data: InterviewDocData = {
     letterhead: format.letterhead,
     logoDataUri: inst?.seal_image || null,
@@ -56,12 +56,12 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string;
     professional: prof ? `${prof.title_prefix ? prof.title_prefix + " " : ""}${prof.name}` : session.user.name || "",
     professionalRole: prof?.job_title || "Profesional DECE",
     schoolYear: currentSchoolYearSpaced(),
-    signerLabel: representante ? "Representante Legal" : undefined,
+    signerLabel: tipo.firma,
   };
 
-  // La plantilla propia que suba la institución es la de estudiantes: la de
-  // representantes sale siempre con el formato institucional del Ministerio.
-  const template = representante ? null : getInterviewTemplate(institutionId);
+  // La plantilla propia que suba la institución es la de estudiantes: las de
+  // representantes y docentes salen siempre con el formato institucional del Ministerio.
+  const template = tipo.estructura ? null : getInterviewTemplate(institutionId);
   let buffer: Buffer;
   try {
     buffer = template ? fillCustomTemplate(template.data, data) : generateMineducInterviewDocx(data);
@@ -71,10 +71,10 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string;
   }
 
   // Código del estándar de calidad que evidencia la entrevista (E.D3.C1.DE11 y DE12).
-  buffer = injectStandardsIntoDocx(buffer, representante ? "entrevista_representante" : "entrevista_estudiante");
+  buffer = injectStandardsIntoDocx(buffer, tipo.estandar);
 
   logAudit({ userId: session.user.id, action: "EXPORTAR", entityType: "StudentQuestionInterview", entityId: params.interviewId, institutionId });
-  const fileName = `${representante ? "Entrevista_a_representantes" : "Entrevista_a_estudiantes"}_${(row.interviewee_name || "entrevista").replace(/[^a-zA-Z0-9-_]/g, "_")}.docx`;
+  const fileName = `${tipo.archivo}_${(row.interviewee_name || "entrevista").replace(/[^a-zA-Z0-9-_]/g, "_")}.docx`;
   return new NextResponse(buffer, {
     headers: { "Content-Type": DOCX, "Content-Disposition": `attachment; filename="${fileName}"` },
   });

@@ -63,6 +63,13 @@ function cell(content: string, o: CellOpts): string {
 const row = (height: number, cells: string) =>
   `<w:tr><w:trPr><w:trHeight w:val="${height}"/></w:trPr>${cells}</w:tr>`;
 
+/**
+ * Fila de título o de pregunta: no se parte entre hojas y queda en la misma
+ * hoja que la fila siguiente (la respuesta o la primera pregunta de la sección).
+ */
+const keptRow = (height: number, cells: string) =>
+  `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${height}"/></w:trPr>${cells.split("<w:pPr>").join("<w:pPr><w:keepNext/>")}</w:tr>`;
+
 // Alturas MÍNIMAS del documento original: Word agranda cada fila según el texto que lleva.
 const H_QUESTION_PAIR = 510;
 /** Preguntas largas: el documento original les da un mínimo mayor (765 / 964). */
@@ -91,13 +98,13 @@ export function buildInterviewTable(d: InterviewDocData): string {
   rows.push(labelRow("FECHA: ", d.date, "bottom"));
 
   for (const sec of vis.sections) {
-    rows.push(row(283, cell(para(run(sec.title, true)), { width: W, span: 2, fill: "D9D9D9", vAlign: "center" })));
+    rows.push(keptRow(283, cell(para(run(sec.title, true)), { width: W, span: 2, fill: "D9D9D9", vAlign: "center" })));
 
     for (const pair of pairQuestions(sec.questions)) {
       if (pair.length === 2) {
         const [a, b] = pair;
         rows.push(
-          row(
+          keptRow(
             pairHeight(a.text, b.text),
             cell(para(run(a.text, true), "both"), { width: C1, vAlign: "center" }) +
               cell(para(run(b.text, true), "both"), { width: C2, vAlign: "center" })
@@ -113,7 +120,7 @@ export function buildInterviewTable(d: InterviewDocData): string {
       } else {
         const [a] = pair;
         rows.push(
-          row(H_QUESTION_FULL, cell(para(run(a.text, true), "both"), { width: W, span: 2, vAlign: "bottom" }))
+          keptRow(H_QUESTION_FULL, cell(para(run(a.text, true), "both"), { width: W, span: 2, vAlign: "bottom" }))
         );
         rows.push(row(H_ANSWER_FULL, cell(para(run(d.answers[a.id] || ""), "both"), { width: W, span: 2 })));
       }
