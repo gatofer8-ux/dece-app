@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { codigoDistrito, codigoZona } from "@/lib/formatosDistrito";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
 
@@ -49,15 +50,17 @@ export async function createInstitution(formData: FormData) {
   const id = randomUUID();
 
   db.prepare(
-    `INSERT INTO institutions (id, name, amie_code, district, circuit, zona, address)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO institutions (id, name, amie_code, district, district_code, circuit, zona, zone_code, address)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     str(formData, "name") || "",
     str(formData, "amie_code"),
     str(formData, "district"),
+    codigoDistrito(str(formData, "district"), str(formData, "district_code")),
     str(formData, "circuit"),
     str(formData, "zona"),
+    codigoZona(str(formData, "zona")) || null,
     str(formData, "address")
   );
 
@@ -72,7 +75,7 @@ export async function updateInstitution(id: string, formData: FormData) {
   if (sealError) throw new Error(sealError);
 
   db.prepare(
-    `UPDATE institutions SET name=@name, amie_code=@amie_code, district=@district, circuit=@circuit, zona=@zona, address=@address,
+    `UPDATE institutions SET name=@name, amie_code=@amie_code, district=@district, district_code=@district_code, circuit=@circuit, zona=@zona, address=@address,
        seal_image=COALESCE(@seal_image, seal_image), updated_at=datetime('now')
      WHERE id=@id`
   ).run({
@@ -80,6 +83,7 @@ export async function updateInstitution(id: string, formData: FormData) {
     name: str(formData, "name") || "",
     amie_code: str(formData, "amie_code"),
     district: str(formData, "district"),
+    district_code: codigoDistrito(str(formData, "district"), str(formData, "district_code")),
     circuit: str(formData, "circuit"),
     zona: str(formData, "zona"),
     address: str(formData, "address"),
