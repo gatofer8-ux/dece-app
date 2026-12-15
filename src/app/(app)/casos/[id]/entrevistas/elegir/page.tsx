@@ -4,6 +4,9 @@ import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import { getInterviewFormat } from "@/lib/entrevistaPreguntasFormat";
+import { REPRESENTANTES_STRUCTURE } from "@/lib/entrevistaPreguntas";
+
+const REPRESENTANTES_TOTAL = REPRESENTANTES_STRUCTURE.sections.reduce((n, s) => n + s.questions.length, 0);
 import type { CaseFileRow, StudentRow } from "@/lib/types";
 
 export default async function ElegirFormatoEntrevistaPage({
@@ -31,7 +34,7 @@ export default async function ElegirFormatoEntrevistaPage({
     <div className="space-y-5 max-w-3xl">
       <PageHeader title="Nueva entrevista" description={`${student.full_name} — ${caseFile.code}. ¿Qué formato vas a usar?`} />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Link
           href={`/casos/${caseFile.id}/entrevistas/nueva${cita}`}
           className="card p-5 hover:border-brand-400 hover:shadow-md transition-all block"
@@ -51,6 +54,17 @@ export default async function ElegirFormatoEntrevistaPage({
           <p className="text-xs text-slate-500">
             Cuestionario por secciones y preguntas con el formato de tu institución ({questionCount} preguntas). Se exporta
             a Word con tu membrete o con tu propia plantilla.
+          </p>
+        </Link>
+
+        <Link
+          href={`/casos/${caseFile.id}/entrevistas-preguntas/nueva?tipo=representante`}
+          className="card p-5 hover:border-brand-400 hover:shadow-md transition-all block"
+        >
+          <div className="text-sm font-semibold text-slate-800 mb-1">Entrevista para representantes</div>
+          <p className="text-xs text-slate-500">
+            Formato del Modelo DECE con {REPRESENTANTES_TOTAL} preguntas para el representante legal (motivo, adaptación,
+            relaciones familiares y otros aspectos). Se exporta a Word con el membrete y los estándares.
           </p>
         </Link>
       </div>

@@ -164,8 +164,8 @@ export default async function CasoDetallePage({
     .prepare("SELECT * FROM case_interviews WHERE case_file_id = ? ORDER BY created_at DESC")
     .all(caseFile.id) as CaseInterviewRow[];
   const questionInterviews = db
-    .prepare("SELECT id, interviewee_name, application_date, created_at FROM student_question_interviews WHERE case_file_id = ? ORDER BY created_at DESC")
-    .all(caseFile.id) as { id: string; interviewee_name: string | null; application_date: string | null; created_at: string }[];
+    .prepare("SELECT id, interviewee_name, application_date, created_at, interviewee_type FROM student_question_interviews WHERE case_file_id = ? ORDER BY created_at DESC")
+    .all(caseFile.id) as { id: string; interviewee_name: string | null; application_date: string | null; created_at: string; interviewee_type: string | null }[];
   const allInterviews = [
     ...interviews.map((iv) => ({
       kind: "semi" as const,
@@ -176,6 +176,7 @@ export default async function CasoDetallePage({
     })),
     ...questionInterviews.map((qi) => ({
       kind: "preguntas" as const,
+      representante: qi.interviewee_type === "REPRESENTANTE",
       id: qi.id,
       name: qi.interviewee_name,
       date: qi.application_date || qi.created_at,
@@ -840,7 +841,7 @@ export default async function CasoDetallePage({
                     <div className="text-xs text-slate-400 flex items-center gap-2">
                       <span>{formatDate(it.date)}</span>
                       <span className="rounded-full border border-slate-200 px-1.5 text-[10px] text-slate-500">
-                        {it.kind === "semi" ? "Semiestructurada" : "Por preguntas"}
+                        {it.kind === "semi" ? "Semiestructurada" : it.representante ? "Para representantes" : "Por preguntas"}
                       </span>
                     </div>
                   </div>

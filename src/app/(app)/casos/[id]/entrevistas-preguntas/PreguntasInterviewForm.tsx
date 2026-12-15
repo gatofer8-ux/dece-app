@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
-import { MAX_NARRATIVE, visibleStructure, type Answers, type InterviewStructure } from "@/lib/entrevistaPreguntas";
+import { MAX_NARRATIVE, visibleStructure, type Answers, type InterviewStructure, type TipoEntrevista } from "@/lib/entrevistaPreguntas";
 import { distributeNarrativeAi } from "./actions";
 
 const NARRATIVE_ID = "interview-narrative";
@@ -26,6 +26,7 @@ export default function PreguntasInterviewForm({
   action,
   cancelHref,
   isEditing = false,
+  tipo = "ESTUDIANTE",
 }: {
   caseId: string;
   structure: InterviewStructure;
@@ -34,7 +35,9 @@ export default function PreguntasInterviewForm({
   action: (formData: FormData) => Promise<void>;
   cancelHref: string;
   isEditing?: boolean;
+  tipo?: TipoEntrevista;
 }) {
+  const rep = tipo === "REPRESENTANTE";
   const vis = visibleStructure(structure);
   const [loading, setLoading] = useState(false);
   const [overwrite, setOverwrite] = useState(false);
@@ -47,7 +50,7 @@ export default function PreguntasInterviewForm({
     setMessage(null);
     setLoading(true);
     try {
-      const res = await distributeNarrativeAi(caseId, narrative, questions);
+      const res = await distributeNarrativeAi(caseId, narrative, questions, tipo);
       if (res.error || !res.answers) {
         setMessage({ kind: "error", text: res.error || "No se pudo repartir el relato." });
         return;
@@ -83,15 +86,16 @@ export default function PreguntasInterviewForm({
 
   return (
     <form action={action} className="card p-6 space-y-6 max-w-3xl">
+      <input type="hidden" name="interviewee_type" value={tipo} />
       <div>
-        <h3 className="text-xs font-semibold text-slate-500 uppercase mb-2">Datos del estudiante</h3>
+        <h3 className="text-xs font-semibold text-slate-500 uppercase mb-2">{rep ? "Datos de la entrevista" : "Datos del estudiante"}</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="sm:col-span-2">
-            <label className="label text-xs">Nombres y apellidos</label>
+            <label className="label text-xs">{rep ? "Nombres y apellidos del representante" : "Nombres y apellidos"}</label>
             <input name="interviewee_name" required defaultValue={defaults.name} className="input" maxLength={200} />
           </div>
           <div>
-            <label className="label text-xs">Curso / paralelo / jornada</label>
+            <label className="label text-xs">{rep ? "Curso / paralelo / jornada del estudiante" : "Curso / paralelo / jornada"}</label>
             <input name="course" defaultValue={defaults.course} className="input" maxLength={200} />
           </div>
           <div>
@@ -117,7 +121,11 @@ export default function PreguntasInterviewForm({
           rows={6}
           maxLength={MAX_NARRATIVE}
           className="textarea"
-          placeholder="Ej.: El estudiante refiere que se siente bien en el colegio, que tiene dos amigos con quienes comparte el recreo..."
+          placeholder={
+            rep
+              ? "Ej.: La madre refiere que su hijo se muestra más callado en casa desde hace un mes, que comparten los fines de semana..."
+              : "Ej.: El estudiante refiere que se siente bien en el colegio, que tiene dos amigos con quienes comparte el recreo..."
+          }
         />
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -152,7 +160,7 @@ export default function PreguntasInterviewForm({
                   <AIAssistButton
                     targetId={`ans_${qq.id}`}
                     caseId={caseId}
-                    fieldLabel={`Respuesta a la pregunta de la entrevista a estudiantes: ${qq.text}`}
+                    fieldLabel={`Respuesta a la pregunta de la entrevista ${rep ? "para representantes" : "a estudiantes"}: ${qq.text}`}
                     compact
                   />
                 </div>

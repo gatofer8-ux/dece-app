@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { requireOwnedCase } from "@/lib/scopedDb";
 import { logAudit } from "@/lib/audit";
-import { MAX_NARRATIVE, parseDistribution, parseStructure } from "@/lib/entrevistaPreguntas";
+import { MAX_NARRATIVE, REPRESENTANTES_STRUCTURE, parseDistribution, parseStructure, tipoEntrevista } from "@/lib/entrevistaPreguntas";
 import { generateWithFallback, isAiConfigured, sanitizeAiText } from "@/lib/ai";
 import { isHeightenedConfidentiality, pseudonymize } from "@/lib/aiPrivacy";
 import { caseEntities } from "@/lib/caseContext";
@@ -39,15 +39,19 @@ export async function createQuestionInterview(caseId: string, formData: FormData
   const institutionId = requireInstitutionId(session);
   requireOwnedCase(caseId, institutionId);
 
-  // La estructura se "congela" con la que tiene la institución hoy.
-  const structureJson = JSON.stringify(getInterviewFormat(institutionId).structure);
+  // La estructura se "congela": la de estudiantes, con la que tiene la institución hoy;
+  // la de representantes es el formato fijo del Modelo DECE.
+  const tipo = tipoEntrevista(formData.get("interviewee_type"));
+  const structureJson = JSON.stringify(
+    tipo === "REPRESENTANTE" ? REPRESENTANTES_STRUCTURE : getInterviewFormat(institutionId).structure
+  );
   const id = randomUUID();
   const name = text(formData, "interviewee_name") || "s/n";
 
   db.prepare(
     `INSERT INTO student_question_interviews
-       (id, case_file_id, institution_id, professional_id, interviewee_name, course, application_date, structure_json, answers_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, case_file_id, institution_id, professional_id, interviewee_name, course, application_date, structure_json, answers_json, interviewee_type)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     caseId,
@@ -57,12 +61,18 @@ export async function createQuestionInterview(caseId: string, formData: FormData
     text(formData, "course"),
     text(formData, "application_date", 10),
     structureJson,
-    JSON.stringify(collectAnswers(formData, structureJson))
+    JSON.stringify(collectAnswers(formData, structureJson)),
+    tipo
   );
 
-  db.prepare(
-    `INSERT INTO case_actions (id, case_file_id, author_id, type, description) VALUES (?, ?, ?, 'Entrevista a estudiantes', ?)`
-  ).run(randomUUID(), caseId, session.user.id, `Entrevista a estudiantes (formato por preguntas) realizada a ${name}.`);
+  const accion = tipo === "REPRESENTANTE" ? "Entrevista a representantes" : "Entrevista a estudiantes";
+  db.prepare(`INSERT INTO case_actions (id, case_file_id, author_id, type, description) VALUES (?, ?, ?, ?, ?)`).run(
+    randomUUID(),
+    caseId,
+    session.user.id,
+    accion,
+    `${accion} (formato por preguntas) realizada a ${name}.`
+  );
 
   logAudit({ userId: session.user.id, action: "CREAR", entityType: "StudentQuestionInterview", entityId: id, details: caseId, institutionId });
   revalidatePath(`/casos/${caseId}`);
@@ -120,7 +130,8 @@ export async function deleteQuestionInterview(interviewId: string, caseId: strin
 export async function distributeNarrativeAi(
   caseId: string,
   narrative: string,
-  questions: { id: string; text: string }[]
+  questions: { id: string; text: string }[],
+  tipo: string = "ESTUDIANTE"
 ): Promise<{ answers?: Record<string, string>; error?: string }> {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
@@ -153,7 +164,7 @@ export async function distributeNarrativeAi(
   const safeNarrative = pseudonymize(text, caseEntities(caseFile, student));
   const list = qs.map((q) => `- "${q.id}": ${q.text}`).join("\n");
 
-  const prompt = `Eres un profesional del Departamento de Consejería Estudiantil (DECE) del Ministerio de Educación del Ecuador. Tienes el relato de una entrevista con un estudiante y debes ubicar lo dicho en las preguntas del formato institucional.
+  const prompt = `Eres un profesional del Departamento de Consejería Estudiantil (DECE) del Ministerio de Educación del Ecuador. Tienes el relato de una entrevista con ${tipoEntrevista(tipo) === "REPRESENTANTE" ? "el representante legal de un estudiante" : "un estudiante"} y debes ubicar lo dicho en las preguntas del formato institucional.
 
 RELATO DE LA ENTREVISTA:
 """
