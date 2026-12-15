@@ -5,6 +5,17 @@ import { getCaseDocumentDefaults } from "@/lib/caseDocumentDefaults";
 import { studentGradeLabel } from "@/lib/studentCourse";
 import { generateSeguimientoDocx } from "@/lib/seguimientoDocx";
 import type { CaseFileRow, StudentRow, CaseActionRow, UserRow, InstitutionRow } from "@/lib/types";
+import { INTERVENTION_TYPE_LABELS, RISK_TYPE_LABELS } from "@/lib/types";
+import { currentSchoolYearSpaced } from "@/lib/schoolYearText";
+import {
+  conTitulo,
+  datosSeguimiento18d02,
+  fechaDmy,
+  nombreArchivo18d02,
+  rellenar18d02,
+  respuestaDocx18d02,
+  usaFormatos18d02,
+} from "@/lib/formatos18d02";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -43,6 +54,47 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   const idsParam = searchParams.get("ids");
   const selectedIds = idsParam ? new Set(idsParam.split(",").filter(Boolean)) : null;
   const actions = selectedIds ? allActions.filter((a) => selectedIds.has(a.id)) : allActions;
+
+  // Distrito 18D02: "Registro de sesión, seguimiento, individual, familiar y grupal".
+  if (usaFormatos18d02(institutionId)) {
+    const plan = db
+      .prepare("SELECT plan_date, tutor_name FROM case_care_plans WHERE case_file_id = ? ORDER BY plan_date ASC, created_at ASC")
+      .all(caseFile.id) as { plan_date: string | null; tutor_name: string | null }[];
+    const alerta = db
+      .prepare("SELECT docente_tutor FROM case_alert_notifications WHERE case_file_id = ? ORDER BY created_at DESC LIMIT 1")
+      .get(caseFile.id) as { docente_tutor: string | null } | undefined;
+    const tutor = [...plan].reverse().find((p) => p.tutor_name?.trim())?.tutor_name || alerta?.docente_tutor || "";
+    const dificultad =
+      caseFile.risk_type === "OTRO" && caseFile.risk_type_other
+        ? caseFile.risk_type_other
+        : RISK_TYPE_LABELS[caseFile.risk_type] || caseFile.risk_type || "";
+    const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Guayaquil" });
+    const buf = rellenar18d02(
+      "seguimiento",
+      datosSeguimiento18d02({
+        anioLectivo: currentSchoolYearSpaced(),
+        estudiante: student.full_name,
+        fechaNacimientoIso: student.birth_date,
+        hoyIso: hoy,
+        curso: student.course || "",
+        paralelo: student.parallel || "",
+        jornada: student.jornada || "",
+        dificultad,
+        profesional: professional.name,
+        tutor,
+        fechaInicioPlanIso: plan[0]?.plan_date || null,
+        filas: actions.map((a) => ({
+          tipo: a.intervention_type ? INTERVENTION_TYPE_LABELS[a.intervention_type] || a.intervention_type : a.type,
+          descripcion: a.description || "",
+          responsable: conTitulo(userMap[a.author_id] || professional.name),
+          fecha: fechaDmy(a.date),
+          observaciones: a.observations || "",
+        })),
+        minimoFilas: 13 + blankRowsCount,
+      })
+    );
+    return respuestaDocx18d02(buf, nombreArchivo18d02("Registro_sesion_seguimiento", student.full_name));
+  }
 
   const buffer = await generateSeguimientoDocx({
     student,

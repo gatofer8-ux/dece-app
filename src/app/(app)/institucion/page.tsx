@@ -38,7 +38,10 @@ export default async function MiInstitucionPage() {
             Adapta la entrevista a estudiantes al formato de tu institución: membrete, secciones y preguntas, o tu propia plantilla Word.
           </p>
         </div>
-        <Link href="/institucion/formatos" className="btn-secondary text-xs">Configurar formato de la entrevista</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/institucion/formatos" className="btn-secondary text-xs">Configurar formato de la entrevista</Link>
+          <Link href="/institucion/archivo-fisico" className="btn-secondary text-xs">📁 Guía de archivo físico (estándares)</Link>
+        </div>
       </section>
 
       <ReportNumberingForm

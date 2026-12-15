@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { generateAlertDocxBuffer } from "@/lib/alertDocx";
+import { docxAlerta18d02SiAplica } from "@/lib/formatos18d02";
 import { convertDocxBufferToPdf } from "@/lib/docxToPdf";
 import type { CaseAlertNotificationRow } from "@/lib/types";
 
@@ -24,7 +25,9 @@ export async function GET(
   }
 
   try {
-    const docBuffer = await generateAlertDocxBuffer(alert);
+    const docBuffer =
+      docxAlerta18d02SiAplica(alert as unknown as Record<string, unknown>, institutionId, "alerta_docentes", session.user.name || "") ??
+      (await generateAlertDocxBuffer(alert));
     const pdfBuffer = await convertDocxBufferToPdf(docBuffer);
 
     const cleanName = alert.student_name.replace(/[^a-zA-Z0-9-_]/g, "_");

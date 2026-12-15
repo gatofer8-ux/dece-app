@@ -26,6 +26,7 @@ import {
   MAX_ATTACHMENT_SIZE,
 } from "@/lib/uploads";
 import { getTodayEcuador } from "@/components/ui";
+import { guardarCamposAlerta18d02 } from "@/lib/formatos18d02";
 import { stripStandardLevel } from "@/lib/documentStandards";
 
 // Valores de catálogo aceptados. Un valor fuera de rango (formulario manipulado)
@@ -2531,6 +2532,7 @@ export async function createAlertNotification(
       fecha_entrega_dece: fechaEntregaDece,
       created_by: session.user.id,
     });
+    guardarCamposAlerta18d02(id, formData);
 
     // Registrar en la Bitácora de acciones del caso
     db.prepare(
@@ -2661,6 +2663,7 @@ export async function updateAlertNotification(
       notificador_contacto: str(formData, "notificador_contacto"),
       fecha_entrega_dece: fechaEntregaDece,
     });
+    guardarCamposAlerta18d02(alertId, formData);
 
     // Limpiar caché de vista previa en disco para que se regenere al instante
     try {

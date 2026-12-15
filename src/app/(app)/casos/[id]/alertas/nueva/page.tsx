@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui";
 import type { CaseFileRow, StudentRow, InstitutionRow } from "@/lib/types";
 import { getCaseDocumentDefaults } from "@/lib/caseDocumentDefaults";
 import AlertNotificationForm from "../AlertNotificationForm";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 export default async function NuevaAlertaPage({
   params,
@@ -49,6 +50,7 @@ export default async function NuevaAlertaPage({
       />
 
       <AlertNotificationForm
+        formato18d02={usaFormatos18d02(institutionId)}
         caseId={caseFile.id}
         caseCode={caseFile.code}
         studentName={student.full_name}

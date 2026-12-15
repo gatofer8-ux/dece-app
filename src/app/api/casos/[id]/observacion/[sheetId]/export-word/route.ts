@@ -3,6 +3,9 @@ import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { generateObservationSheetDocx } from "@/lib/docxExport";
 import type { CaseObservationSheetRow, StudentRow, InstitutionRow, CaseFileRow } from "@/lib/types";
+import { parseOfficialObservationData } from "@/lib/observationSheet";
+import { studentGradeLabel } from "@/lib/studentCourse";
+import { datosObservacion18d02, nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
 
 export async function GET(
   req: NextRequest,
@@ -43,6 +46,24 @@ export async function GET(
         | InstitutionRow
         | undefined)
     : null;
+
+  // Distrito 18D02: Ficha de observación de Estándares de Calidad.
+  if (usaFormatos18d02(institutionId)) {
+    const prof = sheet.professional_id
+      ? (db.prepare("SELECT name FROM users WHERE id = ?").get(sheet.professional_id) as { name: string } | undefined)
+      : undefined;
+    const buf = rellenar18d02(
+      "observacion",
+      datosObservacion18d02({
+        ficha: parseOfficialObservationData(sheet.observation_data, prof?.name || session.user.name || ""),
+        estudiante: student.full_name,
+        curso: studentGradeLabel(student) || [student.course, student.parallel].filter(Boolean).join(" "),
+        profesional: prof?.name || session.user.name || "",
+        fechaIso: sheet.observation_date,
+      })
+    );
+    return respuestaDocx18d02(buf, nombreArchivo18d02("Ficha_Observacion", student.full_name));
+  }
 
   const docBuffer = await generateObservationSheetDocx({
     sheet,

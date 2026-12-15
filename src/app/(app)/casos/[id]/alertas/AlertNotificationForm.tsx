@@ -8,6 +8,8 @@ import { createAlertNotification, updateAlertNotification, type ActionState } fr
 import { generateAlertInterventionAi } from "../ai-actions";
 import type { CaseAlertNotificationRow } from "@/lib/types";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
+import { CATEGORIAS_ALERTA_18D02, OTRAS_CATEGORIAS_ALERTA } from "@/lib/formatos18d02Catalogo";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 import { getTodayEcuador } from "@/components/ui";
 
 const initialState: ActionState = { error: null };
@@ -55,7 +57,10 @@ export default function AlertNotificationForm({
   initialData,
   isEditing = false,
   alertId,
+  formato18d02 = false,
 }: {
+  /** Institución del distrito 18D02: casillas y campos del formato de Estándares de Calidad. */
+  formato18d02?: boolean;
   caseId: string;
   caseCode: string;
   studentName: string;
@@ -336,12 +341,24 @@ export default function AlertNotificationForm({
             <span>📋</span> 2. Aspectos de Dificultad (Marque los aplicables)
           </h3>
           <span className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded font-semibold">
-            12 Categorías Oficiales
+            {formato18d02 ? "12 categorías del distrito + 5 adicionales" : "12 Categorías Oficiales"}
           </span>
         </div>
 
+        {formato18d02 && <input type="hidden" name="formato_18d02" value="1" />}
+        {formato18d02 && (
+          <p className="text-[11px] text-slate-500 -mt-1">
+            Casillas 1 a 12: las del formato del Distrito 18D02, en el mismo orden que la ficha impresa. Las marcadas con ＋
+            no están en ese formato; si las marca, el Word las escribe en «Especificar».
+          </p>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-          {[
+          {(formato18d02
+            ? [
+                ...CATEGORIAS_ALERTA_18D02.map((c, i) => ({ id: c.columna, label: c.etiqueta, icon: `${i + 1}.` })),
+                ...OTRAS_CATEGORIAS_ALERTA.map((c) => ({ id: c.columna, label: `${c.etiqueta} (se anota en «Especificar»)`, icon: "＋" })),
+              ]
+            : [
             { id: "alerta_inestabilidad_emocional", label: "Inestabilidad Emocional", icon: "🧠" },
             { id: "alerta_hijo_ppl", label: "Hijo/a de PPL", icon: "⚖️" },
             { id: "alerta_trabajo_infantil", label: "Trabajo infantil", icon: "⚠️" },
@@ -354,8 +371,10 @@ export default function AlertNotificationForm({
             { id: "alerta_posible_dependencia_sustancias", label: "Posible dependencia sustancias", icon: "💊" },
             { id: "alerta_vulneracion_derechos", label: "Vulneración de Derechos", icon: "🚨" },
             { id: "alerta_otros", label: "Otros motivos", icon: "📌" },
-          ].map((item) => {
-            const isChecked = initialData ? Boolean((initialData as any)[item.id]) : item.id === "alerta_riesgo_psicosocial";
+          ]).map((item) => {
+            const isChecked = initialData
+              ? Boolean((initialData as any)[item.id])
+              : !formato18d02 && item.id === "alerta_riesgo_psicosocial";
             return (
               <label
                 key={item.id}
@@ -425,6 +444,21 @@ export default function AlertNotificationForm({
           </div>
         </div>
 
+        {formato18d02 && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1" htmlFor="lugar_hecho">Lugar donde ocurrió</label>
+              <input id="lugar_hecho" name="lugar_hecho" defaultValue={initialData?.lugar_hecho || ""} className="input text-xs w-full" maxLength={300} placeholder="Ej. Aula de 8vo A, patio, transporte escolar…" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1" htmlFor="fecha_hecho">Fecha del presunto hecho</label>
+              <input id="fecha_hecho" name="fecha_hecho" type="date" defaultValue={initialData?.fecha_hecho || ""} className="input text-xs w-full" />
+            </div>
+            <p className="sm:col-span-2 text-[11px] text-slate-500">
+              El formato distrital los pide por separado. La narración de abajo se añade a «Especificar» en el Word.
+            </p>
+          </div>
+        )}
         <div>
           <textarea
             id="lugar_fecha_hechos"
@@ -672,6 +706,8 @@ export default function AlertNotificationForm({
           </div>
         </div>
       </div>
+
+      <GuiaArchivoFisico documento="alerta_notificacion" />
     </form>
   );
 }

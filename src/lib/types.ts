@@ -389,6 +389,9 @@ export interface OfficialObservationData {
   };
   professional_name: string;
   application_date: string;
+  /** Datos del aula visitada (formato 18D02). */
+  aula_asignatura?: string;
+  aula_docente?: string;
 }
 
 export interface CaseObservationSheetRow {
@@ -2076,6 +2079,15 @@ export interface CaseAlertNotificationRow {
   notificador_cargo: string;
   notificador_contacto: string | null;
   fecha_entrega_dece: string;
+
+  // Formato distrital 18D02 (migración 0048)
+  alerta_desaparicion_trata?: number;
+  alerta_nee_discapacidad?: number;
+  alerta_enfermedad_catastrofica?: number;
+  alerta_rezago_desercion?: number;
+  alerta_adolescente_ppl?: number;
+  lugar_hecho?: string | null;
+  fecha_hecho?: string | null;
 
   created_by: string | null;
   created_at: string;

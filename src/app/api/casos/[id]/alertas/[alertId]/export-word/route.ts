@@ -3,6 +3,7 @@ import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { generateAlertDocxBuffer } from "@/lib/alertDocx";
 import type { CaseAlertNotificationRow } from "@/lib/types";
+import { docxAlerta18d02SiAplica, nombreArchivo18d02, respuestaDocx18d02 } from "@/lib/formatos18d02";
 
 export async function GET(
   req: NextRequest,
@@ -20,6 +21,15 @@ export async function GET(
 
   if (!alert) {
     return NextResponse.json({ error: "Ficha de notificación de alerta no encontrada" }, { status: 404 });
+  }
+
+  // Distrito 18D02: fichas de notificación de alerta de Estándares de Calidad.
+  // ?formato=general → ficha general (1 página); por defecto, la de docentes-tutores.
+  const formato = new URL(req.url).searchParams.get("formato") === "general" ? "alerta_general" : "alerta_docentes";
+  const buf18 = docxAlerta18d02SiAplica(alert as unknown as Record<string, unknown>, institutionId, formato, session.user.name || "");
+  if (buf18) {
+    const base = formato === "alerta_general" ? "Ficha_alerta_general" : "Ficha_alerta_docentes";
+    return respuestaDocx18d02(buf18, nombreArchivo18d02(base, alert.student_name));
   }
 
   const docBuffer = await generateAlertDocxBuffer(alert);

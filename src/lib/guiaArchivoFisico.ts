@@ -1,0 +1,254 @@
+/**
+ * Guía de archivo físico por documento, con criterio de auditoría.
+ *
+ * FUENTES (no se agregan normas que no estén en ellas):
+ *  - "Matriz de documentación requerida por estándar de calidad" del DECE
+ *    (Estándares e Indicadores de Calidad Educativa – Profesionales del DECE,
+ *    Mineduc 2025): estándares, evidencias y notas de nivel de logro.
+ *  - Estructura de carpetas "Estándares de Calidad" 2026-2027 usada en el
+ *    Distrito 18D02 (dimensión → componente → archivo con el código).
+ *  - Los propios formatos: firmas que piden y leyenda de confidencialidad.
+ * Todo lo demás (tipo de carpeta, rótulos, orden, foliado, custodia) va
+ * marcado como RECOMENDACIÓN de buena práctica de archivo.
+ */
+
+export interface EstandarCalidad {
+  codigo: string;
+  numero: number;
+  dimension: string;
+  componente: string;
+  enunciado: string;
+  evidencias: string[];
+  nivel?: string;
+}
+
+/** Carpetas de la estructura "Estándares de Calidad" (nombres tal cual). */
+export const CARPETAS = {
+  D1: "1. D1. DIMENSIÓN DE GESTIÓN",
+  D2: "2. D2. ACOMPAÑAMIENTO Y SEGUIMIENTO PSICOSOCIAL",
+  D3: "3. D3 DIMENSIÓN PROTECCIÓN INTEGRAL",
+  D4: "4. D4. DIMENSIÓN DE CONVIVENCIA ARMÓNICA",
+} as const;
+
+export const SUBCARPETAS: Record<string, string> = {
+  "D1.C1": "C1. GESTIÓN DOCUMENTAL",
+  "D1.C2": "C2. INFORMACIÓN Y COMUNICACIÓN",
+  "D1.C3": "C3. GESTIÓN ORGANIZACIONAL",
+  "D2.C1": "C1. CONSEJERÍA",
+  "D2.C2": "C2. PREVENCIÓN Y PROMOCIÓN",
+  "D2.C3": "C3. INCLUSIÓN SOCIOEDUCATIVA",
+  "D3.C1": "C1. ATENCIÓN PSICOSOCIAL",
+  "D4.C1": "C1. TRABAJO EN RED",
+};
+
+/** Componentes que en la estructura del distrito no tienen subcarpeta (el archivo va directo en la dimensión). */
+const SIN_SUBCARPETA = new Set(["D4.C1"]);
+
+/**
+ * Archivos de la estructura del distrito cuyo código no coincide con el de la
+ * Matriz (comparación literal del nombre del archivo con la Matriz).
+ */
+export const CODIGOS_A_CORREGIR: { archivo: string; carpeta: string; matriz: string }[] = [
+  { archivo: "E.D1.C2.DE6. REGISTRO ACTIVIDADES OVP ESTUDIANTES", carpeta: "D2 › C1. CONSEJERÍA", matriz: "E.D2.C1.DE6." },
+  { archivo: "E.D2.C2.DE6. FORMATO AGENDA OVP", carpeta: "D2 › C1. CONSEJERÍA", matriz: "E.D2.C1.DE6." },
+  { archivo: "E.D1.C2.DE7. REGISTRO ACTIVIDADES SENSIBILIZACIÓN ESTUDIANTES", carpeta: "D2 › C1. CONSEJERÍA", matriz: "E.D2.C1.DE7." },
+  { archivo: "E.D2.C2.DE7. FORMATO AGENDA DERECHOS", carpeta: "D2 › C1. CONSEJERÍA", matriz: "E.D2.C1.DE7." },
+  { archivo: "E.D1.C2.DE8. REGISTRO DOCENTES ACOMPAÑAMIENTO SOCIOEMOCIONAL", carpeta: "D2 › C2. PREVENCIÓN Y PROMOCIÓN", matriz: "E.D2.C2.DE8." },
+  { archivo: "E.D1.C2.DE9. REGISTRO DOCENTES PROMOCIÓN Y PREVENCIÓN", carpeta: "D2 › C2. PREVENCIÓN Y PROMOCIÓN", matriz: "E.D2.C2.DE9." },
+  { archivo: "E.D2.2.DE9. REGISTRO A FAMILIAS", carpeta: "D2 › C2. PREVENCIÓN Y PROMOCIÓN", matriz: "E.D2.C2.DE9." },
+  { archivo: "E.D2.C3.DE12. Plan de Atención Psicosocial", carpeta: "D3 › C1. ATENCIÓN PSICOSOCIAL", matriz: "E.D3.C1.DE12." },
+  { archivo: "E.DE.C1.DE12. (Consentimiento, 3 entrevistas, acompañamiento extramural)", carpeta: "D3 › C1. ATENCIÓN PSICOSOCIAL", matriz: "E.D3.C1.DE12." },
+  { archivo: "E.D3.C1.DE13. DERIVACIÓN y Oficio DERIVACIÓN", carpeta: "D3 › C1. ATENCIÓN PSICOSOCIAL", matriz: "E.D3.C1.DE12. (la Matriz lista «Derivación» en DE12 y «Fichas de derivación» en DE1, no en DE13)" },
+];
+
+/** Los 14 estándares con su documentación requerida (Matriz de documentación). */
+export const ESTANDARES: EstandarCalidad[] = [
+  { codigo: "E.D1.C1.DE1.", numero: 1, dimension: "D1", componente: "D1.C1",
+    enunciado: "Elabora documentos sobre los procesos de acompañamiento y seguimiento psicosocial a la población estudiantil, correspondientes a los ejes de acción del DECE.",
+    evidencias: ["Todos los formatos impresos", "Ficha de datos informativos del estudiante", "Actas de socialización", "Fichas de seguimiento", "Informes situacionales", "Fichas de notificación de alerta", "Fichas de derivación"],
+    nivel: "Nivel 4: documentos de los 4 ejes de acción." },
+  { codigo: "E.D1.C1.DE2.", numero: 2, dimension: "D1", componente: "D1.C1",
+    enunciado: "Actualiza mensualmente el Registro de Casos de Riesgo Psicosocial de acuerdo con los casos presentados en la institución educativa.",
+    evidencias: ["Matrices mensuales del Registro de Casos, con copia a Rectorado", "Planes de atención psicosocial", "Planes de acompañamiento (todo tipo de violencia)"],
+    nivel: "Nivel 4: actualización semanal." },
+  { codigo: "E.D1.C2.DE3.", numero: 3, dimension: "D1", componente: "D1.C2",
+    enunciado: "Reporta, de manera específica, en la Junta de Docentes de Grado o Curso, las acciones tomadas a fin de garantizar la accesibilidad y exigibilidad de los derechos de la población estudiantil.",
+    evidencias: ["Fichas de notificación de alerta presentadas en junta", "Informe de juntas de grado o curso"] },
+  { codigo: "E.D1.C2.DE4.", numero: 4, dimension: "D1", componente: "D1.C2",
+    enunciado: "Genera dos espacios en el año lectivo para la socialización de políticas, lineamientos, planes, programas y estrategias inherentes a las funciones del DECE.",
+    evidencias: ["Talleres, charlas y socializaciones dirigidas a docentes y padres de familia", "Informe de actividad", "Oficio de convocatoria", "Agenda de actividades"],
+    nivel: "Nivel 3: 2 espacios · Nivel 4: 3 o más." },
+  { codigo: "E.D1.C3.DE5.", numero: 5, dimension: "D1", componente: "D1.C3",
+    enunciado: "Ejecuta el Plan de Acción del Departamento de Consejería Estudiantil.",
+    evidencias: ["Plan de Acción con evaluación trimestral (Modelo DECE, pág. 65)", "Acta con resultados de la evaluación", "Matriz de evaluación y seguimiento"],
+    nivel: "Nivel 4: evalúa el Plan de Acción." },
+  { codigo: "E.D2.C1.DE6.", numero: 6, dimension: "D2", componente: "D2.C1",
+    enunciado: "Implementa procesos y herramientas de intereses profesionales y vocacionales a estudiantes de forma individual y grupal, en función de los lineamientos emitidos por la Autoridad Educativa Nacional.",
+    evidencias: ["Oficio o correo con cronograma de actividades", "Registros de asistencia a actividades de OVP", "Constancia de OVP", "Agenda de actividades de OVP", "Herramientas de intereses aplicadas", "Evidencia de articulación con actores externos (nivel 4)"],
+    nivel: "La Matriz anota: verificar el cambio de códigos en la agenda y registros de asistencia según el estándar." },
+  { codigo: "E.D2.C1.DE7.", numero: 7, dimension: "D2", componente: "D2.C1",
+    enunciado: "Genera actividades de sensibilización, diálogo o capacitación, enfocadas en el ejercicio y la promoción de derechos del estudiantado, en cada grado o curso bajo su responsabilidad, por año lectivo.",
+    evidencias: ["Oficio o correo con cronograma de actividades", "Agenda de actividades de promoción de derechos", "Registro de asistencia", "Seguimiento / evaluación de la actividad", "Informe de actividad (con firma)"],
+    nivel: "Nivel 3: 2 actividades · Nivel 4: 3 o más, por grado o curso." },
+  { codigo: "E.D2.C2.DE8.", numero: 8, dimension: "D2", componente: "D2.C2",
+    enunciado: "Asesora a docentes tutores de cada grado o curso bajo su responsabilidad, sobre la implementación de las recomendaciones para fortalecer el acompañamiento socioemocional en el aula.",
+    evidencias: ["Oficio de convocatoria", "Agenda de actividad de asesorías (individual o grupal)", "Actas o ayudas memoria", "Registros de asistencia", "Correos electrónicos", "Material entregado"],
+    nivel: "Nivel 3: 2 asesorías · Nivel 4: 3 o más al año." },
+  { codigo: "E.D2.C2.DE9.", numero: 9, dimension: "D2", componente: "D2.C2",
+    enunciado: "Genera espacios de sensibilización y diálogo, relacionados con las temáticas del eje de promoción y prevención, contemplados en el Plan Estratégico del departamento, con estudiantes de cada grado o curso, con otros profesionales de la institución educativa y con familias, por año lectivo.",
+    evidencias: ["Oficio o correo con cronograma de actividades", "Agenda de actividades", "Registro de asistencia (estudiantes, docentes y padres de familia)", "Informe por temática"],
+    nivel: "Nivel 3: 2 actividades · Nivel 4: 3 o más." },
+  { codigo: "E.D2.C3.DE10.", numero: 10, dimension: "D2", componente: "D2.C3",
+    enunciado: "Implementa el Plan de atención y seguimiento psicosocial a estudiantes con necesidades educativas específicas asociadas y no asociadas a la discapacidad, derivados desde la UDAI o profesionales avalados que emitan un informe psicopedagógico.",
+    evidencias: ["Plan de atención psicosocial NEE (solo riesgos psicosociales)", "Expediente de bienestar estudiantil", "Informe de la UDAI / informe psicopedagógico externo", "Ficha de seguimiento"],
+    nivel: "Nivel 4: evalúa el plan." },
+  { codigo: "E.D3.C1.DE11.", numero: 11, dimension: "D3", componente: "D3.C1",
+    enunciado: "Aplica técnicas y/o herramientas para la detección de estudiantes que requieren atención psicosocial.",
+    evidencias: ["Ficha estudiantil", "Ficha de observación", "Círculos restaurativos / talleres", "Entrevista semiestructurada", "Ficha de notificación de alerta (docentes, estudiantes, padres de familia; Modelo DECE)"],
+    nivel: "Nivel 4: 3 o más técnicas o herramientas." },
+  { codigo: "E.D3.C1.DE12.", numero: 12, dimension: "D3", componente: "D3.C1",
+    enunciado: "Realiza la intervención de estudiantes que requieren atención psicosocial.",
+    evidencias: ["Diagnóstico situacional (ficha estudiantil)", "Acta de socialización del caso a docentes", "Entrevistas semiestructuradas o libres", "Notificación de alerta (entrevista a docentes)", "Check list", "Derivación", "Seguimiento", "Consentimiento informado", "Plan de atención psicosocial", "Plan de acompañamiento", "Acciones de reparación", "Acciones preventivas", "Acompañamiento extramural", "Actas de corresponsabilidad / salud mental"],
+    nivel: "Nivel 4: evalúa la intervención." },
+  { codigo: "E.D3.C1.DE13.", numero: 13, dimension: "D3", componente: "D3.C1",
+    enunciado: "Implementa las acciones contempladas en el Plan de acompañamiento y restitución a víctimas de violencia.",
+    evidencias: ["Plan de acompañamiento y restitución (casos de violencia), en ejecución", "Check list", "Evidencia de acciones internas y externas", "Informe técnico de seguimiento al plan de acompañamiento"],
+    nivel: "Nivel 4: articula con actores internos y externos." },
+  { codigo: "E.D4.C1.DE14.", numero: 14, dimension: "D4", componente: "D4.C1",
+    enunciado: "Asesora a la autoridad institucional y a las instancias de solución alternativa de conflictos de las instituciones educativas, en la generación de estrategias enmarcadas en una cultura de paz y no violencia.",
+    evidencias: ["Asesoría a la autoridad institucional", "Asesoría a las instancias de resolución de conflictos (Acuerdo 28-A)", "Seguimiento de medidas de protección", "Acta de asesoramiento"],
+    nivel: "Nivel 4: N/A (máximo: Satisfactorio)." },
+];
+
+export const NIVELES_LOGRO = "Sufijos .a / .b / .c / .d = niveles de logro 1 (No cumple), 2 (En proceso), 3 (Satisfactorio) y 4 (Destacado).";
+
+export type DocumentoGuia =
+  | "ficha_estudiantil"
+  | "ficha_observacion"
+  | "alerta_notificacion"
+  | "entrevista"
+  | "circulo_restaurativo"
+  | "consentimiento_psicosocial"
+  | "ficha_seguimiento"
+  | "plan_atencion"
+  | "plan_atencion_nee"
+  | "acta_socializacion"
+  | "derivacion"
+  | "plan_restitucion"
+  | "informe_acompanamiento"
+  | "informe_bimensual"
+  | "acompanamiento_extramural"
+  | "acta_corresponsabilidad"
+  | "registro_casos"
+  | "asesoramiento_autoridad";
+
+export interface GuiaDocumento {
+  titulo: string;
+  /** Estándar en cuya carpeta se archiva. */
+  estandar: string;
+  /** Otros estándares donde la Matriz también lo pide como evidencia. */
+  tambien?: string[];
+  /** "caso": documento de un estudiante (expediente confidencial); "estandar": evidencia general. */
+  tipo: "caso" | "estandar";
+  /** Firmas que pide el propio formato. */
+  firmas: string[];
+  /** El formato trae la leyenda de confidencialidad del DECE. */
+  confidencial: boolean;
+  /** Nombre del archivo en la estructura del distrito, cuando su código difiere de la Matriz. */
+  codigoEnArchivo?: string;
+  /** Observaciones específicas del auditor. */
+  notas?: string[];
+}
+
+export const GUIA_DOCUMENTOS: Record<DocumentoGuia, GuiaDocumento> = {
+  ficha_estudiantil: { titulo: "Ficha estudiantil", estandar: "E.D1.C1.DE1.", tambien: ["E.D3.C1.DE11.", "E.D3.C1.DE12."], tipo: "caso", firmas: ["Las que pide el formato"], confidencial: true,
+    notas: ["En DE12 la Matriz la usa como «diagnóstico situacional»."] },
+  ficha_observacion: { titulo: "Ficha de observación", estandar: "E.D3.C1.DE11.", tipo: "caso", firmas: ["Profesional DECE que observa", "Docente del aula visitada"], confidencial: true,
+    notas: ["Verificar que se marcó «Observación áulica» u «otros espacios» y la duración.", "Cada pregunta con Sí o No; las respuestas Sí, con comentario."] },
+  alerta_notificacion: { titulo: "Ficha de notificación de alerta", estandar: "E.D3.C1.DE11.", tambien: ["E.D1.C1.DE1.", "E.D1.C2.DE3.", "E.D3.C1.DE12."], tipo: "caso", firmas: ["Persona que reporta (profesional de educación que entrega)", "Profesional DECE que recibe"], confidencial: false,
+    notas: ["Si la alerta se presentó en junta de curso, DE3 pide evidenciarlo: anótelo en el informe de la junta.", "Coherencia: la fecha de entrega al DECE no puede ser posterior a la primera atención registrada del caso."] },
+  entrevista: { titulo: "Entrevista (semiestructurada o de libre relato)", estandar: "E.D3.C1.DE12.", tambien: ["E.D3.C1.DE11."], tipo: "caso", firmas: ["Profesional DECE", "Persona entrevistada (cuando el formato lo pide)"], confidencial: true,
+    codigoEnArchivo: "E.DE.C1.DE12." },
+  circulo_restaurativo: { titulo: "Círculo restaurativo", estandar: "E.D3.C1.DE11.", tipo: "estandar", firmas: ["Profesional DECE (facilitador)", "Participantes según el formato"], confidencial: true },
+  consentimiento_psicosocial: { titulo: "Consentimiento informado", estandar: "E.D3.C1.DE12.", tipo: "caso", firmas: ["Profesional DECE", "Padre, madre o representante legal"], confidencial: true,
+    codigoEnArchivo: "E.DE.C1.DE12.", notas: ["Coherencia: la fecha del consentimiento no puede ser posterior a la primera intervención registrada en el seguimiento.", "Formato 18D02: las tres autorizaciones marcadas (AUTORIZO o NO AUTORIZO); ninguna en blanco."] },
+  ficha_seguimiento: { titulo: "Registro de sesión / ficha de seguimiento", estandar: "E.D3.C1.DE12.", tambien: ["E.D1.C1.DE1."], tipo: "caso", firmas: ["Firma en cada fila de atención"], confidencial: false,
+    notas: ["Cada sesión en su fila, en orden de fecha y con firma.", "Al llenarse la hoja, continúe en otra hoja y numérelas."] },
+  plan_atencion: { titulo: "Plan de atención psicosocial", estandar: "E.D3.C1.DE12.", tambien: ["E.D1.C1.DE2."], tipo: "caso", firmas: ["Profesional DECE", "Según el formato"], confidencial: true,
+    codigoEnArchivo: "E.D2.C3.DE12." },
+  plan_atencion_nee: { titulo: "Plan de atención psicosocial NEE", estandar: "E.D2.C3.DE10.", tipo: "caso", firmas: ["Profesional DECE", "Según el formato"], confidencial: true,
+    notas: ["Solo riesgos psicosociales; adjunte el informe de la UDAI o psicopedagógico que origina el plan."] },
+  acta_socializacion: { titulo: "Acta de socialización del caso a docentes", estandar: "E.D3.C1.DE12.", tambien: ["E.D1.C1.DE1."], tipo: "caso", firmas: ["Profesional DECE", "Docentes asistentes"], confidencial: true },
+  derivacion: { titulo: "Ficha y oficio de derivación", estandar: "E.D3.C1.DE12.", tambien: ["E.D1.C1.DE1."], tipo: "caso", firmas: ["Profesional DECE", "Autoridad institucional (oficio)", "Recepción de la entidad"], confidencial: true,
+    codigoEnArchivo: "E.D3.C1.DE13.", notas: ["Archive el oficio junto con la constancia de recepción (sello o firma de quien recibe)."] },
+  plan_restitucion: { titulo: "Plan de acompañamiento y restitución", estandar: "E.D3.C1.DE13.", tambien: ["E.D1.C1.DE2."], tipo: "caso", firmas: ["Profesional DECE", "Según el formato"], confidencial: true,
+    notas: ["La Matriz lo pide «en ejecución»: deben verse los avances de cada acción."] },
+  informe_acompanamiento: { titulo: "Informe de acompañamiento a víctimas", estandar: "E.D3.C1.DE13.", tipo: "caso", firmas: ["Profesional DECE"], confidencial: true },
+  informe_bimensual: { titulo: "Seguimiento bimensual (informe técnico de seguimiento)", estandar: "E.D3.C1.DE13.", tipo: "caso", firmas: ["Profesional DECE"], confidencial: true },
+  acompanamiento_extramural: { titulo: "Ficha de acompañamiento extramural", estandar: "E.D3.C1.DE12.", tipo: "caso", firmas: ["Profesional DECE", "Según el formato"], confidencial: true, codigoEnArchivo: "E.DE.C1.DE12." },
+  acta_corresponsabilidad: { titulo: "Acta de corresponsabilidad", estandar: "E.D3.C1.DE12.", tipo: "caso", firmas: ["Profesional DECE", "Representante legal"], confidencial: true },
+  registro_casos: { titulo: "Registro (matriz) de casos de riesgo psicosocial", estandar: "E.D1.C1.DE2.", tipo: "estandar", firmas: ["Profesional DECE", "Recibido de Rectorado (copia)"], confidencial: true,
+    notas: ["Una matriz por mes, con la constancia de la copia entregada a Rectorado."] },
+  asesoramiento_autoridad: { titulo: "Ficha de asesoramiento a la autoridad e instancias", estandar: "E.D4.C1.DE14.", tipo: "estandar", firmas: ["Profesional DECE", "Autoridad o instancia asesorada"], confidencial: false },
+};
+
+export function estandar(codigo: string): EstandarCalidad | undefined {
+  return ESTANDARES.find((e) => e.codigo === codigo);
+}
+
+/** Ruta de carpetas de la estructura del distrito para un estándar. */
+export function rutaCarpeta(codigo: string): string[] {
+  const e = estandar(codigo);
+  if (!e) return [];
+  const dim = CARPETAS[e.dimension as keyof typeof CARPETAS];
+  const sub = SIN_SUBCARPETA.has(e.componente) ? "" : SUBCARPETAS[e.componente];
+  return [dim, sub, codigo.replace(/\.$/, "")].filter(Boolean);
+}
+
+/** Pasos de archivo para un documento (lo marcado como recomendación no es norma). */
+export function pasosArchivo(doc: GuiaDocumento): { texto: string; recomendacion: boolean }[] {
+  const ruta = rutaCarpeta(doc.estandar);
+  const pasos: { texto: string; recomendacion: boolean }[] = [];
+  if (doc.tipo === "caso") {
+    pasos.push({ texto: "Archive el ORIGINAL firmado en el expediente del estudiante (carpeta individual del caso), que se guarda en el archivador confidencial del DECE.", recomendacion: true });
+    pasos.push({ texto: `En la carpeta del estándar (${ruta.join(" › ")}) registre la evidencia en el índice: código del caso, fecha y nombre del documento, sin nombres de estudiantes a la vista.`, recomendacion: true });
+  } else {
+    pasos.push({ texto: `Archive el original en la carpeta del estándar: ${ruta.join(" › ")}.`, recomendacion: false });
+  }
+  pasos.push({ texto: "Orden cronológico: el documento más antiguo primero; detrás del separador del estándar.", recomendacion: true });
+  pasos.push({ texto: "Foliar (numerar) cada hoja en la esquina superior derecha al cerrar el mes o el caso.", recomendacion: true });
+  return pasos;
+}
+
+/** Lista de verificación del auditor antes de archivar. */
+export function checklistAuditor(doc: GuiaDocumento): { texto: string; fuente: "formato" | "matriz" | "recomendacion" }[] {
+  const c: { texto: string; fuente: "formato" | "matriz" | "recomendacion" }[] = [
+    { texto: `Identificado con el código ${doc.estandar} (separador, índice y nombre del archivo digital)`, fuente: "recomendacion" },
+    { texto: "Encabezado del formato sin alterar y nombre de la institución", fuente: "formato" },
+    { texto: "Todos los campos llenos; los que no aplican, con «N/A» (no en blanco)", fuente: "recomendacion" },
+    ...doc.firmas.map((f) => ({ texto: `Firma: ${f}`, fuente: "formato" as const })),
+    { texto: "Fecha completa (día, mes y año)", fuente: "formato" },
+  ];
+  if (doc.confidencial) c.push({ texto: "Leyenda de confidencialidad del DECE visible; se guarda bajo llave", fuente: "formato" });
+  c.push({ texto: "Sello institucional junto a las firmas", fuente: "recomendacion" });
+  return c;
+}
+
+/** Rótulo sugerido para el lomo del archivador y para el separador del estándar. */
+export function rotulos(codigo: string, institucion: string, anioLectivo: string) {
+  const e = estandar(codigo);
+  const dim = e ? CARPETAS[e.dimension as keyof typeof CARPETAS] : "";
+  return {
+    lomo: [institucion || "[Institución]", "DECE", `Año lectivo ${anioLectivo}`, dim].filter(Boolean),
+    separador: e ? `${e.codigo} ${e.enunciado}` : codigo,
+  };
+}
+
+/** Texto sugerido para el campo "Ubicación en archivo físico". */
+export function ubicacionSugerida(documento: DocumentoGuia): string {
+  const doc = GUIA_DOCUMENTOS[documento];
+  const ruta = rutaCarpeta(doc.estandar).join(" › ");
+  return doc.tipo === "caso"
+    ? `Expediente del estudiante (archivador confidencial DECE) · índice en ${ruta}`
+    : ruta;
+}

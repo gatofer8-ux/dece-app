@@ -5,6 +5,8 @@ import { requireRole, requireInstitutionId } from "@/lib/session";
 import type { CaseFileRow, StudentRow, CaseAlertNotificationRow, UserRow } from "@/lib/types";
 import { formatDate, formatDateTime } from "@/components/ui";
 import AlertNotificationViewerClient from "./AlertNotificationViewerClient";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
 export default async function VerAlertaPage({
   params,
@@ -49,6 +51,20 @@ export default async function VerAlertaPage({
         <span className="text-slate-700">Ficha de Notificación de Alerta</span>
       </div>
 
+      {usaFormatos18d02(institutionId) && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900 space-y-2">
+          <div className="font-semibold">Formatos del Distrito 18D02 · Estándares de Calidad (E.D3.C1.DE11)</div>
+          <div className="flex flex-wrap gap-2">
+            <a href={wordUrl} className="btn-secondary text-xs">📄 Ficha para docentes-tutores (Word)</a>
+            <a href={`${wordUrl}?formato=general`} className="btn-secondary text-xs">📄 Ficha general (Word)</a>
+          </div>
+          <p className="text-[11px] text-emerald-800">
+            La de docentes-tutores la llena quien detecta la alerta. La general sirve para alertas que llegan de estudiantes,
+            familias u otro personal.
+          </p>
+        </div>
+      )}
+
       {/* Visor interactivo y botonera oficial */}
       <AlertNotificationViewerClient
         caseId={caseFile.id}
@@ -60,6 +76,8 @@ export default async function VerAlertaPage({
         printUrl={printUrl}
         studentName={student?.full_name || alert.student_name}
       />
+
+      <GuiaArchivoFisico documento="alerta_notificacion" />
 
       {/* Tarjeta de Trazabilidad y Metadatos Institucionales */}
       <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs text-xs text-slate-600 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
