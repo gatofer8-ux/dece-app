@@ -38,12 +38,15 @@ export function studentFichaData(student: StudentRow) {
   // Quién firma la autorización de salida: el representante legal marcado.
   let authName = student.representative || "";
   let authDoc = student.representative_document_id || "";
+  let authPhone = student.rep_phone || "";
   if (student.legal_guardian === "PADRE" && student.father_name) {
     authName = student.father_name;
     authDoc = student.father_document_id || "";
+    authPhone = student.father_phone || "";
   } else if (student.legal_guardian === "MADRE" && student.mother_name) {
     authName = student.mother_name;
     authDoc = student.mother_document_id || "";
+    authPhone = student.mother_phone || "";
   }
 
   const familyRows: { label: string; father: string; mother: string; rep: string }[] = [
@@ -66,6 +69,7 @@ export function studentFichaData(student: StudentRow) {
     nationality: { natEcuatoriana, natColombiana, natVenezolana, natEstadounidense, natOtra },
     authName,
     authDoc,
+    authPhone,
     familyRows,
     documentLabel,
   };

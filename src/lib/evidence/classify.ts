@@ -31,6 +31,7 @@ export const DOCUMENT_KIND_INFO: Record<DocumentKind, { label: string; keywords:
   entrevista_estudiante: { label: "Entrevista al estudiante", keywords: ["entrevista al estudiante", "entrevista a estudiante", "entrevista estudiantil"] },
   entrevista_representante: { label: "Entrevista al representante", keywords: ["entrevista al representante", "entrevista a representante", "entrevista a la familia"] },
   entrevista_docente: { label: "Entrevista al docente", keywords: ["entrevista al docente", "entrevista a docente", "entrevista para docentes", "entrevista al tutor"] },
+  consentimiento_psicosocial: { label: "Consentimiento informado de atención psicosocial", keywords: ["consentimiento informado para la atencion psicosocial", "consentimiento informado de atencion psicosocial", "autorizacion de representantes"] },
   plan_atencion: { label: "Plan de atención y seguimiento", keywords: ["plan de atencion", "plan de intervencion"] },
   ficha_seguimiento: { label: "Ficha de seguimiento", keywords: ["ficha de seguimiento", "registro de seguimiento"] },
   acta_socializacion: { label: "Acta de socialización", keywords: ["acta de socializacion", "socializacion"] },

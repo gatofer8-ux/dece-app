@@ -80,6 +80,8 @@ export const DOCUMENT_STANDARDS = {
   entrevista_estudiante: ["E.D3.C1.DE11", "E.D3.C1.DE12"],
   entrevista_representante: ["E.D3.C1.DE11", "E.D3.C1.DE12"],
   entrevista_docente: ["E.D3.C1.DE11", "E.D3.C1.DE12"],
+  // Consentimiento informado para la atención psicosocial (Guía del Modelo DECE, intervención).
+  consentimiento_psicosocial: ["E.D3.C1.DE12"],
   plan_atencion: ["E.D3.C1.DE12"],
   ficha_seguimiento: ["E.D3.C1.DE12"],
   acta_socializacion: ["E.D3.C1.DE12"],

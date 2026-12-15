@@ -11,7 +11,7 @@ import { dataUriToBuffer, imageSize, type InterviewDocData } from "./entrevistaP
 const TEMPLATE_PATH = () => path.join(process.cwd(), "templates", "entrevista_estudiantes_base.docx");
 
 // Medidas exactas del documento original (twips).
-const W = 8504;
+export const W = 8504;
 const C1 = 4399;
 const C2 = 4105;
 
@@ -20,7 +20,7 @@ const LOGO_BOX = { w: 689610, h: 828675, x: 253365, y: -266700 };
 
 const FONT =
   '<w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
-const SIDE = (s: string) => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`;
+export const SIDE = (s: string) => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`;
 const BORDERS = `<w:tcBorders>${SIDE("top")}${SIDE("left")}${SIDE("bottom")}${SIDE("right")}</w:tcBorders>`;
 const MARGINS =
   '<w:tcMar><w:top w:w="0" w:type="dxa"/><w:left w:w="115" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="115" w:type="dxa"/></w:tcMar>';
@@ -29,7 +29,7 @@ export function xmlEscape(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function run(text: string, bold = false): string {
+export function run(text: string, bold = false): string {
   const rPr = `<w:rPr>${FONT}${bold ? "<w:b/><w:bCs/>" : ""}<w:color w:val="000000"/></w:rPr>`;
   // Los saltos de línea de las respuestas se respetan con <w:br/>.
   const lines = (text || "").replace(/\r/g, "").split("\n");
@@ -38,7 +38,7 @@ function run(text: string, bold = false): string {
     .join("");
 }
 
-function para(runs: string, jc?: "both" | "center", markBold = false): string {
+export function para(runs: string, jc?: "both" | "center", markBold = false): string {
   const mark = markBold ? `<w:rPr>${FONT}<w:b/><w:bCs/><w:color w:val="000000"/></w:rPr>` : `<w:rPr>${FONT}</w:rPr>`;
   return `<w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/>${jc ? `<w:jc w:val="${jc}"/>` : ""}${mark}</w:pPr>${runs}</w:p>`;
 }
@@ -51,7 +51,7 @@ interface CellOpts {
   borders?: string; // por defecto, caja completa
 }
 
-function cell(content: string, o: CellOpts): string {
+export function cell(content: string, o: CellOpts): string {
   const borders = o.borders === undefined ? BORDERS : o.borders;
   return (
     `<w:tc><w:tcPr><w:tcW w:w="${o.width}" w:type="dxa"/>${o.span ? `<w:gridSpan w:val="${o.span}"/>` : ""}` +
@@ -60,7 +60,7 @@ function cell(content: string, o: CellOpts): string {
   );
 }
 
-const row = (height: number, cells: string) =>
+export const row = (height: number, cells: string) =>
   `<w:tr><w:trPr><w:trHeight w:val="${height}"/></w:trPr>${cells}</w:tr>`;
 
 /**
@@ -170,7 +170,7 @@ function removeSealRun(xml: string): string {
   return seal ? xml.replace(seal, "") : xml;
 }
 
-function applyLogo(zip: PizZip, header: string, d: InterviewDocData): string {
+function applyLogo(zip: PizZip, header: string, d: MineducBase): string {
   const img = d.letterhead.showLogo ? dataUriToBuffer(d.logoDataUri) : null;
   const size = img ? imageSize(img.buf, img.type) : null;
   if (!img || !size || !size.w || !size.h) {
@@ -206,12 +206,24 @@ function applyLogo(zip: PizZip, header: string, d: InterviewDocData): string {
 }
 
 export function generateMineducInterviewDocx(d: InterviewDocData): Buffer {
+  return buildMineducDocx(d, buildInterviewTable(d));
+}
+
+/** Membrete del documento: datos de la institución, logo y año lectivo. */
+export type MineducBase = Pick<InterviewDocData, "letterhead" | "logoDataUri" | "schoolYear">;
+
+/**
+ * Documento con el formato institucional del Ministerio (franja Gobierno del Ecuador /
+ * Ministerio, membrete de la institución y pie con la dirección del Ministerio).
+ * `bodyXml` es el cuerpo (tablas y párrafos WordprocessingML).
+ */
+export function buildMineducDocx(d: MineducBase, bodyXml: string): Buffer {
   const zip = new PizZip(fs.readFileSync(TEMPLATE_PATH()));
 
   // Cuerpo
   const doc = zip.file("word/document.xml")!.asText();
-  if (!doc.includes("@@TABLA@@")) throw new Error("La plantilla base de la entrevista no es válida.");
-  zip.file("word/document.xml", doc.replace("@@TABLA@@", () => buildInterviewTable(d)));
+  if (!doc.includes("@@TABLA@@")) throw new Error("La plantilla base del formato institucional no es válida.");
+  zip.file("word/document.xml", doc.replace("@@TABLA@@", () => bodyXml));
 
   // Encabezado
   const lh = d.letterhead;

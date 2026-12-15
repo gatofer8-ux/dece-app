@@ -85,6 +85,8 @@ import {
 } from "../actions";
 import { deleteQuestionInterview } from "./entrevistas-preguntas/actions";
 import { TIPOS_ENTREVISTA, tipoEntrevista } from "@/lib/entrevistaPreguntas";
+import { DECISION_ETIQUETA, decisionConsentimiento } from "@/lib/consentimientoPsicosocial";
+import { deleteConsentimiento } from "./consentimiento/actions";
 import { createReferral, updateReferralStatus, deleteReferral } from "../../derivaciones/actions";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
@@ -167,6 +169,11 @@ export default async function CasoDetallePage({
   const questionInterviews = db
     .prepare("SELECT id, interviewee_name, application_date, created_at, interviewee_type FROM student_question_interviews WHERE case_file_id = ? ORDER BY created_at DESC")
     .all(caseFile.id) as { id: string; interviewee_name: string | null; application_date: string | null; created_at: string; interviewee_type: string | null }[];
+  const consents = db
+    .prepare(
+      "SELECT id, representative_name, consent_date, decision, created_at FROM psychosocial_consents WHERE case_file_id = ? ORDER BY created_at DESC"
+    )
+    .all(caseFile.id) as { id: string; representative_name: string | null; consent_date: string | null; decision: string; created_at: string }[];
   const allInterviews = [
     ...interviews.map((iv) => ({
       kind: "semi" as const,
@@ -891,6 +898,65 @@ export default async function CasoDetallePage({
                 </div>
               ))}
               {allInterviews.length === 0 && <p className="text-sm text-slate-400">Sin entrevistas registradas.</p>}
+            </div>
+          </section>
+
+          {/* Consentimiento informado para la atención psicosocial (Modelo DECE, intervención) */}
+          <section className="card p-5">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm font-semibold text-slate-700">Consentimiento informado (atención psicosocial)</h2>
+              <Link href={`/casos/${caseFile.id}/consentimiento/nuevo`} className="text-xs text-brand-700 hover:underline">
+                + Nuevo consentimiento
+              </Link>
+            </div>
+            <div className="space-y-2">
+              {consents.map((c) => {
+                const decision = decisionConsentimiento(c.decision);
+                return (
+                  <div key={c.id} className="text-sm border-b border-slate-100 pb-2 flex justify-between items-center">
+                    <div>
+                      <div className="font-medium">{c.representative_name || "Representante sin nombre"}</div>
+                      <div className="text-xs text-slate-400 flex items-center gap-2">
+                        <span>{formatDate(c.consent_date || c.created_at)}</span>
+                        <span
+                          className={`rounded-full border px-1.5 text-[10px] ${
+                            decision === "AUTORIZO"
+                              ? "border-emerald-200 text-emerald-700"
+                              : decision === "NO_AUTORIZO"
+                                ? "border-rose-200 text-rose-700"
+                                : "border-slate-200 text-slate-500"
+                          }`}
+                        >
+                          {DECISION_ETIQUETA[decision]}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <a
+                        href={`/api/casos/${caseFile.id}/consentimiento/${c.id}/export-word`}
+                        className="text-xs text-blue-700 hover:underline whitespace-nowrap font-medium"
+                      >
+                        📄 Word
+                      </a>
+                      <Link href={`/casos/${caseFile.id}/consentimiento/${c.id}/editar`} className="text-xs text-slate-600 hover:underline whitespace-nowrap">
+                        ✏️ Editar
+                      </Link>
+                      <DeleteButton
+                        onDelete={async () => {
+                          "use server";
+                          await deleteConsentimiento(c.id, caseFile.id);
+                        }}
+                        confirmMessage="¿Borrar este consentimiento? Esta acción no se puede deshacer."
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+              {consents.length === 0 && (
+                <p className="text-sm text-slate-400">
+                  Sin consentimiento registrado. Según el Modelo DECE, se firma con el representante antes de la intervención.
+                </p>
+              )}
             </div>
           </section>
 
