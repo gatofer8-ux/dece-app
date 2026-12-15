@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import JSZip from "jszip";
 import { courseGradeKey, esBachilleratoTecnico, figuraProfesional, parseRegistro, registroVista } from "./registroAcumulativo";
-import { generateRegistroAcumulativoDocx } from "./registroAcumulativoDocx";
+import { ESCALAS, generateRegistroAcumulativoDocx, lineasExtra, nivelParaDosHojas } from "./registroAcumulativoDocx";
 
 const student = {
   id: "s1",
@@ -121,5 +121,50 @@ describe("Word del registro acumulativo", () => {
     const names = Object.keys(zip.files);
     expect(names.some((n) => /^word\/header\d*\.xml$/.test(n))).toBe(true);
     expect(names.some((n) => /^word\/footer\d*\.xml$/.test(n))).toBe(true);
+  });
+});
+
+describe("registro en dos hojas", () => {
+  const conTexto = (extra: Record<string, unknown>) => ({
+    ...student,
+    registro_json: JSON.stringify({ ...JSON.parse(student.registro_json), ...extra }),
+  });
+  const vista = (s: any) => registroVista(s, "2025-2026");
+  const largo = "Texto de prueba para medir cuánto ocupa un párrafo en el registro. ".repeat(20);
+
+  it("estima las líneas que añade el contenido", () => {
+    // "Vive con: Otros — Suegra" añade una línea.
+    expect(lineasExtra(vista(student), student)).toBe(1);
+    const s = conTexto({ observaciones: largo, familiares: Array.from({ length: 7 }, () => ({ nombre: "X" })) });
+    // ~1340 caracteres a ancho completo (~126 por línea) = 11 líneas, 2 caben en el recuadro; 4 familiares más.
+    expect(lineasExtra(vista(s), s)).toBe(1 + 9 + 6);
+  });
+
+  it("con más contenido usa letra y mapa más pequeños; con poco, el tamaño normal", () => {
+    expect(nivelParaDosHojas(0, false)).toBe(0);
+    expect(nivelParaDosHojas(0, true)).toBe(0);
+    expect(nivelParaDosHojas(10, true)).toBe(1);
+    expect(nivelParaDosHojas(30, true)).toBe(3);
+    expect(nivelParaDosHojas(500, false)).toBe(ESCALAS.length - 1);
+    for (let i = 1; i < ESCALAS.length; i++) {
+      expect(ESCALAS[i].sz).toBeLessThan(ESCALAS[i - 1].sz);
+      expect(ESCALAS[i].mapa).toBeLessThan(ESCALAS[i - 1].mapa);
+    }
+  });
+
+  it("el Word lleva el tamaño de letra de la escala elegida", async () => {
+    const institution = { id: "i1", name: "UE", amie_code: "X", seal_image: null } as any;
+    const xmlDe = async (s: any) =>
+      (await JSZip.loadAsync(await generateRegistroAcumulativoDocx({ student: s, institution }))).file("word/document.xml")!.async("string");
+    const normal = await xmlDe(student);
+    expect(normal).toContain(`<w:sz w:val="${ESCALAS[0].sz}"/>`);
+    const s = conTexto({ observaciones: largo, antecedentes_academicos: largo, antecedentes_familiares: largo });
+    const nivel = nivelParaDosHojas(lineasExtra(vista(s), s), false);
+    expect(nivel).toBeGreaterThan(0);
+    const chico = await xmlDe(s);
+    expect(chico).toContain(`<w:sz w:val="${ESCALAS[nivel].sz}"/>`);
+    const veces = (xml: string, sz: number) => xml.split(`<w:sz w:val="${sz}"/>`).length - 1;
+    // Solo el membrete conserva su tamaño; el cuerpo pasa a la letra más pequeña.
+    expect(veces(chico, ESCALAS[0].sz)).toBeLessThan(veces(normal, ESCALAS[0].sz) / 10);
   });
 });
