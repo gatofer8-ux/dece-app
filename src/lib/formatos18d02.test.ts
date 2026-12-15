@@ -115,6 +115,7 @@ describe("plantillas Word 18D02", () => {
     "consentimiento", "seguimiento", "observacion", "alerta_general", "alerta_docentes",
     "derivacion", "oficio_derivacion", "plan_atencion", "plan_atencion_nee", "entrevista_libre",
     "entrevista_estudiantes", "entrevista_representantes", "acta_socializacion",
+    "informe_victimas", "plan_restitucion", "seguimiento_bimensual", "circulo", "extramural",
   ];
   /** Texto del cuerpo, encabezados y pies. */
   const textoCompleto = (buf: Buffer) => {
@@ -130,10 +131,13 @@ describe("plantillas Word 18D02", () => {
       rellenar18d02(p, {
         estudiante: "ZZPRUEBA", filas: [], detalle_lineas: vacia, especificar_lineas: vacia, acciones: vacia,
         resp_a: vacia, resp_b: vacia, resp_c: vacia, resp_d: vacia, docentes: vacia, recomendaciones: vacia, acuerdos: vacia,
+        victimas: vacia, implicados: vacia, instancias: vacia, procesos: [{ lineas: [{ vineta: true, texto: "x" }] }], relato: [""],
       })
     );
     expect(texto).not.toMatch(/[{}]/);
     expect(texto).not.toMatch(/Picaihua|Cipreses/i);
+    // Caso de ejemplo que traía el plan de restitución del distrito
+    expect(texto).not.toMatch(/Celiano|UELAM|1111111|180101820100591|esposo de la hermana|Más Unidos|HOMBRE O MUJER|Se debe escribir/i);
   });
 
   it("las plantillas no guardan el autor del documento original", () => {

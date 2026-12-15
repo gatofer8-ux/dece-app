@@ -3,6 +3,8 @@ import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { generateBimonthlyReportDocx } from "@/lib/docxExport";
 import type { BimonthlyReportRow, StudentRow, CaseFileRow } from "@/lib/types";
+import { nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
+import { datosSeguimientoBimensual18d02 } from "@/lib/formatos18d02Proteccion";
 
 export async function GET(
   req: NextRequest,
@@ -33,6 +35,12 @@ export async function GET(
   const student = db
     .prepare("SELECT * FROM students WHERE id = ?")
     .get(caseFile.student_id) as StudentRow | undefined;
+
+  // Distrito 18D02: formato de Estándares de Calidad del distrito.
+  if (usaFormatos18d02(institutionId)) {
+    const datos = datosSeguimientoBimensual18d02({ report });
+    return respuestaDocx18d02(rellenar18d02("seguimiento_bimensual", datos), nombreArchivo18d02(`Seguimiento_Bimensual_${report.period_months.replace(/[^a-zA-Z0-9]+/g, "_")}`, student?.full_name || report.victim_initials));
+  }
 
   const docBuffer = await generateBimonthlyReportDocx(report);
 

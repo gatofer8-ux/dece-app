@@ -5,6 +5,7 @@ import VoiceDictationButton from "@/components/VoiceDictationButton";
 import { createCircleFicha, updateCircleFicha, draftFichaField, suggestCircleQuestions } from "../actions";
 import { CIRCLE_TYPES, CIRCLE_MODALITIES, QUESTION_STAGES, type AiFieldKey } from "@/lib/restorativeCircleFicha";
 import type { RestorativeCircleFichaRow } from "@/lib/types";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
 type Prefill = Record<string, string>;
 
@@ -615,6 +616,7 @@ export default function FichaCirculoForm({
           {mode === "edit" ? "Guardar cambios" : "Guardar y ver ficha"}
         </button>
       </div>
+      <GuiaArchivoFisico documento="circulo_restaurativo" />
     </form>
   );
 }

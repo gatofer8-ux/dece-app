@@ -13,6 +13,7 @@ import { BIMONTHLY_PERIODS, getDefaultBimonthlyProcesses, parseProcessesData } f
 import { currentSchoolYearText } from "@/lib/schoolYearText";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
 const initialState: ActionState = { error: null };
 
@@ -660,6 +661,7 @@ export default function BimonthlyReportForm({
         </Link>
         <SubmitButton isEditing={isEditing} />
       </div>
+      <GuiaArchivoFisico documento="informe_bimensual" />
     </form>
   );
 }
