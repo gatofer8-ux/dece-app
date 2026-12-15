@@ -7,6 +7,10 @@ import { generateActivityReportDocx, type ActivityReportPhoto } from "@/lib/acti
 import { injectStandardsIntoDocx } from "@/lib/docxStandards";
 import { getActivityStandards } from "@/lib/documentStandards";
 import type { ActivityAxis, ActivityReportRow, InstitutionRow } from "@/lib/types";
+import { parseInforme } from "@/lib/informeActividad";
+import { generateInformeActividadDocx } from "@/lib/informeActividadDocx";
+import { anioCompacto } from "@/lib/informeActividadDefaults";
+import { currentSchoolYearSpaced } from "@/lib/schoolYearText";
 
 export async function GET(_req: NextRequest, { params }: { params: { id: string; reportId: string } }) {
   const session = await getSession();
@@ -32,6 +36,29 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string;
     if (abs && fs.existsSync(abs)) {
       photos.push({ buffer: fs.readFileSync(abs), mime: r.mime_type, caption: r.caption });
     }
+  }
+
+  if (report.report_format === "COMUNIDAD") {
+    // Formato "Actividades – Comunidad educativa": el estándar va en el propio cuerpo.
+    const buffer = await generateInformeActividadDocx({
+      institucion: institution?.name || "",
+      amie: institution?.amie_code || "",
+      anioLectivo: anioCompacto(report.school_year_text || currentSchoolYearSpaced()),
+      numero: report.report_number || "",
+      tema: report.tema || "",
+      informe: parseInforme(report.community_json, institution?.name || ""),
+      elaborado: { nombre: report.elaborated_by_name || "", cargo: report.elaborated_by_role || "" },
+      aprobado: { nombre: report.approved_by_name || "", cargo: report.approved_by_role || "" },
+      fotos: photos.map((p) => ({ buffer: p.buffer, caption: p.caption })),
+    });
+    const numero = (report.report_number || "").match(/^\d+/)?.[0] || "";
+    const nombre = `Informe_actividad_${numero ? numero + "_" : ""}${(report.tema || "actividad").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "_").slice(0, 60)}`;
+    return new NextResponse(buffer, {
+      headers: {
+        "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "Content-Disposition": `attachment; filename="${nombre}.docx"`,
+      },
+    });
   }
 
   const activity = db

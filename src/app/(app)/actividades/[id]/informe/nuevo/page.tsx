@@ -5,8 +5,18 @@ import { PageHeader } from "@/components/ui";
 import type { ActivityRow } from "@/lib/types";
 import { getActivityReportPrefill } from "@/lib/activityReportDefaults";
 import ActivityReportForm from "../../../_report/ActivityReportForm";
+import FormatoInformeSelector from "../../../_report/FormatoInformeSelector";
+import InformeComunidadForm from "../../../_report/InformeComunidadForm";
+import { prefillInformeComunidad } from "@/lib/informeActividadDefaults";
+import { createInformeComunidad } from "../../../informe-comunidad-actions";
 
-export default async function NuevoInformeTallerPage({ params }: { params: { id: string } }) {
+export default async function NuevoInformeTallerPage({
+  params,
+  searchParams,
+}: {
+  params: { id: string };
+  searchParams?: { formato?: string };
+}) {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
   const activity = db
@@ -18,6 +28,7 @@ export default async function NuevoInformeTallerPage({ params }: { params: { id:
     .prepare("SELECT id FROM activity_reports WHERE activity_id = ? ORDER BY created_at DESC LIMIT 1")
     .get(params.id) as { id: string } | undefined;
 
+  const comunidad = searchParams?.formato === "comunidad";
   const prefill = getActivityReportPrefill(params.id, session, institutionId);
 
   return (
@@ -35,7 +46,16 @@ export default async function NuevoInformeTallerPage({ params }: { params: { id:
           o crear uno nuevo aquí abajo.
         </p>
       )}
-      <ActivityReportForm mode="create-from-activity" activityId={params.id} prefill={prefill} />
+      <FormatoInformeSelector base={`/actividades/${params.id}/informe/nuevo`} actual={comunidad ? "comunidad" : "taller"} />
+      {comunidad ? (
+        <InformeComunidadForm
+          valores={prefillInformeComunidad(params.id, session, institutionId)}
+          action={createInformeComunidad.bind(null, params.id)}
+          cancelHref="/actividades"
+        />
+      ) : (
+        <ActivityReportForm mode="create-from-activity" activityId={params.id} prefill={prefill} />
+      )}
     </div>
   );
 }

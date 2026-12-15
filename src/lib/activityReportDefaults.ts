@@ -13,7 +13,8 @@ function buildDefaults(activity: ActivityRow | null, session: SessionLike, insti
     | { name: string }
     | undefined;
   const beneficiaries = activity?.target_audience || activity?.courses || "";
-  const today = new Date().toISOString().slice(0, 10);
+  // Fecha de Ecuador: con toISOString, después de las 19:00 salía el día siguiente (UTC).
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Guayaquil" });
   return {
     report_date: today,
     school_year_text: sig.schoolYearText,

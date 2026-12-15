@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { db } from "@/lib/db";
@@ -27,6 +27,9 @@ export default async function ImprimirInformeTallerPage({
     .prepare("SELECT * FROM activity_reports WHERE id = ? AND institution_id = ?")
     .get(params.reportId, institutionId) as ActivityReportRow | undefined;
   if (!r) notFound();
+  if (r.report_format === "COMUNIDAD") {
+    redirect(`/actividades/${params.id}/informe/${params.reportId}/editar`);
+  }
   const institution = db.prepare("SELECT * FROM institutions WHERE id = ?").get(institutionId) as InstitutionRow;
   const activity = db
     .prepare("SELECT axis FROM activities WHERE id = ? AND institution_id = ?")

@@ -5,6 +5,9 @@ import { PageHeader } from "@/components/ui";
 import type { ActivityReportRow } from "@/lib/types";
 import ActivityReportForm from "../../../../_report/ActivityReportForm";
 import { getActivityReportPrefill } from "@/lib/activityReportDefaults";
+import InformeComunidadForm from "../../../../_report/InformeComunidadForm";
+import { updateInformeComunidad } from "../../../../informe-comunidad-actions";
+import { parseInforme } from "@/lib/informeActividad";
 import {
   uploadActivityReportPhoto,
   deleteActivityReportPhoto,
@@ -15,7 +18,7 @@ export default async function EditarInformeTallerPage({
   searchParams,
 }: {
   params: { id: string; reportId: string };
-  searchParams: { foto_error?: string };
+  searchParams: { foto_error?: string; guardado?: string };
 }) {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
@@ -24,6 +27,8 @@ export default async function EditarInformeTallerPage({
     .get(params.reportId, institutionId) as ActivityReportRow | undefined;
   if (!report) notFound();
 
+  const comunidad = report.report_format === "COMUNIDAD";
+  const institucion = (db.prepare("SELECT name FROM institutions WHERE id = ?").get(institutionId) as { name: string } | undefined)?.name || "";
   const prefill = getActivityReportPrefill(report.activity_id, session, institutionId);
   const photos = db
     .prepare("SELECT id, filename, caption FROM attachments WHERE activity_report_id = ? ORDER BY uploaded_at ASC")
@@ -31,21 +36,51 @@ export default async function EditarInformeTallerPage({
 
   return (
     <div>
-      <PageHeader title="Editar informe de taller" description={report.tema || report.activity_name || ""} />
+      <PageHeader
+        title={comunidad ? "Informe de actividad – Comunidad educativa" : "Editar informe de taller"}
+        description={report.tema || report.activity_name || ""}
+      />
+
+      {searchParams.guardado && (
+        <p className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+          ✅ Informe guardado. {comunidad ? "Sube el registro fotográfico abajo y descarga el Word." : ""}
+        </p>
+      )}
 
       <div className="mb-4 flex gap-2">
-        <a href={`/actividades/${params.id}/informe/${params.reportId}/imprimir`} className="btn-secondary text-xs">
-          👁️ Ver / imprimir
-        </a>
+        {comunidad ? (
+          <a href={`/api/actividades/${params.id}/informe/${params.reportId}/export-word`} className="btn-primary text-xs">
+            📄 Descargar Word
+          </a>
+        ) : (
+          <a href={`/actividades/${params.id}/informe/${params.reportId}/imprimir`} className="btn-secondary text-xs">
+            👁️ Ver / imprimir
+          </a>
+        )}
       </div>
 
-      <ActivityReportForm
-        mode="edit"
-        activityId={params.id}
-        reportId={params.reportId}
-        prefill={prefill}
-        initialData={report}
-      />
+      {comunidad ? (
+        <InformeComunidadForm
+          editando
+          valores={{
+            numero: report.report_number || "",
+            tema: report.tema || "",
+            informe: parseInforme(report.community_json, institucion),
+            elaborado: { nombre: report.elaborated_by_name || "", cargo: report.elaborated_by_role || "" },
+            aprobado: { nombre: report.approved_by_name || "", cargo: report.approved_by_role || "" },
+          }}
+          action={updateInformeComunidad.bind(null, params.reportId)}
+          cancelHref="/actividades"
+        />
+      ) : (
+        <ActivityReportForm
+          mode="edit"
+          activityId={params.id}
+          reportId={params.reportId}
+          prefill={prefill}
+          initialData={report}
+        />
+      )}
 
       <section id="fotos" className="card p-6 mt-6 max-w-4xl">
         <h3 className="text-sm font-semibold text-slate-700 mb-1">Registro fotográfico</h3>
@@ -80,7 +115,7 @@ export default async function EditarInformeTallerPage({
         >
           <div className="flex-1">
             <label className="label text-xs">Imagen</label>
-            <input type="file" name="foto" required accept="image/png,image/jpeg,image/webp" className="text-xs w-full" />
+            <input type="file" name="foto" required accept={comunidad ? "image/png,image/jpeg" : "image/png,image/jpeg,image/webp"} className="text-xs w-full" />
           </div>
           <div className="flex-1">
             <label className="label text-xs">Pie de foto (opcional)</label>
