@@ -13,6 +13,8 @@ import {
 import CreateInstitutionUserForm from "../CreateInstitutionUserForm";
 import ResetInstitutionUserPasswordForm from "../ResetInstitutionUserPasswordForm";
 import ConfirmDeleteForm from "@/components/ConfirmDeleteForm";
+import CamposInstitucion from "../CamposInstitucion";
+import { listaDistritos } from "@/lib/catalogoAmie";
 
 export default async function InstitucionDetallePage({ params }: { params: { id: string } }) {
   const session = await requireRole(["DISTRITO"]);
@@ -70,32 +72,19 @@ export default async function InstitucionDetallePage({ params }: { params: { id:
         <section className="card p-5">
           <h2 className="text-sm font-semibold text-slate-700 mb-3">Datos de la institución</h2>
           <form action={updateInstitution.bind(null, institution.id)} className="space-y-3">
-            <div>
-              <label className="label text-xs">Nombre</label>
-              <input name="name" required defaultValue={institution.name} className="input" />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="label text-xs">AMIE</label>
-                <input name="amie_code" defaultValue={institution.amie_code || ""} className="input" />
-              </div>
-              <div>
-                <label className="label text-xs">Circuito</label>
-                <input name="circuit" defaultValue={institution.circuit || ""} className="input" />
-              </div>
-              <div>
-                <label className="label text-xs">Distrito</label>
-                <input name="district" defaultValue={institution.district || ""} className="input" />
-              </div>
-              <div>
-                <label className="label text-xs">Coordinación Zonal</label>
-                <input name="zona" placeholder="Ej. ZONA 3" defaultValue={institution.zona || ""} className="input" />
-              </div>
-              <div>
-                <label className="label text-xs">Dirección</label>
-                <input name="address" defaultValue={institution.address || ""} className="input" />
-              </div>
-            </div>
+            <CamposInstitucion
+              compacto
+              distritos={listaDistritos()}
+              inicial={{
+                name: institution.name || "",
+                amie_code: institution.amie_code || "",
+                district: institution.district || "",
+                district_code: institution.district_code || "",
+                zona: institution.zona || "",
+                circuit: institution.circuit || "",
+                address: institution.address || "",
+              }}
+            />
             <div>
               <label className="label text-xs">Logo / sello institucional (aparece en el menú lateral del sistema y al imprimir documentos oficiales)</label>
               <div className="flex items-center gap-3">
