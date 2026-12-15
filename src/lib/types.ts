@@ -1106,6 +1106,9 @@ export interface ActivityReportRow {
   physical_evidence_url?: string | null;
   created_at: string;
   updated_at: string;
+  /** 'TALLER' (formato del sistema) o 'COMUNIDAD' ("Actividades – Comunidad educativa"). */
+  report_format?: string | null;
+  community_json?: string | null;
 }
 
 export interface CaseAccompanimentReportRow {
