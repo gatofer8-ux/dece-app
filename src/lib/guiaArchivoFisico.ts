@@ -123,6 +123,11 @@ export const ESTANDARES: EstandarCalidad[] = [
 export const NIVELES_LOGRO = "Sufijos .a / .b / .c / .d = niveles de logro 1 (No cumple), 2 (En proceso), 3 (Satisfactorio) y 4 (Destacado).";
 
 export type DocumentoGuia =
+  | "actividad_ovp"
+  | "actividad_derechos"
+  | "actividad_socioemocional"
+  | "actividad_promocion"
+  | "actividad_lineamientos"
   | "ficha_estudiantil"
   | "ficha_observacion"
   | "alerta_notificacion"
@@ -189,6 +194,17 @@ export const GUIA_DOCUMENTOS: Record<DocumentoGuia, GuiaDocumento> = {
   acta_corresponsabilidad: { titulo: "Acta de corresponsabilidad", estandar: "E.D3.C1.DE12.", tipo: "caso", firmas: ["Profesional DECE", "Representante legal"], confidencial: true },
   registro_casos: { titulo: "Registro (matriz) de casos de riesgo psicosocial", estandar: "E.D1.C1.DE2.", tipo: "estandar", firmas: ["Profesional DECE", "Recibido de Rectorado (copia)"], confidencial: true,
     notas: ["Una matriz por mes, con la constancia de la copia entregada a Rectorado."] },
+  // Actividades (fase 2): agenda + registro de asistencia de cada actividad, juntos, en la carpeta del estándar.
+  actividad_ovp: { titulo: "Agenda y registro de asistencia de actividades OVP", estandar: "E.D2.C1.DE6.", tipo: "estandar", firmas: ["Profesional DECE que elabora la agenda", "Cada asistente, en su fila del registro"], confidencial: false,
+    notas: ["Archive juntos, por actividad: agenda, registro de asistencia y demás evidencias (oficio o correo de convocatoria, informe).", "En la carpeta del distrito la agenda se llama «E.D2.C2.DE6. FORMATO AGENDA OVP» y el registro «E.D1.C2.DE6. REGISTRO ACTIVIDADES OVP ESTUDIANTES», aunque ambos formatos citan E.D2.C1.DE6.: la Matriz pide verificar el cambio de códigos."] },
+  actividad_derechos: { titulo: "Agenda y registro de asistencia de promoción de derechos", estandar: "E.D2.C1.DE7.", tipo: "estandar", firmas: ["Profesional DECE que elabora la agenda", "Cada asistente, en su fila del registro"], confidencial: false,
+    notas: ["Archive juntos, por actividad y por grado o curso: agenda, registro de asistencia, seguimiento o evaluación e informe firmado.", "En la carpeta del distrito la agenda se llama «E.D2.C2.DE7. FORMATO AGENDA DERECHOS» y el registro «E.D1.C2.DE7. REGISTRO ACTIVIDADES SENSIBILIZACIÓN ESTUDIANTES»; ambos formatos citan E.D2.C1.DE7."] },
+  actividad_socioemocional: { titulo: "Agenda y registro de asesoramiento socioemocional a docentes", estandar: "E.D2.C2.DE8.", tipo: "estandar", firmas: ["Profesional DECE que elabora la agenda", "Cada docente, en su fila del registro"], confidencial: false,
+    notas: ["Archive juntos, por asesoría: convocatoria, agenda, registro de asistencia, acta o ayuda memoria y material entregado.", "En la carpeta del distrito la agenda se llama «E.D2.C2.DE8. FORMATO AGENDA A SOCIOEMOCIONAL» y el registro «E.D1.C2.DE8. REGISTRO DOCENTES ACOMPAÑAMIENTO SOCIOEMOCIONAL»; ambos formatos citan E.D2.C1.DE8."] },
+  actividad_promocion: { titulo: "Agenda y registros de asistencia de promoción y prevención", estandar: "E.D2.C2.DE9.", tipo: "estandar", firmas: ["Profesional DECE que elabora la agenda", "Cada asistente, en su fila del registro"], confidencial: false,
+    notas: ["Use el registro que corresponda a quienes asisten: estudiantes, docentes o familias (uno por grupo).", "Archive por temática: agenda, registros de asistencia e informe."] },
+  actividad_lineamientos: { titulo: "Registro de socialización de lineamientos del DECE", estandar: "E.D1.C2.DE4.", tipo: "estandar", firmas: ["Cada docente, en su fila del registro"], confidencial: false,
+    notas: ["Un registro por cada espacio de socialización del año lectivo, con el oficio de convocatoria, la agenda y el informe de la actividad."] },
   asesoramiento_autoridad: { titulo: "Ficha de asesoramiento a la autoridad e instancias", estandar: "E.D4.C1.DE14.", tipo: "estandar", firmas: ["Profesional DECE", "Autoridad o instancia asesorada"], confidencial: false },
 };
 

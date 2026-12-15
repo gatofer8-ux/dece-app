@@ -37,7 +37,18 @@ export type Plantilla18d02 =
   | "plan_restitucion"
   | "seguimiento_bimensual"
   | "circulo"
-  | "extramural";
+  | "extramural"
+  | "agenda_ovp"
+  | "agenda_derechos"
+  | "agenda_socioemocional"
+  | "agenda_promocion"
+  | "registro_ovp"
+  | "registro_derechos"
+  | "registro_docentes_socioemocional"
+  | "registro_docentes_promocion"
+  | "registro_estudiantes_promocion"
+  | "registro_familias"
+  | "registro_lineamientos";
 
 /** ¿La institución pertenece al distrito 18D02 (usa los formatos de Estándares de Calidad)? */
 export function usaFormatos18d02(institutionId: string | null | undefined): boolean {

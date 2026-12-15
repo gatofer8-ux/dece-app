@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import PizZip from "pizzip";
+import { createHash } from "crypto";
 import {
   areaTexto,
   conTitulo,
@@ -116,6 +117,8 @@ describe("plantillas Word 18D02", () => {
     "derivacion", "oficio_derivacion", "plan_atencion", "plan_atencion_nee", "entrevista_libre",
     "entrevista_estudiantes", "entrevista_representantes", "acta_socializacion",
     "informe_victimas", "plan_restitucion", "seguimiento_bimensual", "circulo", "extramural",
+    "agenda_ovp", "agenda_derechos", "agenda_socioemocional", "agenda_promocion", "registro_ovp", "registro_derechos",
+    "registro_docentes_socioemocional", "registro_docentes_promocion", "registro_estudiantes_promocion", "registro_familias", "registro_lineamientos",
   ];
   /** Texto del cuerpo, encabezados y pies. */
   const textoCompleto = (buf: Buffer) => {
@@ -131,13 +134,27 @@ describe("plantillas Word 18D02", () => {
       rellenar18d02(p, {
         estudiante: "ZZPRUEBA", filas: [], detalle_lineas: vacia, especificar_lineas: vacia, acciones: vacia,
         resp_a: vacia, resp_b: vacia, resp_c: vacia, resp_d: vacia, docentes: vacia, recomendaciones: vacia, acuerdos: vacia,
-        victimas: vacia, implicados: vacia, instancias: vacia, procesos: [{ lineas: [{ vineta: true, texto: "x" }] }], relato: [""],
+        victimas: vacia, implicados: vacia, instancias: vacia, procesos: [{ lineas: [{ vineta: true, texto: "x" }] }], relato: [""], agenda: vacia,
       })
     );
     expect(texto).not.toMatch(/[{}]/);
     expect(texto).not.toMatch(/Picaihua|Cipreses/i);
     // Caso de ejemplo que traía el plan de restitución del distrito
+    // Datos de ejemplo de las agendas y registros del distrito
+    expect(texto).not.toMatch(/septiembre de 2026|Inicial 1|Eje Información|Rumiñahui|Pichincha Alta/i);
     expect(texto).not.toMatch(/Celiano|UELAM|1111111|180101820100591|esposo de la hermana|Más Unidos|HOMBRE O MUJER|Se debe escribir/i);
+  });
+
+  it("ninguna plantilla trae el pie con la dirección de la institución de origen", () => {
+    // Imagen del pie del registro de promoción original (Av. Rumiñahui y Pichincha Alta, Ambato).
+    const PIE_INSTITUCION_ORIGEN = "9e029c87";
+    for (const p of plantillas) {
+      const zip = new PizZip(rellenar18d02(p, {}));
+      for (const n of Object.keys(zip.files).filter((f) => f.startsWith("word/media/"))) {
+        const md5 = createHash("md5").update(zip.file(n)!.asUint8Array()).digest("hex").slice(0, 8);
+        expect(md5, `${p} ${n}`).not.toBe(PIE_INSTITUCION_ORIGEN);
+      }
+    }
   });
 
   it("las plantillas no guardan el autor del documento original", () => {
