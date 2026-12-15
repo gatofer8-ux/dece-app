@@ -68,7 +68,7 @@ export default async function NuevaEntrevistaPreguntasPage({
         defaults={{
           name: nombre,
           course: formatStudentCourseFull(student) || `${student.course} ${student.parallel || ""}`.trim(),
-          date: new Date().toISOString().slice(0, 10),
+          date: new Date().toLocaleDateString("en-CA", { timeZone: "America/Guayaquil" }),
         }}
         action={createQuestionInterview.bind(null, caseFile.id)}
         cancelHref={`/casos/${caseFile.id}`}
