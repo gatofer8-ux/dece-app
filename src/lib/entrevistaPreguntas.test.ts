@@ -290,3 +290,52 @@ describe("fecha del documento", () => {
     expect(isoToDmy("09 nov 2026")).toBe("");
   });
 });
+
+import { REPRESENTANTES_STRUCTURE, tipoEntrevista } from "./entrevistaPreguntas";
+import { injectStandardsIntoDocx } from "./docxStandards";
+
+describe("entrevista para representantes", () => {
+  it("trae las 4 secciones y 21 preguntas del formato del Modelo DECE, con ids únicos", () => {
+    expect(REPRESENTANTES_STRUCTURE.title).toBe("ENTREVISTA PARA REPRESENTANTES");
+    expect(REPRESENTANTES_STRUCTURE.sections.map((s) => s.questions.length)).toEqual([7, 5, 7, 2]);
+    const ids = REPRESENTANTES_STRUCTURE.sections.flatMap((s) => s.questions.map((q) => q.id));
+    expect(new Set(ids).size).toBe(21);
+    // La estructura guardada se vuelve a leer igual.
+    expect(parseStructure(JSON.stringify(REPRESENTANTES_STRUCTURE))).toEqual(REPRESENTANTES_STRUCTURE);
+  });
+
+  it("reconoce el tipo de entrevista", () => {
+    expect(tipoEntrevista("representante")).toBe("REPRESENTANTE");
+    expect(tipoEntrevista("REPRESENTANTE")).toBe("REPRESENTANTE");
+    expect(tipoEntrevista(undefined)).toBe("ESTUDIANTE");
+    expect(tipoEntrevista("otro")).toBe("ESTUDIANTE");
+  });
+
+  it("el Word lleva membrete, preguntas, firma del representante y los estándares", () => {
+    const data = sampleData({
+      structure: structuredClone(REPRESENTANTES_STRUCTURE),
+      answers: { ra1: "Bajo rendimiento", rc2: "Madre y dos hermanos" },
+      student: "Representante Ejemplo",
+      signerLabel: "Representante Legal",
+    });
+    const buf = injectStandardsIntoDocx(generateMineducInterviewDocx(data), "entrevista_representante");
+    const body = plain(partText(buf, "word/document.xml"));
+    for (const s of [
+      "ENTREVISTA PARA REPRESENTANTES",
+      "E.D3.C1.DE11",
+      "E.D3.C1.DE12",
+      "Representante Ejemplo",
+      "¿Quiénes conforman su hogar?",
+      "Madre y dos hermanos",
+      "Representante Legal",
+      "D.- OTROS ASPECTOS",
+    ]) {
+      expect(body).toContain(s);
+    }
+    expect(body).not.toContain("Nombres y Apellidos del estudiante");
+    const zip = new PizZip(buf);
+    expect(plain(zip.file("word/header1.xml")!.asText())).toContain("UNIDAD EDUCATIVA PRUEBA");
+    expect(zip.file("word/media/image2.png")).toBeTruthy();
+    expect(zip.file("word/media/image3.png")).toBeTruthy();
+  });
+});

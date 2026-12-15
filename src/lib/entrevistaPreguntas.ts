@@ -1,5 +1,6 @@
-// Entrevista a estudiantes "por preguntas": estructura por defecto y utilidades
-// para que cada institución muestre/oculte secciones y preguntas o las renombre.
+// Entrevista "por preguntas" a estudiantes (estructura por defecto que cada
+// institución puede ajustar: mostrar/ocultar secciones y preguntas o renombrarlas)
+// y a representantes (formato fijo del Modelo DECE).
 
 export const DOC_TYPE_ENTREVISTA_PREGUNTAS = "ENTREVISTA_PREGUNTAS";
 
@@ -83,6 +84,71 @@ export const DEFAULT_STRUCTURE: InterviewStructure = {
         q("d1", "¿Asistes a un curso o actividad antes/ después de clases o los fines de semana?"),
         q("d2", "¿Qué logros has alcanzado en tu vida? o ¿Qué es lo que más disfrutas hacer?"),
         q("d3", "¿Cuál es el mayor reto que tienes en este momento?"),
+      ],
+    },
+  ],
+};
+
+/** A quién se entrevista con el formato por preguntas. */
+export type TipoEntrevista = "ESTUDIANTE" | "REPRESENTANTE";
+export const tipoEntrevista = (v: unknown): TipoEntrevista =>
+  typeof v === "string" && v.toUpperCase().startsWith("REPRESENTANTE") ? "REPRESENTANTE" : "ESTUDIANTE";
+
+/**
+ * "Entrevista para representantes" del Modelo de Gestión del DECE (formato de
+ * la institución, con los estándares E.D3.C1.DE11 y E.D3.C1.DE12). Es fija: no
+ * se configura por institución como la de estudiantes.
+ */
+export const REPRESENTANTES_STRUCTURE: InterviewStructure = {
+  title: "ENTREVISTA PARA REPRESENTANTES",
+  sections: [
+    {
+      id: "A",
+      title: "A.- MOTIVO",
+      visible: true,
+      questions: [
+        q("ra1", "¿Cuál es el motivo o la razón por la que su representado acude al Departamento de Consejería Estudiantil?"),
+        q("ra2", "¿Cuáles son las dificultades o problemas en el ámbito psicosocial que está presentando su representado/a?"),
+        q("ra3", "¿Cuáles cree que son las causas para que se estén presentando las dificultades?"),
+        q("ra4", "¿Cómo se está sintiendo su representado/a ante las dificultades que se están presentando?"),
+        q("ra5", "¿Qué se ha venido haciendo para intentar solucionar el problema y quienes se han involucrado?"),
+        q("ra6", "¿Qué considera que hace falta para solucionar el problema y quiénes deberían involucrarse?"),
+        q("ra7", "¿Él o la estudiante acudió o está acudiendo a alguna entidad pública o privada para atención psicológica u otro tipo de apoyo?"),
+      ],
+    },
+    {
+      id: "B",
+      title: "B.- ADAPTACIÓN EN EL CONTEXTO EDUCATIVO",
+      visible: true,
+      questions: [
+        q("rb1", "¿Cómo cree que su representado/a se siente en la institución educativa?"),
+        q("rb2", "¿Cómo se siente su representado/a con sus compañeros/as de aula?"),
+        q("rb3", "¿Hay alguna/s materia/s que le genere preocupación a su representado/a? ¿Qué le preocupa?"),
+        q("rb4", "¿Cómo considera que es el apoyo que recibe su representado/a de su docente tutor, docentes de área, autoridades de la Institución?"),
+        q("rb5", "¿Usted sabe si su representado/a tiene amigos/as? ¿Qué hacen cuando están juntos/as? ¿Conoce quiénes son sus amigos/as?"),
+      ],
+    },
+    {
+      id: "C",
+      title: "C. Relaciones Familiares",
+      visible: true,
+      questions: [
+        q("rc1", "¿Cómo considera que su representado/a se siente en su hogar?"),
+        q("rc2", "¿Quiénes conforman su hogar?"),
+        q("rc3", "¿Cuánto tiempo comparten en familia? ¿Qué hacen? (entre semana, fines de semana, feriados, vacaciones)"),
+        q("rc4", "¿Tal vez su representado/a ha cambiado de actitud? ¿En qué ha cambiado? ¿Desde cuándo? ¿Sabe si existe alguna razón para el cambio de actitud?"),
+        q("rc5", "¿Cómo se relacionan entre los Integrantes de su familia?"),
+        q("rc6", "¿Tal vez ha observado alguna conducta o situación que pueda poner en riesgo a su representado/a?"),
+        q("rc7", "¿Qué reglas usan en casa para mantener la disciplina?"),
+      ],
+    },
+    {
+      id: "D",
+      title: "D.- OTROS ASPECTOS",
+      visible: true,
+      questions: [
+        q("rd1", "¿Cuáles son los pasatiempos o actividades que más le gusta hacer a su representado/a en el tiempo libre?"),
+        q("rd2", "¿Qué aspectos usted destacaría de su representado/a? (habilidades, valores, saberes, etc.)"),
       ],
     },
   ],

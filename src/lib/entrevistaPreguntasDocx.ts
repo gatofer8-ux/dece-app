@@ -41,6 +41,8 @@ export interface InterviewDocData {
   professional: string;
   professionalRole: string;
   schoolYear: string;
+  /** Texto bajo la primera firma (por defecto, el del estudiante). */
+  signerLabel?: string;
 }
 
 /* ---------------- Imagen (logo) ---------------- */

@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
-import { parseAnswers, parseStructure } from "@/lib/entrevistaPreguntas";
+import { parseAnswers, parseStructure, tipoEntrevista } from "@/lib/entrevistaPreguntas";
 import { updateQuestionInterview } from "../../actions";
 import PreguntasInterviewForm from "../../PreguntasInterviewForm";
 
@@ -22,6 +22,7 @@ export default async function EditarEntrevistaPreguntasPage({
         application_date: string | null;
         structure_json: string;
         answers_json: string;
+        interviewee_type: string | null;
       }
     | undefined;
   if (!row) notFound();
@@ -34,6 +35,7 @@ export default async function EditarEntrevistaPreguntasPage({
       <PreguntasInterviewForm
         caseId={params.id}
         structure={structure}
+        tipo={tipoEntrevista(row.interviewee_type)}
         answers={parseAnswers(row.answers_json)}
         defaults={{ name: row.interviewee_name || "", course: row.course || "", date: row.application_date || "" }}
         action={updateQuestionInterview.bind(null, params.id, params.interviewId)}

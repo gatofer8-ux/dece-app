@@ -1,4 +1,4 @@
-// Entrevista a estudiantes con el formato institucional (membrete oficial del Ministerio, tabla de dos
+// Entrevista a estudiantes o a representantes con el formato institucional (membrete oficial del Ministerio, tabla de dos
 // columnas, firmas). El archivo se arma sobre `templates/entrevista_estudiantes_base.docx`, que es una
 // copia del documento de la institución (estilos, encabezado, pie e imágenes) sin datos personales:
 // aquí solo se reemplazan los textos del encabezado, el logo y las filas de la tabla.
@@ -132,7 +132,7 @@ export function buildInterviewTable(d: InterviewDocData): string {
   rows.push(
     row(
       300,
-      cell(para(run("Nombres y Apellidos del estudiante", true), "both"), { width: C1, vAlign: "bottom", borders: "" }) +
+      cell(para(run(d.signerLabel || "Nombres y Apellidos del estudiante", true), "both"), { width: C1, vAlign: "bottom", borders: "" }) +
         cell(para(run(d.professional ? `${d.professional}` : "Profesional DECE", true), "both"), {
           width: C2,
           vAlign: "bottom",
