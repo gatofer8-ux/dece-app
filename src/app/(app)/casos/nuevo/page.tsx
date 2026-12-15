@@ -4,8 +4,9 @@ import { PageHeader } from "@/components/ui";
 import SearchableStudentSelect from "@/components/SearchableStudentSelect";
 import { createCase } from "../actions";
 import { RISK_TYPE_LABELS, ACTION_AXIS_LABELS, CASE_PRIORITY_LABELS } from "@/lib/types";
-import type { StudentRow, UserRow, TeacherAlertRow } from "@/lib/types";
+import type { StudentRow, TeacherAlertRow } from "@/lib/types";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
+import { profesionalesSeleccionables } from "@/lib/profesionalesSeleccionables";
 
 export default async function NuevoCasoPage({
   searchParams,
@@ -18,9 +19,7 @@ export default async function NuevoCasoPage({
   const students = db
     .prepare("SELECT * FROM students WHERE active = 1 AND institution_id = ? ORDER BY full_name ASC")
     .all(institutionId) as StudentRow[];
-  const professionals = db
-    .prepare("SELECT * FROM users WHERE role IN ('DECE','ADMIN') AND active = 1 AND institution_id = ? ORDER BY name ASC")
-    .all(institutionId) as UserRow[];
+  const professionals = profesionalesSeleccionables(db, institutionId, session.user.id);
 
   let alert: TeacherAlertRow | undefined;
   if (searchParams?.alerta) {
@@ -100,7 +99,7 @@ export default async function NuevoCasoPage({
           </div>
           <div className="md:col-span-2">
             <label className="label">Profesional responsable</label>
-            <select name="assigned_to_id" className="select">
+            <select name="assigned_to_id" defaultValue={session.user.id} className="select">
               {professionals.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
