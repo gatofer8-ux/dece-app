@@ -8,7 +8,9 @@ import PrintButton from "@/components/PrintButton";
 import DocumentHeader from "@/components/DocumentHeader";
 import DocumentFooter from "@/components/DocumentFooter";
 import { estimateReferralOverflow, REFERRAL_OVERFLOW_MESSAGE } from "@/lib/referralOverflow";
-import { referralFichaNumber } from "@/lib/referral";
+import { destinationGroup, referralFichaNumber } from "@/lib/referral";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 function formatStudentAge(studentAge: string | null | undefined, birthDate: string | null | undefined, refDate?: string | null): string {
   if (studentAge && studentAge.trim()) {
@@ -67,6 +69,8 @@ export default async function ImprimirDerivacionPage({ params }: { params: { id:
 
   const student = db.prepare("SELECT * FROM students WHERE id = ?").get(caseFile.student_id) as StudentRow;
   const institution = db.prepare("SELECT * FROM institutions WHERE id = ?").get(institutionId) as InstitutionRow;
+  const formato18d02 = usaFormatos18d02(institutionId);
+  const derivacionExterna = destinationGroup(referral.destination_detail) === "EXTERNA";
 
     const deceUser = referral.created_by_id
     ? (db.prepare("SELECT * FROM users WHERE id = ?").get(referral.created_by_id) as UserRow | undefined)
@@ -166,6 +170,17 @@ export default async function ImprimirDerivacionPage({ params }: { params: { id:
           </a>
           <PrintButton hideWordButton={true} className="p-0 bg-transparent border-none" />
         </div>
+      </div>
+      {formato18d02 && derivacionExterna && (
+        <div className="no-print mx-4 mt-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 space-y-1">
+          <p>
+            <strong>Distrito 18D02:</strong> «Descargar Word» entrega el formato de Estándares de Calidad del distrito. Esta vista de impresión es el formato general de SADEX. La ficha va acompañada del oficio firmado por la autoridad.
+          </p>
+          <a href={`/api/casos/${caseFile.id}/derivaciones/${referral.id}/export-word?formato=oficio`} className="inline-block font-semibold text-emerald-800 underline">📥 Oficio de derivación del distrito</a>
+        </div>
+      )}
+      <div className="no-print mx-4 mt-3">
+        <GuiaArchivoFisico documento="derivacion" />
       </div>
 
       {overflow.overflow && (

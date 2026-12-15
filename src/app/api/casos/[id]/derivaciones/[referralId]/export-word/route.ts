@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { generateReferralDocx } from "@/lib/docxExport";
+import { nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
+import { datosDerivacion18d02, datosOficioDerivacion18d02, esDerivacionExterna18d02 } from "@/lib/formatos18d02Atencion";
 import type { ReferralRow, StudentRow, InstitutionRow, CaseFileRow, UserRow } from "@/lib/types";
 
 export async function GET(
@@ -47,6 +49,16 @@ export async function GET(
   const user = referral.created_by_id
     ? (db.prepare("SELECT * FROM users WHERE id = ?").get(referral.created_by_id) as UserRow | undefined)
     : null;
+
+  // Distrito 18D02: ficha y oficio de derivación externa con los formatos del distrito.
+  // La derivación interna no tiene formato distrital y sigue con el general.
+  if (usaFormatos18d02(institutionId) && esDerivacionExterna18d02(referral)) {
+    const datos = { referral, student, institution, user };
+    if (req.nextUrl.searchParams.get("formato") === "oficio") {
+      return respuestaDocx18d02(rellenar18d02("oficio_derivacion", datosOficioDerivacion18d02(datos)), nombreArchivo18d02("Oficio_Derivacion", student.full_name));
+    }
+    return respuestaDocx18d02(rellenar18d02("derivacion", datosDerivacion18d02(datos)), nombreArchivo18d02("Ficha_Derivacion", student.full_name));
+  }
 
   const docBuffer = await generateReferralDocx({
     referral,

@@ -15,6 +15,8 @@ import { formatStudentCourseFull } from "@/lib/studentCourse";
 import PrintButton from "@/components/PrintButton";
 import DocumentHeader from "@/components/DocumentHeader";
 import DocumentFooter from "@/components/DocumentFooter";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 export default async function ImprimirActaSocializacionPage({ params }: { params: { id: string; actId: string } }) {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -31,6 +33,7 @@ export default async function ImprimirActaSocializacionPage({ params }: { params
 
   const student = db.prepare("SELECT * FROM students WHERE id = ?").get(caseFile.student_id) as StudentRow;
   const institution = db.prepare("SELECT * FROM institutions WHERE id = ?").get(institutionId) as InstitutionRow;
+  const formato18d02 = usaFormatos18d02(institutionId);
 
   const courseFormatted = formatStudentCourseFull(student);
   const agreements = parseJsonArray<string>(act.agreements);
@@ -79,6 +82,16 @@ export default async function ImprimirActaSocializacionPage({ params }: { params
           </a>
           <PrintButton hideWordButton={true} className="p-0 bg-transparent border-none" />
         </div>
+      </div>
+      {formato18d02 && (
+        <div className="no-print mx-4 mt-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 space-y-1">
+          <p>
+            <strong>Distrito 18D02:</strong> «Descargar Word» entrega el formato de Estándares de Calidad del distrito. Esta vista de impresión es el formato general de SADEX. Si el caso es de violencia sexual, el formato del distrito indica mencionar el artículo 156 del RLOEI en el apartado de riesgo (campo «Base legal»).
+          </p>
+        </div>
+      )}
+      <div className="no-print mx-4 mt-3">
+        <GuiaArchivoFisico documento="acta_socializacion" />
       </div>
 
       <div id="printable-content" className="p-8 print:p-0 text-sm">

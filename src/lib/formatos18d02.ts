@@ -24,7 +24,15 @@ export type Plantilla18d02 =
   | "seguimiento"
   | "observacion"
   | "alerta_general"
-  | "alerta_docentes";
+  | "alerta_docentes"
+  | "derivacion"
+  | "oficio_derivacion"
+  | "plan_atencion"
+  | "plan_atencion_nee"
+  | "entrevista_libre"
+  | "entrevista_estudiantes"
+  | "entrevista_representantes"
+  | "acta_socializacion";
 
 /** ¿La institución pertenece al distrito 18D02 (usa los formatos de Estándares de Calidad)? */
 export function usaFormatos18d02(institutionId: string | null | undefined): boolean {

@@ -10,6 +10,7 @@ import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
 import DualSignatureModal, { type DualSignatureData } from "@/components/DualSignatureModal";
 import { estimateReferralOverflow, REFERRAL_OVERFLOW_MESSAGE } from "@/lib/referralOverflow";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
 const initialState: ActionState = { error: null };
 const GROUPS: Array<keyof typeof DESTINATION_GROUP_LABELS> = ["INTERNA_IE", "INTERNA_MINEDUC", "EXTERNA"];
@@ -645,6 +646,7 @@ export default function ReferralForm({
       <div className="flex justify-end">
         <SubmitButton isEditing={isEditing} />
       </div>
+      <GuiaArchivoFisico documento="derivacion" />
     </form>
   );
 }

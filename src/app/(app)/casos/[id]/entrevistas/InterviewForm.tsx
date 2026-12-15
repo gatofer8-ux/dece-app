@@ -8,6 +8,7 @@ import AIAssistButton from "@/components/AIAssistButton";
 import AppendAwarenessNoteButton from "@/components/AppendAwarenessNoteButton";
 import DualSignatureModal, { type DualSignatureData } from "@/components/DualSignatureModal";
 import { getDefaultInterviewCommitment } from "@/lib/interviewDefaults";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
 const EMOTIONAL_OPTIONS = ["Estable", "Inestable", "Llanto fácil", "Triste", "Alegre", "Agresivo", "Evasivo"];
 const SOCIAL_OPTIONS = ["Sociable", "Aislado"];
@@ -641,6 +642,7 @@ export default function InterviewForm({
           {isEditing ? "Guardar cambios" : "Guardar entrevista"}
         </button>
       </div>
+      <GuiaArchivoFisico documento="entrevista" />
     </form>
   );
 }

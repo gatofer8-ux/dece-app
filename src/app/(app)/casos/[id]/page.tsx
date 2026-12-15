@@ -95,6 +95,7 @@ import { suggestChecklistCategory, checklistRoleKey } from "@/lib/checklists";
 import { SUBNIVEL_LABELS, RISK_LEVEL_LABELS } from "@/lib/observationSheet";
 import { careFollowupTypeLabel } from "@/lib/carePlan";
 import { usaFormatos18d02 } from "@/lib/formatos18d02";
+import { destinationGroup } from "@/lib/referral";
 import { currentReportMonth, monthLabel, YES_NO_OPTIONS } from "@/lib/riskMatrix";
 
 const STATUS_COLOR: Record<string, string> = {
@@ -1025,9 +1026,19 @@ export default async function CasoDetallePage({
                     <a
                       href={`/api/casos/${caseFile.id}/atencion/${p.id}/export-word`}
                       className="text-xs text-blue-700 hover:underline whitespace-nowrap font-medium"
+                      title={formato18d02 ? "Plan de atención del Distrito 18D02 (E.D3.C1.DE12)" : undefined}
                     >
                       📄 Word
                     </a>
+                    {formato18d02 && (
+                      <a
+                        href={`/api/casos/${caseFile.id}/atencion/${p.id}/export-word?formato=nee`}
+                        className="text-xs text-blue-700 hover:underline whitespace-nowrap font-medium"
+                        title="Plan de atención para estudiantes con NEE (E.D2.C3.DE10)"
+                      >
+                        📄 Plan NEE
+                      </a>
+                    )}
                     <Link href={`/casos/${caseFile.id}/atencion/${p.id}/editar`} className="text-xs text-slate-600 hover:underline whitespace-nowrap">
                       ✏️ Editar
                     </Link>
@@ -2154,6 +2165,15 @@ export default async function CasoDetallePage({
                       >
                         📄 Word
                       </a>
+                      {formato18d02 && destinationGroup(r.destination_detail) === "EXTERNA" && (
+                        <a
+                          href={`/api/casos/${caseFile.id}/derivaciones/${r.id}/export-word?formato=oficio`}
+                          className="text-xs text-blue-700 hover:underline whitespace-nowrap font-medium"
+                          title="Oficio de derivación del Distrito 18D02"
+                        >
+                          📄 Oficio
+                        </a>
+                      )}
                       <Link href={`/casos/${caseFile.id}/derivaciones/${r.id}/imprimir`} className="text-xs text-brand-700 hover:underline whitespace-nowrap">
                         🖨️ Imprimir
                       </Link>

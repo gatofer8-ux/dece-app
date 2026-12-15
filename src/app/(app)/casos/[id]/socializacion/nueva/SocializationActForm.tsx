@@ -9,6 +9,7 @@ import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
 import { getTodayEcuador } from "@/components/ui";
 import DualSignatureModal, { type DualSignatureData } from "@/components/DualSignatureModal";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
 const initialState: ActionState = { error: null };
 
@@ -719,6 +720,7 @@ export default function SocializationActForm({
       <div className="flex justify-end pt-2">
         <SubmitButton />
       </div>
+      <GuiaArchivoFisico documento="acta_socializacion" />
     </form>
   );
 }
