@@ -23,8 +23,6 @@ import { createStandardsParagraphs } from "./docxStandards";
 import { currentSchoolYearText } from "./schoolYearText";
 import { ATRIBUCION_OSM, enlaceGoogleMaps } from "./croquisMapa";
 
-/** Ancho del mapa del croquis en el Word, en píxeles (alto = la mitad). */
-const CROQUIS_DOCX_ANCHO = 440;
 import {
   ESTRUCTURA_OPTIONS,
   GRADE_KEYS,
@@ -59,6 +57,23 @@ const TOP_LETTERHEAD = 560;
 const TOP_MARGIN = 1300;
 const borders = (c = GRID) => ({ top: line(c), bottom: line(c), left: line(c), right: line(c) });
 
+/**
+ * Escalas para que el registro quepa en dos hojas A4: con más texto, letra,
+ * mapa y recuadros en blanco algo más pequeños. sz: tamaño de letra (medios
+ * puntos); mapa: ancho del mapa en píxeles (alto = la mitad); min: factor de los
+ * altos mínimos de filas y recuadros; esp: espacio antes de títulos y párrafos (twips).
+ */
+export const ESCALAS = [
+  { sz: SIZE, mapa: 440, min: 1, esp: 120 },
+  { sz: 16, mapa: 380, min: 0.85, esp: 100 },
+  { sz: 15, mapa: 330, min: 0.7, esp: 80 },
+  { sz: 14, mapa: 280, min: 0.6, esp: 60 },
+  { sz: 13, mapa: 230, min: 0.5, esp: 40 },
+] as const;
+type Escala = (typeof ESCALAS)[number];
+// Escala del documento que se está armando (el armado es síncrono, sin esperas intermedias).
+let E: Escala = ESCALAS[0];
+
 /** Celda con uno o varios párrafos. */
 function c(
   content: string | Run[] | Run[][],
@@ -80,7 +95,7 @@ function c(
         new Paragraph({
           alignment: o.center ? AlignmentType.CENTER : AlignmentType.LEFT,
           keepNext: o.keep || undefined,
-          children: runs(l.map((p) => ({ ...p, bold: p.bold ?? o.label })), o.label ? "1E293B" : "000000"),
+          children: runs(l.map((p) => ({ ...p, bold: p.bold ?? o.label })), o.label ? "1E293B" : "000000", E.sz),
         })
     ),
   });
@@ -94,16 +109,16 @@ const tr = (cells: TableCell[], minTwips?: number, header = false) =>
     cantSplit: true,
     tableHeader: header || undefined,
     children: cells,
-    height: minTwips ? { value: minTwips, rule: HeightRule.ATLEAST } : undefined,
+    height: minTwips ? { value: Math.round(minTwips * E.min), rule: HeightRule.ATLEAST } : undefined,
   });
 
 function bar(text: string) {
   return new Paragraph({
     shading: { fill: BLUE },
     border: { top: line(BLUE), bottom: line(BLUE), left: line(BLUE), right: line(BLUE) },
-    spacing: { before: 120, after: 0 },
+    spacing: { before: E.esp, after: 0 },
     keepNext: true,
-    children: [new TextRun({ text: text.toUpperCase(), bold: true, font: FONT, size: SIZE, color: "FFFFFF" })],
+    children: [new TextRun({ text: text.toUpperCase(), bold: true, font: FONT, size: E.sz, color: "FFFFFF" })],
   });
 }
 
@@ -121,15 +136,67 @@ const opts = (list: { value: string; label: string }[], selected: string[] | str
   options(list.map((o) => ({ label: o.label, on: Array.isArray(selected) ? selected.includes(o.value) : selected === o.value })));
 const kv = (label: string, value: string): Run[] => [{ text: `${label}: `, bold: true }, { text: value }];
 
+/**
+ * Líneas de texto (a la letra normal) que el contenido añade a una ficha con
+ * todos los campos de una línea. Estimación por caracteres: Calibri 8,5 pt
+ * ocupa en promedio unos 82 twips por carácter.
+ */
+export function lineasExtra(v: ReturnType<typeof registroVista>, student: StudentRow): number {
+  const { r } = v;
+  const lineas = (t: string | null | undefined, ancho: number) => {
+    const porLinea = Math.max(15, Math.floor((ancho - 160) / 82));
+    return (t || "")
+      .split("\n")
+      .reduce((n, p) => n + Math.max(1, Math.ceil(p.trim().length / porLinea)), 0);
+  };
+  const sobra = (t: string | null | undefined, ancho: number, cabe = 1) => Math.max(0, lineas(t, ancho) - cabe);
+  let extra =
+    sobra(r.antecedentes_familiares, V, 2) +
+    sobra(r.antecedentes_medicos_familiares, V) +
+    sobra(r.cambios_domicilio, V) +
+    sobra(r.embarazo, V) +
+    sobra(student.address, V) +
+    sobra(student.neighborhood, V) +
+    sobra(v.telefonos, V) +
+    // Recuadros con alto mínimo: antecedentes académicos (~3 líneas) y observaciones (~2).
+    sobra(r.antecedentes_academicos, W, 3) +
+    sobra(r.observaciones, W, 2) +
+    sobra(r.croquis_descripcion ? `Descripción breve: ${r.croquis_descripcion}` : "", W) +
+    sobra(`Nombre y números adicionales de referencia (hermanos, tíos, vecinos): ${r.referencias_adicionales}`, W) +
+    sobra(`Intolerancia a medicamentos: ${v.salud.intolMedicamentos}`, W) +
+    sobra(`Intolerancia a alimentos: ${v.salud.intolAlimentos}`, W);
+  if (r.complicaciones_detalle) extra += lineas(r.complicaciones_detalle, V);
+  if (v.viveCon.especificar) extra += 1;
+  // Familiares que viven con el estudiante: la tabla trae 3 filas.
+  extra += Math.max(0, r.familiares.length - 3) * 1.5;
+  // Padre, madre y representante: el domicilio añade líneas a la celda del nombre.
+  extra += v.personas.reduce((n, p) => n + (p.domicilio ? lineas(`Domicilio: ${p.domicilio}`, 3000) : 0), 0);
+  return extra;
+}
+
+/** Escala más grande con la que el registro cabe en dos hojas (umbrales medidos en Word). */
+export function nivelParaDosHojas(extra: number, conMapa: boolean): number {
+  const limites = conMapa ? LIMITES_CON_MAPA : LIMITES_SIN_MAPA;
+  const i = limites.findIndex((max) => extra <= max);
+  return i === -1 ? ESCALAS.length - 1 : i;
+}
+// Líneas extra que admite cada escala sin pasar de dos hojas.
+const LIMITES_CON_MAPA = [1, 14, 24, 48];
+const LIMITES_SIN_MAPA = [8, 20, 36, 58];
+
 export async function generateRegistroAcumulativoDocx(opts2: {
   student: StudentRow;
   institution: InstitutionRow;
   /** Imagen del mapa del domicilio (ver croquisMapa.ts); sin ella el recuadro queda para dibujar a mano. */
   croquisPng?: Buffer | null;
+  /** Fuerza una escala (índice de ESCALAS); por defecto se elige según el contenido. */
+  nivel?: number;
 }): Promise<Buffer> {
   const { student, institution, croquisPng } = opts2;
   const v = registroVista(student, currentSchoolYearText());
   const { r, f } = v;
+  const conMapa = Boolean(croquisPng) && r.croquis_lat != null && r.croquis_lng != null;
+  E = ESCALAS[Math.min(ESCALAS.length - 1, Math.max(0, opts2.nivel ?? nivelParaDosHojas(lineasExtra(v, student), conMapa)))];
   const { pageHeader, pageFooter, letterhead, titleBar } = officialChrome(
     institution,
     "REGISTRO ACUMULATIVO GENERAL",
@@ -314,7 +381,6 @@ export async function generateRegistroAcumulativoDocx(opts2: {
     table([W], [
       tr([c([[{ text: title, bold: true }, ...(hint ? [{ text: ` ${hint}` }] : [])], ...text.split("\n").map((t) => [{ text: t }])], W)], min),
     ]);
-  const conMapa = Boolean(croquisPng) && r.croquis_lat != null && r.croquis_lng != null;
   const mapaCelda = conMapa
     ? new TableCell({
         width: { size: W, type: WidthType.DXA },
@@ -326,7 +392,7 @@ export async function generateRegistroAcumulativoDocx(opts2: {
               new ImageRun({
                 type: "png",
                 data: croquisPng as Buffer,
-                transformation: { width: CROQUIS_DOCX_ANCHO, height: CROQUIS_DOCX_ANCHO / 2 },
+                transformation: { width: E.mapa, height: E.mapa / 2 },
               }),
             ],
           }),
@@ -351,18 +417,18 @@ export async function generateRegistroAcumulativoDocx(opts2: {
   // ---- Autorización de salida, consentimiento y firmas
   const autorizacion = new Paragraph({
     alignment: AlignmentType.JUSTIFIED,
-    spacing: { before: 120 },
+    spacing: { before: E.esp },
     children: runs([
       { text: "Autorización de salida: ", bold: true },
       chk(v.autorizaSalida === 1),
       { text: " SI   " },
       chk(v.autorizaSalida === 0),
       { text: " NO   AUTORIZO que mi representado/a salga solo/a de la institución educativa al domicilio." },
-    ]),
+    ], undefined, E.sz),
   });
   const consentimiento = new Paragraph({
     alignment: AlignmentType.JUSTIFIED,
-    spacing: { before: 120 },
+    spacing: { before: E.esp },
     children: runs([
       { text: "Yo, " },
       { text: f.authName || "______________________________", bold: true },
@@ -374,7 +440,7 @@ export async function generateRegistroAcumulativoDocx(opts2: {
         text:
           ", doy mi consentimiento para que se efectúen con mi representado/a los procesos enmarcados en los ejes del Modelo de Gestión del DECE (Consejería, Promoción y prevención, Atención psicosocial e Inclusión socioeducativa) con la finalidad de mantener el bienestar psicoemocional y escolar del mismo.",
       },
-    ]),
+    ], undefined, E.sz),
   });
   const half = W / 2;
   const firmas = table([half, half], [
@@ -388,11 +454,11 @@ export async function generateRegistroAcumulativoDocx(opts2: {
     ),
   ]);
 
-  const gap = () => new Paragraph({ spacing: { after: 60 } });
+  const gap = () => new Paragraph({ spacing: { after: Math.round(E.esp / 2) }, children: [new TextRun({ text: "", size: E.sz })] });
   const doc = new Document({
     creator: "SADEX",
     title: `Registro acumulativo general - ${student.full_name}`,
-    styles: { default: { document: { run: { font: FONT, size: SIZE }, paragraph: { spacing: { line: 240, after: 0 } } } } },
+    styles: { default: { document: { run: { font: FONT, size: E.sz }, paragraph: { spacing: { line: 240, after: 0 } } } } },
     sections: [
       {
         properties: {
@@ -431,7 +497,7 @@ export async function generateRegistroAcumulativoDocx(opts2: {
           consentimiento,
           gap(),
           firmas,
-          new Paragraph({ spacing: { before: 120 }, children: runs([{ text: "Fecha: ", bold: true }]) }),
+          new Paragraph({ spacing: { before: E.esp }, children: runs([{ text: "Fecha: ", bold: true }], undefined, E.sz) }),
         ],
       },
     ],

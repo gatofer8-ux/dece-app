@@ -71,14 +71,14 @@ export const line = (color: string) => ({ style: BorderStyle.SINGLE, size: 4, co
 
 export type Run = { text: string; bold?: boolean; symbol?: boolean };
 
-export function runs(parts: Run[], color?: string): TextRun[] {
+export function runs(parts: Run[], color?: string, size: number = SIZE): TextRun[] {
   return parts.map(
     (p) =>
       new TextRun({
         text: p.text,
         bold: p.bold,
         font: p.symbol ? "Segoe UI Symbol" : FONT,
-        size: SIZE,
+        size,
         color,
       })
   );

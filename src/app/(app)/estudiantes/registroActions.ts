@@ -6,13 +6,26 @@ import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
 import { parseRegistro } from "@/lib/registroAcumulativo";
-import { buscarDireccion } from "@/lib/croquisMapa";
+import { buscarLugares, nombreDelPunto, sugerirLugares, type Lugar, type ResultadoBusqueda } from "@/lib/croquisLugares";
 
-/** Busca en el mapa la dirección del domicilio (solo se envía la dirección, no el nombre). */
-export async function buscarDireccionAction(direccion: string) {
+// Mapa del croquis: solo se envía la dirección escrita o el punto, nunca el nombre del estudiante.
+
+/** Busca la dirección del domicilio y devuelve varios lugares para elegir. */
+export async function buscarLugaresAction(direccion: string): Promise<ResultadoBusqueda> {
   await requireRole(["ADMIN", "DECE"]);
-  const res = await buscarDireccion(typeof direccion === "string" ? direccion : "");
-  return res ?? { error: "No se encontró esa dirección en el mapa. Marca el punto a mano o prueba con barrio, cantón y provincia." };
+  return buscarLugares(typeof direccion === "string" ? direccion : "");
+}
+
+/** Sugerencias mientras se escribe la dirección. */
+export async function sugerirLugaresAction(texto: string): Promise<Lugar[]> {
+  await requireRole(["ADMIN", "DECE"]);
+  return sugerirLugares(typeof texto === "string" ? texto : "");
+}
+
+/** Calle y barrio del punto marcado en el mapa. */
+export async function nombreDelPuntoAction(lat: number, lng: number): Promise<string | null> {
+  await requireRole(["ADMIN", "DECE"]);
+  return nombreDelPunto(Number(lat), Number(lng));
 }
 
 /** Destinos permitidos al volver después de guardar (evita redirecciones a otros sitios). */

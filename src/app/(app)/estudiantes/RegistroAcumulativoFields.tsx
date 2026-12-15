@@ -20,10 +20,7 @@ import {
 } from "@/lib/registroAcumulativo";
 import type { CampoSugerible, InfoExistente, ModoExpedientes, Sugerencia } from "@/lib/registroSugerencias";
 import AIAssistButton from "@/components/AIAssistButton";
-import dynamic from "next/dynamic";
-import { buscarDireccionAction } from "./registroActions";
-
-const LocationPicker = dynamic(() => import("@/components/LocationPicker"), { ssr: false });
+import CroquisUbicacion from "./CroquisUbicacion";
 
 const PARRAFOS = ["antecedentes_familiares", "antecedentes_medicos_familiares", "antecedentes_academicos", "observaciones", "croquis_descripcion"] as const;
 type Parrafo = (typeof PARRAFOS)[number];
@@ -90,42 +87,6 @@ export default function RegistroAcumulativoFields({
     setPrecargados(usados);
   };
   const ctxIA = contextoIA?.[r.modo_expedientes] || "";
-
-  // Croquis: ubicación del domicilio en el mapa, buscada por la dirección o marcada a mano.
-  const [mapaKey, setMapaKey] = useState(0);
-  const [buscando, setBuscando] = useState(false);
-  const [mapaMsg, setMapaMsg] = useState<string | null>(null);
-  // Dirección a buscar: editable; empieza con la dirección registrada del estudiante.
-  const [consulta, setConsulta] = useState(direccion);
-  const buscarEnMapa = async (el: HTMLElement) => {
-    let texto = consulta.trim();
-    if (!texto) {
-      // Si el campo está vacío, se usa lo escrito en Dirección y Barrio del formulario del estudiante.
-      const form = el.closest("form");
-      const campo = (n: string) => ((form?.elements.namedItem(n) as HTMLInputElement | null)?.value || "").trim();
-      texto = [campo("address"), campo("neighborhood")].filter(Boolean).join(", ");
-      if (texto) setConsulta(texto);
-    }
-    if (!texto) {
-      setMapaMsg("Escribe la dirección (calle, barrio, ciudad) o marca el punto a mano en el mapa.");
-      return;
-    }
-    setBuscando(true);
-    setMapaMsg(null);
-    const res = await buscarDireccionAction(texto);
-    setBuscando(false);
-    if ("error" in res) {
-      setMapaMsg(res.error);
-      return;
-    }
-    setR((p) => ({ ...p, croquis_lat: res.lat, croquis_lng: res.lng }));
-    setMapaKey((k) => k + 1);
-    setMapaMsg(
-      res.aproximado
-        ? `Ubicación aproximada (no se encontró la dirección exacta): ${res.encontrado}. Mueve el marcador al domicilio.`
-        : `Encontrado: ${res.encontrado}. Revisa el punto y arrástralo si hace falta.`
-    );
-  };
 
   // Párrafo largo: con ayuda de IA y, si hay, la información existente en SADEX para elegir.
   const parrafo = (k: Parrafo, label: string, rows = 3) => {
@@ -415,71 +376,12 @@ export default function RegistroAcumulativoFields({
       <div className="grid grid-cols-1 gap-4">
         {parrafo("antecedentes_academicos", "Antecedentes académicos (fecha de ingreso a la UE; procedencia; repetición de años; asignaturas)")}
         {parrafo("observaciones", "Observaciones", 2)}
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="label !mb-0" htmlFor="croquis_buscar">Ubicación del domicilio para el croquis</label>
-            <div className="flex gap-2">
-              {r.croquis_lat != null && (
-                <button
-                  type="button"
-                  className="text-xs text-rose-600 underline"
-                  onClick={() => {
-                    setR((p) => ({ ...p, croquis_lat: null, croquis_lng: null }));
-                    setMapaKey((k) => k + 1);
-                    setMapaMsg(null);
-                  }}
-                >
-                  Quitar ubicación
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              id="croquis_buscar"
-              className="input flex-1"
-              value={consulta}
-              onChange={(e) => setConsulta(e.target.value)}
-              onKeyDown={(e) => {
-                // Enter busca en el mapa en vez de enviar el formulario.
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  if (!buscando) void buscarEnMapa(e.currentTarget);
-                }
-              }}
-              placeholder="Ej.: Av. General Enríquez y Venezuela, Sangolquí"
-              aria-label="Dirección a buscar en el mapa"
-            />
-            <button type="button" className="btn-secondary text-xs whitespace-nowrap" onClick={(e) => buscarEnMapa(e.currentTarget)} disabled={buscando}>
-              {buscando ? "Buscando..." : "🔎 Buscar en el mapa"}
-            </button>
-          </div>
-          <p className="text-xs text-slate-500">
-            Escribe calle principal y secundaria, barrio y ciudad. Si no aparece exacta, se ubica el barrio o la ciudad y puedes mover el marcador.
-          </p>
-          {mapaMsg && <p className="text-xs text-slate-600">{mapaMsg}</p>}
-          <LocationPicker
-            key={mapaKey}
-            latName="croquis_mapa_lat"
-            lngName="croquis_mapa_lng"
-            defaultLat={r.croquis_lat}
-            defaultLng={r.croquis_lng}
-            onChange={(lat, lng) => setR((p) => ({ ...p, croquis_lat: Math.round(lat * 1e6) / 1e6, croquis_lng: Math.round(lng * 1e6) / 1e6 }))}
-          />
-          {r.croquis_lat != null && r.croquis_lng != null && (
-            <a
-              className="text-xs underline text-indigo-700"
-              target="_blank"
-              rel="noreferrer"
-              href={`https://www.google.com/maps/search/?api=1&query=${r.croquis_lat},${r.croquis_lng}`}
-            >
-              Ver este punto en Google Maps
-            </a>
-          )}
-          <p className="text-xs text-slate-500">
-            El mapa sale en el croquis de la ficha y del Word. La búsqueda envía solo la dirección (sin el nombre) al servicio de mapas de OpenStreetMap.
-          </p>
-        </div>
+        <CroquisUbicacion
+          direccion={direccion || ""}
+          lat={r.croquis_lat}
+          lng={r.croquis_lng}
+          onChange={(lat, lng) => setR((p) => ({ ...p, croquis_lat: lat, croquis_lng: lng }))}
+        />
         {parrafo("croquis_descripcion", "Croquis del domicilio — descripción breve (el croquis se dibuja a mano en la hoja impresa)", 2)}
       </div>
     </details>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Circle, useMap, useMapEvents } from "react-leaflet";
 import type { LeafletEvent } from "leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -63,6 +63,12 @@ export default function LocationPicker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position]);
   const [error, setError] = useState<string | null>(null);
+  // Margen de error (metros) de "Usar mi ubicación actual"; se borra al mover el punto a mano.
+  const [precision, setPrecision] = useState<number | null>(null);
+  const marcar = (lat: number, lng: number) => {
+    setPrecision(null);
+    setPosition([lat, lng]);
+  };
 
   const useMyLocation = () => {
     setError(null);
@@ -74,13 +80,14 @@ export default function LocationPicker({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setPosition([pos.coords.latitude, pos.coords.longitude]);
+        setPrecision(Math.round(pos.coords.accuracy || 0) || null);
         setLocating(false);
       },
       () => {
         setError("No se pudo obtener tu ubicación. Revisa los permisos de ubicación del navegador.");
         setLocating(false);
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   };
 
@@ -101,6 +108,13 @@ export default function LocationPicker({
       </div>
 
       {error && <p className="text-xs text-rose-600">{error}</p>}
+      {precision != null && (
+        <p className={`text-xs ${precision > 100 ? "text-amber-700" : "text-slate-600"}`}>
+          {precision > 100
+            ? `⚠️ Ubicación poco precisa (margen de unos ${precision >= 1000 ? `${(precision / 1000).toFixed(1)} km` : `${precision} m`}): sin GPS, el navegador la calcula por la red de internet. Usa el celular con el GPS activado, busca la dirección o arrastra el marcador al lugar correcto.`
+            : `Ubicación con un margen de unos ${precision} m. Ajusta el marcador si hace falta.`}
+        </p>
+      )}
 
       <div className="w-full h-64 rounded-lg overflow-hidden border border-slate-300 dark:border-slate-700">
         <MapContainer
@@ -112,8 +126,11 @@ export default function LocationPicker({
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-          <ClickToPick onPick={(lat, lng) => setPosition([lat, lng])} />
+          <ClickToPick onPick={marcar} />
           <Recenter position={position} />
+          {position && precision != null && precision > 30 && (
+            <Circle center={position} radius={precision} pathOptions={{ color: "#d97706", weight: 1, fillOpacity: 0.08 }} />
+          )}
           {position && (
             <Marker
               position={position}
@@ -122,7 +139,7 @@ export default function LocationPicker({
                 dragend: (e: LeafletEvent) => {
                   const marker = e.target as L.Marker;
                   const latLng = marker.getLatLng();
-                  setPosition([latLng.lat, latLng.lng]);
+                  marcar(latLng.lat, latLng.lng);
                 },
               }}
             />
