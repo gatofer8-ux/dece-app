@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { requireSession, requireInstitutionId } from "@/lib/session";
 import { canManageStudents, roleHomePath } from "@/lib/permissions";
 import { PageHeader, Badge, EmptyState, formatDate } from "@/components/ui";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
+import { tipoActividad18d02 } from "@/lib/formatos18d02Actividades";
 import { ACTIVITY_AXIS_LABELS, preventionThemeLabel, type ActivityRow, type UserRow } from "@/lib/types";
 
 const AXIS_COLOR: Record<string, string> = { PROMOCION: "blue", PREVENCION: "amber", CONVIVENCIA: "green" };
@@ -17,6 +19,7 @@ export default async function ActividadesPage({
   if (session.user.role === "DISTRITO") redirect(roleHomePath(session.user.role));
   const institutionId = requireInstitutionId(session);
   const canManage = canManageStudents(session.user.role);
+  const formato18d02 = usaFormatos18d02(institutionId);
 
   let where = "WHERE institution_id = ?";
   const params: any[] = [institutionId];
@@ -95,7 +98,7 @@ export default async function ActividadesPage({
                 <div>Responsable: {userMap.get(a.responsible_id) || "—"}</div>
               </div>
               {canManage && (
-                <div className="mt-3 pt-2 border-t border-slate-100">
+                <div className="mt-3 pt-2 border-t border-slate-100 flex flex-wrap gap-x-4 gap-y-1">
                   {reportByActivity.has(a.id) ? (
                     <Link
                       href={`/actividades/${a.id}/informe/${reportByActivity.get(a.id)}/imprimir`}
@@ -109,6 +112,11 @@ export default async function ActividadesPage({
                       className="text-xs font-semibold text-brand-700 hover:underline"
                     >
                       📄 Generar informe de taller
+                    </Link>
+                  )}
+                  {formato18d02 && (
+                    <Link href={`/actividades/${a.id}/formatos`} className="text-xs font-semibold text-emerald-700 hover:underline">
+                      📋 Agenda y registro de asistencia{tipoActividad18d02(a.standard_18d02) ? ` (${tipoActividad18d02(a.standard_18d02)!.estandar})` : ""}
                     </Link>
                   )}
                 </div>

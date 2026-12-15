@@ -806,6 +806,11 @@ export interface ActivityRow {
   responsible_id: string;
   participants_count: number | null;
   evidence_notes: string | null;
+  /** Formatos 18D02 (migración 0050): estándar al que aporta, hora de inicio, lugar y agenda de trabajo. */
+  standard_18d02?: string | null;
+  start_time?: string | null;
+  place?: string | null;
+  agenda_json?: string | null;
   created_at: string;
   updated_at: string;
 }
