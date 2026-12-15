@@ -9,6 +9,8 @@ import { generateObservationCommentAi, generateObservationGlobalAnalysisAi } fro
 import type { OfficialObservationData, OfficialObservationQuestionItem } from "@/lib/types";
 import { OFFICIAL_OBSERVATION_QUESTIONS } from "@/lib/observationSheet";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
+import { ubicacionSugerida } from "@/lib/guiaArchivoFisico";
 import DualSignatureModal, { type DualSignatureData } from "@/components/DualSignatureModal";
 
 const initialState: ActionState = { error: null };
@@ -189,6 +191,9 @@ export default function ObservationSheetOfficialForm({
   const [applicationDate, setApplicationDate] = useState(
     defaultData.application_date || new Date().toISOString().slice(0, 10)
   );
+  // Datos del aula visitada (formato de Estándares de Calidad)
+  const [aulaAsignatura, setAulaAsignatura] = useState(defaultData.aula_asignatura || "");
+  const [aulaDocente, setAulaDocente] = useState(defaultData.aula_docente || "");
 
   // Estados de IA
   const [generatingQuestionId, setGeneratingQuestionId] = useState<number | null>(null);
@@ -339,6 +344,8 @@ export default function ObservationSheetOfficialForm({
     },
     professional_name: professionalName,
     application_date: applicationDate,
+    aula_asignatura: aulaAsignatura,
+    aula_docente: aulaDocente,
   };
 
   return (
@@ -1017,6 +1024,30 @@ export default function ObservationSheetOfficialForm({
                 className="input input-sm w-full text-xs"
               />
             </div>
+
+            <div className="space-y-1">
+              <label className="font-bold text-slate-800" htmlFor="aula_asignatura">Aula visitada · Asignatura:</label>
+              <input
+                id="aula_asignatura"
+                value={aulaAsignatura}
+                onChange={(e) => setAulaAsignatura(e.target.value)}
+                placeholder="ej. Matemática"
+                maxLength={120}
+                className="input input-sm w-full text-xs"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-bold text-slate-800" htmlFor="aula_docente">Aula visitada · Docente:</label>
+              <input
+                id="aula_docente"
+                value={aulaDocente}
+                onChange={(e) => setAulaDocente(e.target.value)}
+                placeholder="Nombre del docente de la clase observada"
+                maxLength={160}
+                className="input input-sm w-full text-xs"
+              />
+            </div>
           </div>
 
           <div className="p-4 bg-white border border-dashed border-slate-300 rounded-lg text-center space-y-3">
@@ -1075,10 +1106,19 @@ export default function ObservationSheetOfficialForm({
               Para garantizar la constancia legal y auditoría física, registra la ubicación física en carpeta/archivador y opcionalmente adjunta copia escaneada o foto (PDF o Imagen) de la ficha de observación con firmas manuscritas y sellos institucionales.
             </p>
 
+            <GuiaArchivoFisico documento="ficha_observacion" />
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div>
-                <label className="block text-[11px] font-semibold text-amber-900 mb-1">
-                  Ubicación en Archivo Físico Institucional
+                <label className="flex items-center justify-between gap-2 text-[11px] font-semibold text-amber-900 mb-1">
+                  <span>Ubicación en Archivo Físico Institucional</span>
+                  <button
+                    type="button"
+                    onClick={() => setPhysicalFileRef(ubicacionSugerida("ficha_observacion"))}
+                    className="text-[10px] font-medium text-amber-800 underline hover:text-amber-950"
+                  >
+                    Usar ubicación sugerida
+                  </button>
                 </label>
                 <input
                   type="text"

@@ -8,6 +8,7 @@ import { getInterviewFormat } from "@/lib/entrevistaPreguntasFormat";
 import { injectStandardsIntoDocx } from "@/lib/docxStandards";
 import { decisionConsentimiento, generateConsentimientoDocx } from "@/lib/consentimientoPsicosocial";
 import { profesionalConsentimiento } from "@/lib/consentimientoProfesional";
+import { datosConsentimiento18d02, nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -29,6 +30,36 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string;
     | { seal_image: string | null }
     | undefined;
   const prof = profesionalConsentimiento(row.professional_id, session.user.name || "");
+
+  // Distrito 18D02: formato de Estándares de Calidad (tres autorizaciones).
+  if (usaFormatos18d02(institutionId)) {
+    const est = db
+      .prepare("SELECT s.document_id FROM case_files cf JOIN students s ON s.id = cf.student_id WHERE cf.id = ?")
+      .get(params.id) as { document_id: string | null } | undefined;
+    const ie = db.prepare("SELECT amie_code, address FROM institutions WHERE id = ?").get(institutionId) as
+      | { amie_code: string | null; address: string | null }
+      | undefined;
+    const buf = rellenar18d02(
+      "consentimiento",
+      datosConsentimiento18d02({
+        estudiante: v("student_name"),
+        cedulaEstudiante: est?.document_id || "",
+        curso: v("course"),
+        jornada: v("jornada"),
+        fechaIso: row.consent_date,
+        representante: v("representative_name"),
+        cedulaRepresentante: v("representative_document"),
+        telefono: v("representative_phone"),
+        servicio: row.decision,
+        circulos: row.decision_circulos,
+        imagen: row.decision_imagen,
+        profesional: prof.nombre,
+        institucion: ie ?? null,
+      })
+    );
+    logAudit({ userId: session.user.id, action: "EXPORTAR", entityType: "PsychosocialConsent", entityId: params.consentId, institutionId });
+    return respuestaDocx18d02(buf, nombreArchivo18d02("Consentimiento_informado", v("student_name")));
+  }
 
   let buffer = generateConsentimientoDocx({
     letterhead: getInterviewFormat(institutionId).letterhead,

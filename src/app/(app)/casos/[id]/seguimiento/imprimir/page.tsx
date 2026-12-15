@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { getCaseDocumentDefaults } from "@/lib/caseDocumentDefaults";
 import type { CaseFileRow, StudentRow, CaseActionRow, UserRow, InstitutionRow } from "@/lib/types";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 import SeguimientoPrintView from "./SeguimientoPrintView";
 
 export default async function ImprimirSeguimientoPage({ params }: { params: { id: string } }) {
@@ -43,6 +44,7 @@ export default async function ImprimirSeguimientoPage({ params }: { params: { id
   const studentGrade = studentGradeLabel(student) || [student.course, student.parallel].filter(Boolean).join(" ");
 
   return (
+    <>
     <SeguimientoPrintView
       caseFile={caseFile}
       student={student}
@@ -53,5 +55,9 @@ export default async function ImprimirSeguimientoPage({ params }: { params: { id
       userMap={userMap}
       representative={representative}
     />
+    <div className="no-print max-w-5xl mx-auto mt-4">
+      <GuiaArchivoFisico documento="ficha_seguimiento" />
+    </div>
+    </>
   );
 }

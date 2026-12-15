@@ -27,6 +27,9 @@ function campos(fd: FormData) {
     representative_document: text(fd, "representative_document", 30),
     representative_phone: text(fd, "representative_phone", 40),
     decision: decisionConsentimiento(fd.get("decision")),
+    // Formato 18D02 (solo llegan si el formulario las muestra)
+    decision_circulos: fd.has("decision_circulos") ? decisionConsentimiento(fd.get("decision_circulos")) : null,
+    decision_imagen: fd.has("decision_imagen") ? decisionConsentimiento(fd.get("decision_imagen")) : null,
     reason: text(fd, "reason", 1500),
   };
 }
@@ -41,8 +44,9 @@ export async function createConsentimiento(caseId: string, formData: FormData) {
   db.prepare(
     `INSERT INTO psychosocial_consents
        (id, case_file_id, institution_id, professional_id, consent_date, student_name, course, jornada,
-        representative_name, representative_document, representative_phone, decision, reason)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        representative_name, representative_document, representative_phone, decision, reason,
+        decision_circulos, decision_imagen)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     caseId,
@@ -56,7 +60,9 @@ export async function createConsentimiento(caseId: string, formData: FormData) {
     c.representative_document,
     c.representative_phone,
     c.decision,
-    c.reason
+    c.reason,
+    c.decision_circulos ?? "PENDIENTE",
+    c.decision_imagen ?? "PENDIENTE"
   );
 
   db.prepare(`INSERT INTO case_actions (id, case_file_id, author_id, type, description) VALUES (?, ?, ?, ?, ?)`).run(
@@ -83,7 +89,9 @@ export async function updateConsentimiento(caseId: string, consentId: string, fo
     .prepare(
       `UPDATE psychosocial_consents
           SET consent_date = ?, student_name = ?, course = ?, jornada = ?, representative_name = ?,
-              representative_document = ?, representative_phone = ?, decision = ?, reason = ?, updated_at = datetime('now')
+              representative_document = ?, representative_phone = ?, decision = ?, reason = ?,
+              decision_circulos = COALESCE(?, decision_circulos), decision_imagen = COALESCE(?, decision_imagen),
+              updated_at = datetime('now')
         WHERE id = ? AND case_file_id = ? AND institution_id = ?`
     )
     .run(
@@ -96,6 +104,8 @@ export async function updateConsentimiento(caseId: string, consentId: string, fo
       c.representative_phone,
       c.decision,
       c.reason,
+      c.decision_circulos,
+      c.decision_imagen,
       consentId,
       caseId,
       institutionId

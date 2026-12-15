@@ -8,6 +8,7 @@ import type { CaseFileRow, StudentRow } from "@/lib/types";
 import { createConsentimiento } from "../actions";
 import ConsentimientoForm from "../ConsentimientoForm";
 import { profesionalConsentimiento } from "@/lib/consentimientoProfesional";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 export default async function NuevoConsentimientoPage({ params }: { params: { id: string } }) {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -36,8 +37,11 @@ export default async function NuevoConsentimientoPage({ params }: { params: { id
           representative_document: f.authDoc,
           representative_phone: f.authPhone,
           decision: "PENDIENTE",
+          decision_circulos: "PENDIENTE",
+          decision_imagen: "PENDIENTE",
           reason: "",
         }}
+        formato18d02={usaFormatos18d02(institutionId)}
         profesional={profesionalConsentimiento(session.user.id, session.user.name || "")}
         action={createConsentimiento.bind(null, caseFile.id)}
         cancelHref={`/casos/${caseFile.id}`}

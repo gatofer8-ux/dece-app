@@ -94,6 +94,7 @@ import DeleteButton from "@/components/DeleteButton";
 import { suggestChecklistCategory, checklistRoleKey } from "@/lib/checklists";
 import { SUBNIVEL_LABELS, RISK_LEVEL_LABELS } from "@/lib/observationSheet";
 import { careFollowupTypeLabel } from "@/lib/carePlan";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 import { currentReportMonth, monthLabel, YES_NO_OPTIONS } from "@/lib/riskMatrix";
 
 const STATUS_COLOR: Record<string, string> = {
@@ -113,6 +114,7 @@ export default async function CasoDetallePage({
 }) {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
+  const formato18d02 = usaFormatos18d02(institutionId);
   const caseFile = db
     .prepare("SELECT * FROM case_files WHERE id = ? AND institution_id = ?")
     .get(params.id, institutionId) as CaseFileRow | undefined;
@@ -1430,6 +1432,16 @@ export default async function CasoDetallePage({
                     >
                       📥 Word
                     </a>
+                    {formato18d02 && (
+                      <a
+                        href={`/api/casos/${caseFile.id}/alertas/${al.id}/export-word?formato=general`}
+                        download
+                        className="text-xs text-blue-700 hover:underline whitespace-nowrap font-medium"
+                        title="Ficha general de notificación de alerta (formato 18D02)"
+                      >
+                        📥 Ficha general
+                      </a>
+                    )}
                     <a
                       href={`/api/casos/${caseFile.id}/alertas/${al.id}/export-pdf`}
                       target="_blank"

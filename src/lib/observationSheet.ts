@@ -348,5 +348,7 @@ export function parseOfficialObservationData(
     },
     professional_name: String(parsed.professional_name || professionalName || ""),
     application_date: String(parsed.application_date || def.application_date),
+    aula_asignatura: String(parsed.aula_asignatura || ""),
+    aula_docente: String(parsed.aula_docente || ""),
   };
 }

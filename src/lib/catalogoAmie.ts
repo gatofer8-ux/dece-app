@@ -121,3 +121,11 @@ export function buscarInstituciones(q: string, limite = 15): InstitucionCatalogo
     .slice(0, limite)
     .map((e) => aInstitucion(e.r));
 }
+
+/** Institución exacta por código AMIE (o null si no está en el catálogo). */
+export function institucionPorAmie(amie: string | null | undefined): InstitucionCatalogo | null {
+  const codigo = (amie || "").toUpperCase().replace(/\s+/g, "");
+  if (!codigo) return null;
+  const r = datos().instituciones.find((x) => x[0] === codigo);
+  return r ? aInstitucion(r) : null;
+}
