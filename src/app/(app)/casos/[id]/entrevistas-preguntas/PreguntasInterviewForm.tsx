@@ -13,6 +13,7 @@ import {
   type TipoEntrevista,
 } from "@/lib/entrevistaPreguntas";
 import { distributeNarrativeAi } from "./actions";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
 const NARRATIVE_ID = "interview-narrative";
 
@@ -185,6 +186,7 @@ export default function PreguntasInterviewForm({
         <Link href={cancelHref} className="btn-secondary">Cancelar</Link>
         <button type="submit" className="btn-primary">{isEditing ? "Guardar cambios" : "Guardar entrevista"}</button>
       </div>
+      <GuiaArchivoFisico documento="entrevista" />
     </form>
   );
 }

@@ -8,6 +8,7 @@ import { INTERVENTION_TYPE_OPTIONS } from "@/lib/carePlan";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
 import DualSignatureModal, { type DualSignatureData } from "@/components/DualSignatureModal";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
 const initialState: ActionState = { error: null };
 
@@ -231,6 +232,7 @@ export default function CarePlanForm({ caseId, studentName }: { caseId: string; 
       <div className="flex justify-end">
         <SubmitButton />
       </div>
+      <GuiaArchivoFisico documento="plan_atencion" />
     </form>
   );
 }

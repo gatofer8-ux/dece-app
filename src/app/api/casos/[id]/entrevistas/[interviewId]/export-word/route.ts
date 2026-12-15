@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { generateInterviewDocx } from "@/lib/docxExport";
+import { nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
+import { datosEntrevistaLibre18d02 } from "@/lib/formatos18d02Atencion";
 import type { CaseInterviewRow, StudentRow, InstitutionRow, CaseFileRow, UserRow } from "@/lib/types";
 
 export async function GET(
@@ -54,6 +56,12 @@ export async function GET(
     }
   } else if (session.user.role === "ADMIN" || /coord/i.test((session.user as any).job_title || "")) {
     analystRole = "COORDINADOR/A DECE";
+  }
+
+  // Distrito 18D02: "Entrevista a estudiantes / representantes" del distrito.
+  if (usaFormatos18d02(targetInstId)) {
+    const datos = datosEntrevistaLibre18d02({ interview, student, institutionId: targetInstId, professionalName });
+    return respuestaDocx18d02(rellenar18d02("entrevista_libre", datos), nombreArchivo18d02("Entrevista", student.full_name));
   }
 
   const docBuffer = await generateInterviewDocx({

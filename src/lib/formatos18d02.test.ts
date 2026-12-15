@@ -111,11 +111,29 @@ describe("alerta 18D02", () => {
 });
 
 describe("plantillas Word 18D02", () => {
-  const plantillas: Plantilla18d02[] = ["consentimiento", "seguimiento", "observacion", "alerta_general", "alerta_docentes"];
+  const plantillas: Plantilla18d02[] = [
+    "consentimiento", "seguimiento", "observacion", "alerta_general", "alerta_docentes",
+    "derivacion", "oficio_derivacion", "plan_atencion", "plan_atencion_nee", "entrevista_libre",
+    "entrevista_estudiantes", "entrevista_representantes", "acta_socializacion",
+  ];
+  /** Texto del cuerpo, encabezados y pies. */
+  const textoCompleto = (buf: Buffer) => {
+    const zip = new PizZip(buf);
+    return Object.keys(zip.files)
+      .filter((n) => /^word\/(document|header\d*|footer\d*)\.xml$/.test(n))
+      .map((n) => (zip.file(n)!.asText().match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map((t) => t.replace(/<[^>]+>/g, "")).join(""))
+      .join(" ");
+  };
   it.each(plantillas)("%s se llena sin marcadores sueltos ni datos de la institución de origen", (p) => {
-    const texto = textoDocx(rellenar18d02(p, { estudiante: "ZZPRUEBA", filas: [], detalle_lineas: [{}], especificar_lineas: [{}] }));
+    const vacia = [{}];
+    const texto = textoCompleto(
+      rellenar18d02(p, {
+        estudiante: "ZZPRUEBA", filas: [], detalle_lineas: vacia, especificar_lineas: vacia, acciones: vacia,
+        resp_a: vacia, resp_b: vacia, resp_c: vacia, resp_d: vacia, docentes: vacia, recomendaciones: vacia, acuerdos: vacia,
+      })
+    );
     expect(texto).not.toMatch(/[{}]/);
-    expect(texto).not.toMatch(/Picaihua/i);
+    expect(texto).not.toMatch(/Picaihua|Cipreses/i);
   });
 
   it("las plantillas no guardan el autor del documento original", () => {

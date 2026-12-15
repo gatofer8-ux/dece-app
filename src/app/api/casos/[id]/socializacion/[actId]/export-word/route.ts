@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { generateSocializationActDocx } from "@/lib/docxExport";
+import { nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
+import { datosActaSocializacion18d02 } from "@/lib/formatos18d02Atencion";
 import type {
   SocializationActRow,
   StudentRow,
@@ -56,6 +58,15 @@ export async function GET(
   const currentUser = db
     .prepare("SELECT * FROM users WHERE id = ?")
     .get(session.user.id) as UserRow | undefined;
+
+  // Distrito 18D02: "Acta de Reunión / Socialización de casos" del distrito.
+  if (usaFormatos18d02(institutionId)) {
+    const autor = act.created_by
+      ? (db.prepare("SELECT * FROM users WHERE id = ?").get(act.created_by) as UserRow | undefined)
+      : undefined;
+    const datos = datosActaSocializacion18d02({ act, student, institution, user: autor ?? currentUser });
+    return respuestaDocx18d02(rellenar18d02("acta_socializacion", datos), nombreArchivo18d02("Acta_Socializacion", student.full_name));
+  }
 
   let analystRole = currentUser?.role === "ADMIN" || /coord/i.test(currentUser?.job_title || "")
     ? "COORDINADOR/A DECE"

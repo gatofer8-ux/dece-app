@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { generateCarePlanDocx } from "@/lib/docxExport";
+import { nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
+import { datosPlanAtencion18d02 } from "@/lib/formatos18d02Atencion";
 import type {
   CaseCarePlanRow,
   StudentRow,
@@ -56,6 +58,16 @@ export async function GET(
   const professional = plan.professional_id
     ? (db.prepare("SELECT * FROM users WHERE id = ?").get(plan.professional_id) as UserRow | undefined)
     : undefined;
+
+  // Distrito 18D02: plan de atención del distrito (general, o NEE con ?formato=nee).
+  if (usaFormatos18d02(institutionId)) {
+    const nee = req.nextUrl.searchParams.get("formato") === "nee";
+    const datos = datosPlanAtencion18d02({ plan, student, institution, professional });
+    return respuestaDocx18d02(
+      rellenar18d02(nee ? "plan_atencion_nee" : "plan_atencion", datos),
+      nombreArchivo18d02(nee ? "Plan_Atencion_NEE" : "Plan_Atencion", student.full_name)
+    );
+  }
 
   let analystRole = "ANALISTA DECE";
   if (professional) {

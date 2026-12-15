@@ -7,6 +7,8 @@ import { formatDate } from "@/components/ui";
 import type { CaseFileRow, StudentRow, CaseInterviewRow, UserRow, InstitutionRow } from "@/lib/types";
 import PrintButton from "@/components/PrintButton";
 import StandardsBlock from "@/components/StandardsBlock";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 export default async function ImprimirEntrevistaPage({ params }: { params: { id: string; interviewId: string } }) {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -23,6 +25,7 @@ export default async function ImprimirEntrevistaPage({ params }: { params: { id:
 
   const student = db.prepare("SELECT * FROM students WHERE id = ?").get(caseFile.student_id) as StudentRow;
   const institution = db.prepare("SELECT * FROM institutions WHERE id = ?").get(institutionId) as InstitutionRow;
+  const formato18d02 = usaFormatos18d02(institutionId);
   const professional = interview.professional_id
     ? (db.prepare("SELECT * FROM users WHERE id = ?").get(interview.professional_id) as UserRow | undefined)
     : undefined;
@@ -107,6 +110,16 @@ export default async function ImprimirEntrevistaPage({ params }: { params: { id:
           </a>
           <PrintButton hideWordButton={true} className="p-0 bg-transparent border-0" />
         </div>
+      </div>
+      {formato18d02 && (
+        <div className="no-print mx-4 mt-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 space-y-1">
+          <p>
+            <strong>Distrito 18D02:</strong> «Descargar Word» entrega el formato de Estándares de Calidad del distrito. Esta vista de impresión es el formato general de SADEX.
+          </p>
+        </div>
+      )}
+      <div className="no-print mx-4 mt-3">
+        <GuiaArchivoFisico documento="entrevista" />
       </div>
       <div id="printable-content" className="p-8 print:p-0 text-sm font-['Arial',sans-serif] text-black">
         

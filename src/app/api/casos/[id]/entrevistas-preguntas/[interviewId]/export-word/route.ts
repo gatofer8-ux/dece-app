@@ -8,6 +8,9 @@ import { getInterviewFormat, getInterviewTemplate } from "@/lib/entrevistaPregun
 import { fillCustomTemplate, generateDefaultInterviewDocx, type InterviewDocData } from "@/lib/entrevistaPreguntasDocx";
 import { injectStandardsIntoDocx } from "@/lib/docxStandards";
 import { generateMineducInterviewDocx } from "@/lib/entrevistaPreguntasMineduc";
+import { nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
+import { datosEntrevistaSemi18d02 } from "@/lib/formatos18d02Atencion";
+import type { StudentRow } from "@/lib/types";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -42,6 +45,27 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string;
   const inst = db.prepare("SELECT seal_image FROM institutions WHERE id = ?").get(institutionId) as
     | { seal_image: string | null }
     | undefined;
+
+  // Distrito 18D02: entrevistas semiestructuradas del distrito (estudiantes y
+  // representantes). La de docentes no tiene formato distrital y sigue con la general.
+  const tipoCodigo = tipoEntrevista(row.interviewee_type);
+  if (tipoCodigo !== "DOCENTE" && usaFormatos18d02(institutionId)) {
+    const student = db
+      .prepare("SELECT s.* FROM students s JOIN case_files c ON c.student_id = s.id WHERE c.id = ? AND c.institution_id = ?")
+      .get(params.id, institutionId) as StudentRow | undefined;
+    if (!student) return NextResponse.json({ error: "Estudiante no encontrado" }, { status: 404 });
+    const datos = datosEntrevistaSemi18d02({
+      tipo: tipoCodigo,
+      structure: parseStructure(row.structure_json),
+      answers: parseAnswers(row.answers_json),
+      entrevistado: row.interviewee_name || "",
+      student,
+      fechaIso: row.application_date,
+    });
+    logAudit({ userId: session.user.id, action: "EXPORTAR", entityType: "StudentQuestionInterview", entityId: params.interviewId, institutionId });
+    const plantilla = tipoCodigo === "REPRESENTANTE" ? "entrevista_representantes" : "entrevista_estudiantes";
+    return respuestaDocx18d02(rellenar18d02(plantilla, datos), nombreArchivo18d02(TIPOS_ENTREVISTA[tipoCodigo].archivo, row.interviewee_name));
+  }
 
   const format = getInterviewFormat(institutionId);
   const tipo = TIPOS_ENTREVISTA[tipoEntrevista(row.interviewee_type)];
