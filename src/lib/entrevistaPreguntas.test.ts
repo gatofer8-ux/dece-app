@@ -339,3 +339,44 @@ describe("entrevista para representantes", () => {
     expect(zip.file("word/media/image3.png")).toBeTruthy();
   });
 });
+
+import { DOCENTES_STRUCTURE, TIPOS_ENTREVISTA } from "./entrevistaPreguntas";
+
+describe("entrevista para docentes", () => {
+  it("trae las preguntas de la sección 6.3 de la Guía del Modelo DECE, con ids únicos", () => {
+    expect(DOCENTES_STRUCTURE.title).toBe("ENTREVISTA PARA DOCENTES");
+    expect(DOCENTES_STRUCTURE.sections.map((s) => s.questions.length)).toEqual([6, 10, 5, 1]);
+    const ids = [REPRESENTANTES_STRUCTURE, DOCENTES_STRUCTURE].flatMap((st) => st.sections.flatMap((s) => s.questions.map((q) => q.id)));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(parseStructure(JSON.stringify(DOCENTES_STRUCTURE))).toEqual(DOCENTES_STRUCTURE);
+    expect(tipoEntrevista("docente")).toBe("DOCENTE");
+    expect(TIPOS_ENTREVISTA.DOCENTE.estructura).toBe(DOCENTES_STRUCTURE);
+    expect(TIPOS_ENTREVISTA.ESTUDIANTE.estructura).toBeNull();
+  });
+
+  it("el Word lleva membrete, preguntas, firma del docente y los estándares", () => {
+    const t = TIPOS_ENTREVISTA.DOCENTE;
+    const data = sampleData({
+      structure: structuredClone(DOCENTES_STRUCTURE),
+      answers: { db4: "Relación cercana", dd1: "Sin novedades" },
+      student: "Docente Ejemplo",
+      signerLabel: t.firma,
+    });
+    const buf = injectStandardsIntoDocx(generateMineducInterviewDocx(data), t.estandar);
+    const body = plain(partText(buf, "word/document.xml"));
+    for (const s of [
+      "ENTREVISTA PARA DOCENTES",
+      "E.D3.C1.DE11",
+      "E.D3.C1.DE12",
+      "Docente Ejemplo",
+      "¿Cómo considera que es la relación entre usted y él o la estudiante?",
+      "Relación cercana",
+      "D.- COMENTARIOS ADICIONALES U OBSERVACIONES",
+      "Sin novedades",
+    ]) {
+      expect(body).toContain(s);
+    }
+    expect(body).not.toContain("Nombres y Apellidos del estudiante");
+    expect(new PizZip(buf).file("word/media/image3.png")).toBeTruthy();
+  });
+});

@@ -84,6 +84,7 @@ import {
   deleteCaseClosureReport,
 } from "../actions";
 import { deleteQuestionInterview } from "./entrevistas-preguntas/actions";
+import { TIPOS_ENTREVISTA, tipoEntrevista } from "@/lib/entrevistaPreguntas";
 import { createReferral, updateReferralStatus, deleteReferral } from "../../derivaciones/actions";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
@@ -176,7 +177,7 @@ export default async function CasoDetallePage({
     })),
     ...questionInterviews.map((qi) => ({
       kind: "preguntas" as const,
-      representante: qi.interviewee_type === "REPRESENTANTE",
+      etiqueta: TIPOS_ENTREVISTA[tipoEntrevista(qi.interviewee_type)].etiqueta,
       id: qi.id,
       name: qi.interviewee_name,
       date: qi.application_date || qi.created_at,
@@ -841,7 +842,7 @@ export default async function CasoDetallePage({
                     <div className="text-xs text-slate-400 flex items-center gap-2">
                       <span>{formatDate(it.date)}</span>
                       <span className="rounded-full border border-slate-200 px-1.5 text-[10px] text-slate-500">
-                        {it.kind === "semi" ? "Semiestructurada" : it.representante ? "Para representantes" : "Por preguntas"}
+                        {it.kind === "semi" ? "Semiestructurada" : it.etiqueta}
                       </span>
                     </div>
                   </div>
