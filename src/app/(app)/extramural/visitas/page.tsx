@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { PageHeader, Badge, EmptyState, formatDateTime } from "@/components/ui";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 const STATUS_COLOR: Record<string, string> = {
   PROGRAMADA: "amber",
@@ -12,6 +13,7 @@ const STATUS_COLOR: Record<string, string> = {
 export default async function HomeVisitsPage() {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
+  const formato18d02 = usaFormatos18d02(institutionId);
 
   const visits = db
     .prepare(
@@ -84,6 +86,15 @@ export default async function HomeVisitsPage() {
                       >
                         Ver detalles
                       </Link>
+                      {formato18d02 && (
+                        <a
+                          href={`/api/extramural/visitas/${visit.id}/export-word`}
+                          className="ml-3 text-emerald-700 hover:text-emerald-900 font-medium"
+                          title="Ficha para el Acompañamiento psicosocial extramural (formato del Distrito 18D02)"
+                        >
+                          📄 Ficha
+                        </a>
+                      )}
                     </td>
                   </tr>
                 ))}

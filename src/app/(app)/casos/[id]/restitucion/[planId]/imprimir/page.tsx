@@ -27,6 +27,8 @@ import { formatDate } from "@/components/ui";
 import { type DualSignatureData } from "@/components/DualSignatureModal";
 import { formatStudentCourseFull } from "@/lib/studentCourse";
 import StandardsBlock from "@/components/StandardsBlock";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 export default async function ImprimirPlanRestitucionPage({
   params,
@@ -35,6 +37,7 @@ export default async function ImprimirPlanRestitucionPage({
 }) {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
+  const formato18d02 = usaFormatos18d02(institutionId);
 
   const caseFile = db
     .prepare("SELECT * FROM case_files WHERE id = ? AND institution_id = ?")
@@ -230,6 +233,15 @@ export default async function ImprimirPlanRestitucionPage({
           {/* Botón de impresión / Guardar como PDF (sin botón de Word duplicado) */}
           <PrintButton hideWordButton={true} className="p-0 bg-transparent border-0" />
         </div>
+      </div>
+
+      {formato18d02 && (
+        <div className="no-print mx-4 mb-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+          <strong>Distrito 18D02:</strong> «Descargar Word» entrega el formato de Estándares de Calidad del distrito. Esta vista de impresión es el formato general de SADEX.
+        </div>
+      )}
+      <div className="no-print mx-4 mb-4">
+        <GuiaArchivoFisico documento="plan_restitucion" />
       </div>
 
       {/* Hoja A4 con membrete oficial */}

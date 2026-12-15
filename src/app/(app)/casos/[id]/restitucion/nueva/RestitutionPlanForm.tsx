@@ -29,6 +29,7 @@ import type { CaseRestitutionPlanRow, StudentRow, InstitutionRow, SchoolYearRow 
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
 import DualSignatureModal, { type DualSignatureData } from "@/components/DualSignatureModal";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
 const initialState: ActionState = { error: null };
 
@@ -1261,6 +1262,7 @@ export default function RestitutionPlanForm({
         </Link>
         <SubmitButton isEdit={isEdit} />
       </div>
+      <GuiaArchivoFisico documento="plan_restitucion" />
     </form>
   );
 }

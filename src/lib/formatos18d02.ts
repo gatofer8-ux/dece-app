@@ -32,7 +32,12 @@ export type Plantilla18d02 =
   | "entrevista_libre"
   | "entrevista_estudiantes"
   | "entrevista_representantes"
-  | "acta_socializacion";
+  | "acta_socializacion"
+  | "informe_victimas"
+  | "plan_restitucion"
+  | "seguimiento_bimensual"
+  | "circulo"
+  | "extramural";
 
 /** ¿La institución pertenece al distrito 18D02 (usa los formatos de Estándares de Calidad)? */
 export function usaFormatos18d02(institutionId: string | null | undefined): boolean {

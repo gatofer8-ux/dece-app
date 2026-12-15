@@ -3,6 +3,8 @@ import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { generateRestitutionPlanDocx } from "@/lib/restitutionDocxExport";
 import { ensureDefaultSchoolYear } from "@/lib/schoolYear";
+import { nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
+import { datosPlanRestitucion18d02 } from "@/lib/formatos18d02Proteccion";
 import type {
   CaseRestitutionPlanRow,
   StudentRow,
@@ -53,6 +55,12 @@ export async function GET(
         | InstitutionRow
         | undefined)
     : null;
+
+  // Distrito 18D02: formato de Estándares de Calidad del distrito.
+  if (usaFormatos18d02(institutionId)) {
+    const datos = datosPlanRestitucion18d02({ plan, student, institution: institution ?? null });
+    return respuestaDocx18d02(rellenar18d02("plan_restitucion", datos), nombreArchivo18d02("Plan_Acompanamiento_Restitucion", student.full_name));
+  }
 
   const activeYear = institutionId ? ensureDefaultSchoolYear(institutionId) : null;
 

@@ -6,6 +6,8 @@ import type { CaseFileRow, StudentRow, BimonthlyReportRow } from "@/lib/types";
 import { parseProcessesData } from "@/lib/bimonthlyReport";
 import PrintButton from "@/components/PrintButton";
 import StandardsBlock from "@/components/StandardsBlock";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 export default async function ImprimirInformeBimensualPage({
   params,
@@ -14,6 +16,7 @@ export default async function ImprimirInformeBimensualPage({
 }) {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
+  const formato18d02 = usaFormatos18d02(institutionId);
 
   const caseFile = db
     .prepare("SELECT * FROM case_files WHERE id = ? AND institution_id = ?")
@@ -92,6 +95,15 @@ export default async function ImprimirInformeBimensualPage({
           </a>
           <PrintButton hideWordButton={true} />
         </div>
+      </div>
+
+      {formato18d02 && (
+        <div className="no-print mx-4 mb-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+          <strong>Distrito 18D02:</strong> «Descargar Word» entrega el formato de Estándares de Calidad del distrito. Esta vista de impresión es el formato general de SADEX.
+        </div>
+      )}
+      <div className="no-print mx-4 mb-4">
+        <GuiaArchivoFisico documento="informe_bimensual" />
       </div>
 
       {/* Contenedor del documento oficial en formato horizontal */}

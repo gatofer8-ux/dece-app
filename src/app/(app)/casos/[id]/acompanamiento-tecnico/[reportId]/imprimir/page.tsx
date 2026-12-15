@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import PrintButton from "@/components/PrintButton";
 import DocumentHeader from "@/components/DocumentHeader";
 import type { CaseAccompanimentReportRow, InstitutionRow } from "@/lib/types";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 import {
   parseIndicators,
   parseRiskProtection,
@@ -35,6 +37,7 @@ export default async function ImprimirInformeAcompanamientoPage({
 }) {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
+  const formato18d02 = usaFormatos18d02(institutionId);
   const r = db
     .prepare("SELECT * FROM case_accompaniment_reports WHERE id = ? AND case_file_id = ? AND institution_id = ?")
     .get(params.reportId, params.id, institutionId) as CaseAccompanimentReportRow | undefined;
@@ -75,6 +78,15 @@ export default async function ImprimirInformeAcompanamientoPage({
           <a href={`/api/casos/${params.id}/acompanamiento-tecnico/${params.reportId}/export-word`} className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded font-semibold">📥 Descargar Word</a>
           <PrintButton hideWordButton />
         </div>
+      </div>
+
+      {formato18d02 && (
+        <div className="no-print mx-4 mb-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+          <strong>Distrito 18D02:</strong> «Descargar Word» entrega el formato de Estándares de Calidad del distrito. Esta vista de impresión es el formato general de SADEX.
+        </div>
+      )}
+      <div className="no-print mx-4 mb-4">
+        <GuiaArchivoFisico documento="informe_acompanamiento" />
       </div>
 
       <div id="printable-content" className="p-6 print:p-0 text-black">

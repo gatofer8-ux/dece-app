@@ -27,6 +27,7 @@ import {
 } from "@/lib/accompanimentReport";
 import type { CaseAccompanimentReportRow } from "@/lib/types";
 import DualSignatureModal, { type DualSignatureData } from "@/components/DualSignatureModal";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
 type AiKey = keyof typeof ACCOMPANIMENT_AI_LABELS;
 
@@ -422,6 +423,7 @@ export default function AccompanimentReportForm({
       <div className="flex justify-end">
         <button type="submit" className="btn-primary">{mode === "edit" ? "Guardar cambios" : "Guardar y ver informe"}</button>
       </div>
+      <GuiaArchivoFisico documento="informe_acompanamiento" />
     </form>
   );
 }
