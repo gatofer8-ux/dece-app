@@ -2,7 +2,8 @@ import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { PageHeader, getTodayEcuador } from "@/components/ui";
 import { createAppointment } from "../actions";
-import type { StudentRow, UserRow, CaseFileRow } from "@/lib/types";
+import type { StudentRow, CaseFileRow } from "@/lib/types";
+import { profesionalesSeleccionables } from "@/lib/profesionalesSeleccionables";
 
 export default async function NuevaCitaPage({
   searchParams,
@@ -15,9 +16,7 @@ export default async function NuevaCitaPage({
   const students = db
     .prepare("SELECT * FROM students WHERE active = 1 AND institution_id = ? ORDER BY full_name ASC")
     .all(institutionId) as StudentRow[];
-  const professionals = db
-    .prepare("SELECT * FROM users WHERE role IN ('DECE','ADMIN') AND active = 1 AND institution_id = ? ORDER BY name ASC")
-    .all(institutionId) as UserRow[];
+  const professionals = profesionalesSeleccionables(db, institutionId, session.user.id);
 
   let caseFile: CaseFileRow | undefined;
   if (searchParams.caso) {
