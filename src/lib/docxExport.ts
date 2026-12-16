@@ -47,7 +47,6 @@ import type {
   CaseCorresponsibilityActRow,
 } from "./types";
 import { LEGAL_BASIS_TEXT, parseStringList } from "./situationalReport";
-import { currentSchoolYearText } from "./schoolYearText";
 import { parseProcessesData } from "./bimonthlyReport";
 import { createStandardsParagraphs, injectStandardsIntoDocx } from "./docxStandards";
 import { formatDate } from "@/components/ui";
@@ -249,7 +248,7 @@ activeYear?: SchoolYearRow | null;
                   new TableCell({
                     columnSpan: 2,
                     width: { size: 53, type: WidthType.PERCENTAGE },
-                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: (report as { report_number?: string | null }).report_number || `Mineduc-CZ3-18D02-UESR-DECE-${currentSchoolYearText()}-${report.id.substring(0, 4).toUpperCase()}`, bold: true, size: 14 })] })],
+                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: (report as { report_number?: string | null }).report_number || "[COMPLETAR]", bold: true, size: 14 })] })],
                   }),
                 ],
               }),
@@ -937,7 +936,7 @@ export async function generateViolenceReportDocx(opts: {
             alignment: AlignmentType.CENTER,
             children: [
               new TextRun({
-                text: (institution?.name || "UNIDAD EDUCATIVA “SANTA ROSA”").toUpperCase(),
+                text: (institution?.name || "[COMPLETAR]").toUpperCase(),
                 bold: true,
                 size: 24,
                 font: FONT_NAME,
@@ -1001,7 +1000,7 @@ export async function generateViolenceReportDocx(opts: {
                         spacing: { after: 0, before: 0 },
                         children: [
                           new TextRun({ text: "Institución educativa: ", bold: true, size: FONT_SIZE, font: FONT_NAME }),
-                          new TextRun({ text: institution?.name || "UNIDAD EDUCATIVA “SANTA ROSA”", size: FONT_SIZE, font: FONT_NAME }),
+                          new TextRun({ text: institution?.name || "[COMPLETAR]", size: FONT_SIZE, font: FONT_NAME }),
                         ],
                       }),
                     ],

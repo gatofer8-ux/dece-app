@@ -89,7 +89,7 @@ export default function AnnualReportForm({
 
   // Código correlativo y Fecha
   const [reportCode, setReportCode] = useState(
-    report?.report_code || defaultReportCode || `Mineduc-CZ3-18D02-UESR-DECE-MJ-${schoolYearText.replace(/\s+/g, "")}-001`
+    report?.report_code || defaultReportCode || "[COMPLETAR]"
   );
   const [reportDate, setReportDate] = useState(
     report?.report_date || new Date().toISOString().split("T")[0]

@@ -153,7 +153,7 @@ export default async function ImprimirInformeHechoViolenciaPage({
         {/* Encabezado Oficial Fiel: Centrado, 18pt / 12pt */}
         <div className="text-center mb-3">
           <h1 className="font-bold text-2xl uppercase tracking-wider text-black">
-            {institution.name || "UNIDAD EDUCATIVA “SANTA ROSA”"}
+            {institution.name || "[COMPLETAR]"}
           </h1>
           <h2 className="text-base uppercase tracking-wide text-black mt-0.5 font-normal">
             ANEXO 1. FORMATO: INFORME DE REPORTE DEL HECHO DE VIOLENCIA
@@ -171,7 +171,7 @@ export default async function ImprimirInformeHechoViolenciaPage({
             </tr>
             <tr>
               <td colSpan={4} className="border border-[#808080] px-2 py-1" style={{ backgroundColor: "#F2F2F2", border: "1px solid #808080" }}>
-                <span className="font-bold">Institución educativa:</span> {institution.name || "UNIDAD EDUCATIVA “SANTA ROSA”"}
+                <span className="font-bold">Institución educativa:</span> {institution.name || "[COMPLETAR]"}
               </td>
             </tr>
             <tr>

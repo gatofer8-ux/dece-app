@@ -84,7 +84,7 @@ export function generateAnnualManagementReportCode(
     });
     return preview.reportNumber;
   } catch {
-    return `Mineduc-CZ3-18D02-UESR-DECE-MJ-${currentSchoolYearText()}-001`;
+    return "[COMPLETAR]";
   }
 }
 
