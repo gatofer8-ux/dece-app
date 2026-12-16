@@ -242,7 +242,7 @@ export async function generateRestitutionPlanDocx(data: {
   const isOtros = violenceModality.includes("OTROS");
   const otrosTxt = plan.violence_modality_other ? ` (${plan.violence_modality_other})` : "";
 
-  const provText = `${institution?.province || "Tungurahua"}/ ${institution?.canton || "Ambato"}/ ${institution?.parish || "Santa Rosa"}`;
+  const provText = `${institution?.province || "[COMPLETAR]"}/ ${institution?.canton || "[COMPLETAR]"}/ ${institution?.parish || "[COMPLETAR]"}`;
 
   const t1Rows: TableRow[] = [
     // Header Diagnóstico
@@ -272,7 +272,7 @@ export async function generateRestitutionPlanDocx(data: {
             new Paragraph({
               children: [
                 new TextRun({ text: "Institución educativa: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: institution?.name || "Unidad Educativa Santa Rosa", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: institution?.name || "[COMPLETAR]", font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({ text: "        Código AMIE: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({ text: institution?.amie_code || "", font: FONT_NAME, size: FONT_SIZE }),
               ],
@@ -310,7 +310,7 @@ export async function generateRestitutionPlanDocx(data: {
             new Paragraph({
               children: [
                 new TextRun({ text: "Dirección institucional: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: institution?.address || "Calle Rocafuerte Parroquia Santa Rosa", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: institution?.address || "[COMPLETAR]", font: FONT_NAME, size: FONT_SIZE }),
               ],
             }),
           ],
@@ -703,7 +703,7 @@ export async function generateRestitutionPlanDocx(data: {
               children: [
                 new TextRun({ text: "Alcance. – ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({
-                  text: `A la Unidad Educativa "${institution?.name || "Santa Rosa"}", autoridades, docentes, estudiantes y familias desde los Niveles de Educación Inicial hasta los Terceros Años de Bachillerato.`,
+                  text: `A la Unidad Educativa "${institution?.name || "[COMPLETAR]"}", autoridades, docentes, estudiantes y familias desde los Niveles de Educación Inicial hasta los Terceros Años de Bachillerato.`,
                   font: FONT_NAME,
                   size: FONT_SIZE,
                 }),
