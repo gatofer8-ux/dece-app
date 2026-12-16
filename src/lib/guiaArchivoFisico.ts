@@ -147,7 +147,9 @@ export type DocumentoGuia =
   | "registro_casos"
   | "asesoramiento_autoridad"
   | "constancia_ovp"
-  | "reporte_juntas";
+  | "reporte_juntas"
+  | "proyecto_eje"
+  | "informe_proyecto";
 
 export interface GuiaDocumento {
   titulo: string;
@@ -211,6 +213,10 @@ export const GUIA_DOCUMENTOS: Record<DocumentoGuia, GuiaDocumento> = {
     notas: ["El Nº de ficha lo asigna SADEX según la fecha, entre las actas de asesoramiento de la institución: las fichas archivadas deben quedar en ese orden.", "SADEX deja en blanco «Responsables» y «Fechas tentativas» de cada compromiso: complételos al firmar."] },
   constancia_ovp: { titulo: "Constancia de aplicación del proyecto OVP", estandar: "E.D2.C1.DE6.", tipo: "estandar", firmas: ["Representante legal", "Estudiante"], confidencial: false,
     notas: ["Una constancia por estudiante, firmada por el representante legal y el estudiante; archívelas por curso y paralelo.", "La tabla de actividades es la del formato del distrito: si en su institución se aplicaron otras herramientas, corríjala en Word antes de imprimir para que la constancia diga lo que realmente se hizo.", "Contiene cédulas y teléfonos: guárdelas en el archivador del DECE."] },
+  proyecto_eje: { titulo: "Proyecto por cada eje de acción", estandar: "E.D1.C1.DE1.", tipo: "estandar", firmas: ["Coordinador/a DECE (elaborado y revisado)", "Rector/a (aprobado)"], confidencial: false,
+    notas: ["Un proyecto por cada eje; el formato pide la firma de aprobación de la autoridad (Rector/a).", "Recomendación: sustente el diagnóstico con datos verificables (registro de casos del año anterior, informes) y anote la fuente.", "Archive junto al proyecto los informes de proyecto de cada actividad del cronograma."] },
+  informe_proyecto: { titulo: "Informe de proyecto de prevención", estandar: "E.D1.C1.DE1.", tipo: "estandar", firmas: ["Profesional DECE (desarrollo del documento)", "Autoridad (aprobación del documento)"], confidencial: false,
+    notas: ["Un informe por actividad o taller, archivado junto al proyecto del eje al que pertenece.", "Anexos: registro de asistencia firmado y fotografías; las fotos que suba en SADEX salen en «Anexos».", "Si deja vacíos los antecedentes en SADEX, el Word imprime los que trae el formato del distrito.", "El formato ordena las recomendaciones por actor (autoridad institucional, personal docente, DECE): escríbalas así en SADEX."] },
   reporte_juntas: { titulo: "Reporte para juntas de grado/curso", estandar: "E.D1.C2.DE3.", tipo: "estandar", firmas: ["Coordinador/a o analista DECE (desarrollo del documento)", "Tutor/a (recepción)", "Vicerrector/a de la jornada (recepción)"], confidencial: false,
     notas: ["Un reporte por curso y paralelo en cada trimestre, con las firmas de recepción.", "La Matriz pide también las fichas de notificación de alerta presentadas en la junta: archívelas junto al reporte (copia) o anote dónde están."] },
 };

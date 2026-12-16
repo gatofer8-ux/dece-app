@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import PrintButton from "@/components/PrintButton";
 import DocumentHeader from "@/components/DocumentHeader";
 import { getActivityStandards } from "@/lib/documentStandards";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 import type { ActivityAxis, ActivityReportRow, InstitutionRow } from "@/lib/types";
 
 function fmt(d: string | null | undefined) {
@@ -65,6 +67,14 @@ export default async function ImprimirInformeTallerPage({
           <PrintButton hideWordButton />
         </div>
       </div>
+      {usaFormatos18d02(institutionId) && (
+        <div className="no-print space-y-3 mb-4">
+          <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+            <strong>Distrito 18D02:</strong> «Descargar Word» entrega el «Informe de proyecto de prevención» (E.D1.C1.DE1.) en el formato del distrito, con las fotos en Anexos. Esta vista de impresión es el formato general de SADEX.
+          </div>
+          <GuiaArchivoFisico documento="informe_proyecto" />
+        </div>
+      )}
 
       <div id="printable-content" className="p-6 print:p-0 font-serif text-black">
         <style>{`@media print { @page { size: A4; margin: 1.4cm; } }`}</style>

@@ -11,6 +11,8 @@ import { parseInforme } from "@/lib/informeActividad";
 import { generateInformeActividadDocx } from "@/lib/informeActividadDocx";
 import { anioCompacto } from "@/lib/informeActividadDefaults";
 import { currentSchoolYearSpaced } from "@/lib/schoolYearText";
+import { rellenar18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
+import { datosInformeProyecto18d02, insertarFotos18d02 } from "@/lib/formatos18d02Proyectos";
 
 export async function GET(_req: NextRequest, { params }: { params: { id: string; reportId: string } }) {
   const session = await getSession();
@@ -57,6 +59,22 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string;
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "Content-Disposition": `attachment; filename="${nombre}.docx"`,
+      },
+    });
+  }
+
+  if (usaFormatos18d02(institutionId)) {
+    // Distrito 18D02: «Informe de proyecto de prevención» (E.D1.C1.DE1., Informe General IG-01-2014).
+    const act = db.prepare("SELECT start_time FROM activities WHERE id = ? AND institution_id = ?").get(params.id, report.institution_id) as
+      | { start_time: string | null }
+      | undefined;
+    const base = rellenar18d02("informe_proyecto", datosInformeProyecto18d02(report, act?.start_time));
+    const buffer = await insertarFotos18d02(base, photos.map((p) => ({ buffer: p.buffer, caption: p.caption })));
+    const nombre = (report.tema || report.activity_name || "Informe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 60);
+    return new NextResponse(new Uint8Array(buffer), {
+      headers: {
+        "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "Content-Disposition": `attachment; filename="Informe_Proyecto_${nombre || "actividad"}.docx"`,
       },
     });
   }

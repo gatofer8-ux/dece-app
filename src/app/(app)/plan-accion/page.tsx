@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 import { PageHeader, Badge, EmptyState, formatDate } from "@/components/ui";
 import { calculatePlanStats, parseActionPlanItems, parseActionPlanAnalysts } from "@/lib/actionPlan";
 import type { ActionPlanRow } from "@/lib/types";
@@ -58,6 +59,12 @@ export default async function PlanAccionPage() {
             <span>🧭</span>
             <span>Plan Estratégico Bianual</span>
           </Link>
+          {canEdit && institutionId && usaFormatos18d02(institutionId) && ["ADMIN", "DECE"].includes(session.user.role) && (
+            <Link href="/proyectos-eje" className="btn-secondary flex items-center justify-center gap-2 text-xs px-3 py-2 shadow-xs">
+              <span>📁</span>
+              <span>Proyectos por eje (E.D1.C1.DE1.)</span>
+            </Link>
+          )}
           {canEdit && (
             <Link
               href="/plan-accion/nuevo"

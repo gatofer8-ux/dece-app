@@ -131,6 +131,7 @@ export async function deleteInstitutionSecure(data: {
       db.prepare("DELETE FROM violence_reports WHERE institution_id = ?").run(institutionId);
       db.prepare("DELETE FROM socialization_acts WHERE institution_id = ?").run(institutionId);
       db.prepare("DELETE FROM authority_advisory_acts WHERE institution_id = ?").run(institutionId);
+      db.prepare("DELETE FROM dece_projects WHERE institution_id = ?").run(institutionId);
       db.prepare("DELETE FROM situational_reports WHERE institution_id = ?").run(institutionId);
       db.prepare("DELETE FROM daily_attentions WHERE institution_id = ?").run(institutionId);
       db.prepare("DELETE FROM case_call_logs WHERE institution_id = ?").run(institutionId);

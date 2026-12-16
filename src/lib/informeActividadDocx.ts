@@ -143,9 +143,9 @@ function firmas(d: InformeActividadDocData): string {
 
 /* ---------------- Fotos ---------------- */
 
-type FotoLista = { data: Buffer; ext: "png" | "jpeg"; w: number; h: number; caption: string };
+export type FotoLista = { data: Buffer; ext: "png" | "jpeg"; w: number; h: number; caption: string };
 
-async function prepararFoto(f: FotoInforme): Promise<FotoLista | null> {
+export async function prepararFoto(f: FotoInforme): Promise<FotoLista | null> {
   const b = f.buffer;
   const esPng = b.length > 8 && b.readUInt32BE(0) === 0x89504e47;
   const esJpg = b.length > 3 && b[0] === 0xff && b[1] === 0xd8;
@@ -167,7 +167,7 @@ async function prepararFoto(f: FotoInforme): Promise<FotoLista | null> {
   }
 }
 
-function fotoXml(id: number, rid: string, f: FotoLista): string {
+export function fotoXml(id: number, rid: string, f: FotoLista): string {
   // Ancho máximo 13 cm y alto máximo 9 cm, conservando la proporción.
   const EMU = 360000;
   const scale = Math.min((13 * EMU) / f.w, (9 * EMU) / f.h);
