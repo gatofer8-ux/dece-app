@@ -10,7 +10,9 @@ import {
   JORNADA_PRESENCIAL,
   LUGARES_HORAS,
   MAX_ACCIONES_DIA,
+  MAX_ANEXOS_DIA,
   fechaLarga,
+  minutosDeFranja,
   mesLargo,
   nombreDia,
   parseDiasHoras,
@@ -39,6 +41,7 @@ export default async function HorasComplementariasDetallePage({
   if (session.user.role !== "ADMIN" && plan.user_id !== session.user.id) redirect("/horas-complementarias");
 
   const dias = new Map(parseDiasHoras(plan.days_json).map((d) => [d.fecha, d]));
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Guayaquil" });
   let indice = 0;
   const campo = (name: string, etiqueta: string, valor: string | null | undefined, extra: { placeholder?: string; list?: string; className?: string } = {}) => (
     <div className={extra.className}>
@@ -89,11 +92,15 @@ export default async function HorasComplementariasDetallePage({
               const p = `d${i}_`;
               const acciones = d?.acciones || [];
               const resumen = d?.presencial ? "Jornada presencial" : acciones.length ? acciones.map((a) => a.accion || a.funcion).filter(Boolean).join(" · ") : "Sin planificar";
+              const conCumplimiento = Boolean(d?.tiempo || d?.observacion || d?.anexos?.length);
+              const minutos = minutosDeFranja(d?.complementaria || plan.default_complementary);
+              const anexos = d?.anexos || [];
               return (
                 <details key={fecha} open={Boolean(d)} className="rounded-lg border border-slate-200 p-3 [&[open]>summary]:mb-3">
                   <summary className="cursor-pointer select-none text-sm">
                     <span className="font-semibold text-slate-700">{nombreDia(fecha)} · {fechaLarga(fecha)}</span>
                     <span className="ml-2 text-xs text-slate-500">{resumen.slice(0, 90)}</span>
+                    {conCumplimiento && <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">cumplimiento registrado</span>}
                   </summary>
                   <div className="space-y-3">
                   <input type="hidden" name={`${p}fecha`} value={fecha} />
@@ -129,6 +136,34 @@ export default async function HorasComplementariasDetallePage({
                       );
                     })}
                   </div>
+                  <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50 p-3">
+                    <p className="text-xs font-semibold text-slate-600">Cumplimiento: informe de verificables (llénelo después de ejecutar el día)</p>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      {campo(`${p}almuerzo`, "Hora de almuerzo", d?.almuerzo, { placeholder: "p. ej. 13H00 - 13H30" })}
+                      <div>
+                        <label className="label" htmlFor={`${p}tiempo`}>Tiempo de ejecución (minutos)</label>
+                        <input
+                          id={`${p}tiempo`}
+                          name={`${p}tiempo`}
+                          defaultValue={d?.tiempo || ""}
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          maxLength={4}
+                          placeholder={minutos ? `planificado: ${minutos}` : ""}
+                          className="input"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="label" htmlFor={`${p}obs`}>Observaciones del cumplimiento de verificables</label>
+                      <textarea id={`${p}obs`} name={`${p}obs`} defaultValue={d?.observacion || ""} rows={2} className="input" placeholder="Dónde reposan los verificables o qué se hizo si no se cumplió lo planificado." />
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {Array.from({ length: MAX_ANEXOS_DIA }, (_, j) => (
+                        <div key={j}>{campo(`${p}anexo${j}`, `Anexo ${j + 1} (descripción)`, anexos[j], { placeholder: j ? "" : "p. ej. Oficio entregado al distrito" })}</div>
+                      ))}
+                    </div>
+                  </div>
                   </div>
                 </details>
               );
@@ -159,7 +194,33 @@ export default async function HorasComplementariasDetallePage({
         </div>
       </form>
 
+      <section className="card p-5 space-y-3">
+        <h2 className="font-semibold text-slate-800">Informe de verificables (Word del distrito)</h2>
+        <p className="text-xs text-slate-500">
+          Reporta lo ejecutado: toma las acciones planificadas de cada día y lo registrado en «Cumplimiento» (tiempo, observaciones y anexos). Guarde la planificación antes de descargar.
+        </p>
+        <form action={`/api/horas-complementarias/${plan.id}/verificables`} method="get" className="flex flex-wrap items-end gap-3">
+          <div>
+            <label className="label" htmlFor="semana">Período</label>
+            <select id="semana" name="semana" defaultValue="" className="input">
+              <option value="">Mes completo</option>
+              {semanasDelMes(plan.month).map((sem, i) => (
+                <option key={i} value={i + 1}>
+                  Semana {i + 1} ({sem[0].slice(8)} al {sem[sem.length - 1].slice(8)})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="entrega">Fecha de entrega</label>
+            <input id="entrega" name="entrega" type="date" defaultValue={hoy} className="input" />
+          </div>
+          <button type="submit" className="btn-primary">📄 Descargar informe de verificables</button>
+        </form>
+      </section>
+
       <GuiaArchivoFisico documento="horas_complementarias" />
+      <GuiaArchivoFisico documento="verificables_horas" />
 
       <details className="card p-4 text-sm">
         <summary className="cursor-pointer font-semibold text-red-700">Eliminar esta planificación</summary>

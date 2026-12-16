@@ -3,6 +3,7 @@ import path from "path";
 import { describe, expect, it } from "vitest";
 import PizZip from "pizzip";
 import { rutaHoja } from "./xlsxRelleno";
+import { rellenar18d02 } from "./formatos18d02";
 import {
   diasHabilesDelMes,
   semanasDelMes,
@@ -11,6 +12,9 @@ import {
   parseDiasHoras,
   columnasDia,
   generarHorasComplementarias18d02,
+  datosVerificables18d02,
+  minutosDeFranja,
+  fechaVerificables,
   JORNADA_PRESENCIAL,
   type HorasComplementariasRow,
 } from "./formatos18d02HorasComplementarias";
@@ -126,5 +130,96 @@ describe("Excel del distrito", () => {
     const dibujo = zip.file("xl/drawings/drawing1.xml")!.asText();
     expect(dibujo).toContain("<xdr:row>42</xdr:row>");
     expect(dibujo).toMatch(/<xdr:from><xdr:col>7<\/xdr:col><xdr:colOff>\d+<\/xdr:colOff><xdr:row>0<\/xdr:row>/); // el logo no se mueve
+  });
+});
+
+describe("informe de verificables (cumplimiento)", () => {
+  // Datos ficticios. Septiembre de 2026: semana 1 = martes 1 a viernes 4.
+  const dias = [
+    {
+      fecha: "2026-09-01",
+      acciones: [{ funcion: "Articulación territorial.", accion: "Reunión ficticia A", verificable: "Oficio ficticio" }],
+      lugar: "Fuera de la institución educativa",
+      almuerzo: "13H00 - 13H30",
+      tiempo: "120",
+      observacion: "Los archivos reposan en la carpeta ficticia 1",
+      anexos: ["Oficio ficticio entregado", "Hoja de ruta ficticia"],
+    },
+    { fecha: "2026-09-03", presencial: true, tiempo: "120" },
+    { fecha: "2026-09-08", acciones: [{ funcion: "F", accion: "Acción semana 2", verificable: "V" }], anexos: ["Captura ficticia"] },
+  ];
+  const base = { circuito: "C01", ciudad: "Ambato", profesional: { nombre: "Profesional Ficticio", cargo: "Analista DECE" }, entrega: "2026-09-07" };
+
+  it("lee minutos de la franja y escribe la fecha como el formato", () => {
+    expect(minutosDeFranja("13H30 - 15H30")).toBe(120);
+    expect(minutosDeFranja("7:00-8:15")).toBe(75);
+    expect(minutosDeFranja("15H30 - 13H30")).toBeNull();
+    expect(minutosDeFranja("tarde")).toBeNull();
+    expect(fechaVerificables("2026-09-01")).toBe("01 de septiembre, 2026");
+  });
+
+  it("conserva los campos de cumplimiento al leer los días", () => {
+    const [d] = parseDiasHoras(JSON.stringify([{ ...dias[0], anexos: ["  x ", "", 3] }]));
+    expect(d).toMatchObject({ almuerzo: "13H00 - 13H30", tiempo: "120", observacion: "Los archivos reposan en la carpeta ficticia 1", anexos: ["x"] });
+  });
+
+  it("informe de una semana: solo sus días, período y anexos numerados con su fecha", () => {
+    const d = datosVerificables18d02(plan("2026-09", dias), { ...base, semana: 1 });
+    expect(d.periodo).toBe("Del 01 al 04 de septiembre de 2026");
+    expect(d.semanas).toHaveLength(1);
+    expect(d.semanas[0].titulo).toBe("SEMANA 1");
+    expect(d.semanas[0].dias.map((x) => x.dia)).toEqual(["Martes", "Miércoles", "Jueves", "Viernes"]);
+    expect(d.semanas[0].dias[0]).toMatchObject({
+      fecha: "01 de septiembre, 2026",
+      almuerzo: "13H00 - 13H30",
+      complementarias: "13H30 - 15H30",
+      accion: "Reunión ficticia A",
+      tiempo: "120",
+      observaciones: "Los archivos reposan en la carpeta ficticia 1",
+    });
+    expect(d.semanas[0].dias[2]).toMatchObject({ accion: JORNADA_PRESENCIAL.accion, verificable: JORNADA_PRESENCIAL.verificable, tiempo: "120" });
+    // Día sin datos: no se inventa nada.
+    expect(d.semanas[0].dias[1]).toMatchObject({ accion: "", tiempo: "", observaciones: "", complementarias: "" });
+    expect(d.anexos).toEqual([
+      { titulo: "Anexo 1: Oficio ficticio entregado", fecha: "01/09/2026" },
+      { titulo: "Anexo 2: Hoja de ruta ficticia", fecha: "01/09/2026" },
+    ]);
+    expect(d.hayAnexos).toBe(true);
+    expect(d.lugar_fecha_entrega).toBe("AMBATO, 07 de septiembre del 2026");
+    expect(d.distrito_circuito).toBe("Distrito 18D02 / C01");
+    expect(d.firma_dece).toBe("Profesional Ficticio\nAnalista DECE");
+    expect(d.firma_aprobado).toBe("Persona D");
+    expect(d.firma_recibido).toBe("INSPECCIÓN GENERAL");
+  });
+
+  it("informe del mes: todas las semanas y numeración continua de anexos", () => {
+    const d = datosVerificables18d02(plan("2026-09", dias), { ...base, semana: null });
+    expect(d.periodo).toBe("Del 01 al 30 de septiembre de 2026");
+    expect(d.semanas.map((x) => x.dias.length)).toEqual([4, 5, 5, 5, 3]);
+    expect(d.anexos.map((a) => a.titulo)).toEqual(["Anexo 1: Oficio ficticio entregado", "Anexo 2: Hoja de ruta ficticia", "Anexo 3: Captura ficticia"]);
+    expect(d.anexos[2].fecha).toBe("08/09/2026");
+  });
+
+  it("el Word repite tabla por semana, fila por día y fila por anexo", () => {
+    const buf = rellenar18d02("verificables_horas", datosVerificables18d02(plan("2026-09", dias), { ...base, semana: null }));
+    const xml = new PizZip(buf).file("word/document.xml")!.asText();
+    const texto = (xml.match(/<w:t[^>]*>[^<]*<\/w:t>/g) || []).map((t) => t.replace(/<[^>]+>/g, "")).join("|");
+    expect(texto).not.toMatch(/[{}]/);
+    // 1 encabezado + 5 semanas + firmas + anexos
+    expect((xml.match(/<w:tbl>/g) || []).length).toBe(8);
+    for (let n = 1; n <= 5; n++) expect(texto).toContain(`SEMANA ${n}`);
+    expect(texto.match(/de septiembre, 2026/g)).toHaveLength(22);
+    expect(texto).toContain("Anexo 3: Captura ficticia");
+    expect(texto).toContain("AMBATO, 07 de septiembre del 2026");
+    expect(texto).not.toContain("No se registraron anexos");
+    // Las tablas de semanas quedan separadas (Word une tablas contiguas).
+    expect(xml).not.toMatch(/<\/w:tbl><w:tbl>/);
+  });
+
+  it("sin anexos lo indica en lugar de dejar una tabla vacía", () => {
+    const buf = rellenar18d02("verificables_horas", datosVerificables18d02(plan("2026-09", [dias[1]]), { ...base, semana: 1 }));
+    const xml = new PizZip(buf).file("word/document.xml")!.asText();
+    expect(xml).toContain("No se registraron anexos en este período.");
+    expect((xml.match(/<w:tbl>/g) || []).length).toBe(3);
   });
 });
