@@ -6,6 +6,9 @@ import { parseActionPlanItems, parseActionPlanAnalysts, parseActionPlanSignatori
 import type { ActionPlanRow, ActionPlanItem, ActionPlanAnalyst, ActionPlanSignatory } from "@/lib/types";
 import PrintButton from "@/components/PrintButton";
 import StandardsBlock from "@/components/StandardsBlock";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
+import { asignarFilasPlan18d02 } from "@/lib/formatos18d02PlanAccion";
 
 export default async function ImprimirPlanAccionPage({ params }: { params: { id: string } }) {
   const session = await requireRole(["ADMIN", "DECE", "AUTORIDAD", "DISTRITO"]);
@@ -24,6 +27,8 @@ export default async function ImprimirPlanAccionPage({ params }: { params: { id:
   if (!plan) notFound();
 
   const items = parseActionPlanItems(plan.items_data);
+  const es18d02 = usaFormatos18d02(plan.institution_id);
+  const sinFila18d02 = es18d02 ? asignarFilasPlan18d02(items).sinFila : [];
   const analysts = parseActionPlanAnalysts(plan.analysts_data);
   const elaboratedList = parseActionPlanSignatories(plan.elaborated_by);
   const reviewed = plan.reviewed_by ? (JSON.parse(plan.reviewed_by) as ActionPlanSignatory) : null;
@@ -56,7 +61,27 @@ export default async function ImprimirPlanAccionPage({ params }: { params: { id:
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {es18d02 && (
+            <>
+            <a
+              href={`/api/plan-accion/${plan.id}/export-18d02?formato=plan`}
+              download
+              className="text-xs bg-teal-600 hover:bg-teal-700 text-white font-semibold px-3 py-1.5 rounded-md flex items-center gap-1.5 shadow-xs transition-colors"
+            >
+              <span>🏫</span>
+              <span>Formato distrito 18D02</span>
+            </a>
+            <a
+              href={`/api/plan-accion/${plan.id}/export-18d02?formato=seguimiento`}
+              download
+              className="text-xs bg-teal-600 hover:bg-teal-700 text-white font-semibold px-3 py-1.5 rounded-md flex items-center gap-1.5 shadow-xs transition-colors"
+            >
+              <span>🏫</span>
+              <span>Matriz de seguimiento 18D02</span>
+            </a>
+            </>
+          )}
           <a
             href={`/api/plan-accion/${plan.id}/export-excel`}
             download
@@ -78,6 +103,27 @@ export default async function ImprimirPlanAccionPage({ params }: { params: { id:
           <PrintButton />
         </div>
       </div>
+
+      {es18d02 && (
+        <div className="no-print max-w-[1400px] mx-auto px-4 sm:px-8 pt-4 space-y-3">
+          {sinFila18d02.length > 0 && (
+            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+              <p className="font-semibold">
+                {sinFila18d02.length === 1 ? "1 acción no tiene fila" : `${sinFila18d02.length} acciones no tienen fila`} en el formato del distrito; agréguela(s) a mano en el Excel antes de imprimir:
+              </p>
+              <ul className="mt-1 list-disc pl-5">
+                {sinFila18d02.map((it) => (
+                  <li key={it.id}>
+                    {[it.component, it.action].filter(Boolean).join(" · ").slice(0, 160) || "(acción sin nombre)"}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <GuiaArchivoFisico documento="plan_accion_dece" />
+          <GuiaArchivoFisico documento="seguimiento_plan_accion" />
+        </div>
+      )}
 
       {/* Contenedor del Documento Oficial (Hoja A4 Horizontal) */}
       <div className="max-w-[1400px] mx-auto p-4 sm:p-8 print:p-0 print:max-w-none print:w-full print:m-0 text-[11px] font-sans leading-tight">

@@ -12,6 +12,8 @@ import type { StrategicBianualPlanRow, ActionPlanSignatory } from "@/lib/types";
 import { type DualSignatureData } from "@/components/DualSignatureModal";
 import PrintButton from "@/components/PrintButton";
 import StandardsBlock from "@/components/StandardsBlock";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 export default async function ImprimirPlanEstrategicoBianualPage({
   params,
@@ -37,6 +39,7 @@ export default async function ImprimirPlanEstrategicoBianualPage({
   if (!plan) notFound();
 
   const items = parseBianualAxisItems(plan.axis_items_data);
+  const es18d02 = usaFormatos18d02(plan.institution_id);
   const analysts = parseBianualAnalysts(plan.analysts_data);
   const objectives = parseBianualSpecificObjectives(plan.specific_objectives);
   const elaboratedList = parseBianualSignatories(plan.elaborated_by);
@@ -72,7 +75,17 @@ export default async function ImprimirPlanEstrategicoBianualPage({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {es18d02 && (
+            <a
+              href={`/api/plan-estrategico-bianual/${plan.id}/export-18d02`}
+              download
+              className="text-xs bg-teal-600 hover:bg-teal-700 text-white font-semibold px-3 py-1.5 rounded-md flex items-center gap-1.5 shadow-xs transition-colors"
+            >
+              <span>🏫</span>
+              <span>Formato distrito 18D02</span>
+            </a>
+          )}
           <a
             href={`/api/plan-estrategico-bianual/${plan.id}/export-word`}
             download
@@ -85,6 +98,12 @@ export default async function ImprimirPlanEstrategicoBianualPage({
           <PrintButton />
         </div>
       </div>
+
+      {es18d02 && (
+        <div className="no-print max-w-[1400px] mx-auto px-4 sm:px-8 pt-4">
+          <GuiaArchivoFisico documento="plan_estrategico_bianual" />
+        </div>
+      )}
 
       {/* Documento oficial */}
       <div className="max-w-[1400px] mx-auto p-4 sm:p-8 print:p-0 print:max-w-none print:w-full print:m-0 text-[11px] font-sans leading-tight">
