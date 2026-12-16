@@ -146,6 +146,9 @@ export type DocumentoGuia =
   | "acompanamiento_extramural"
   | "acta_corresponsabilidad"
   | "registro_casos"
+  | "matriz_socializaciones"
+  | "matriz_tipologias"
+  | "matriz_vs_embarazos"
   | "asesoramiento_autoridad"
   | "constancia_ovp"
   | "reporte_juntas"
@@ -200,7 +203,13 @@ export const GUIA_DOCUMENTOS: Record<DocumentoGuia, GuiaDocumento> = {
   acompanamiento_extramural: { titulo: "Ficha de acompañamiento extramural", estandar: "E.D3.C1.DE12.", tipo: "caso", firmas: ["Profesional DECE", "Según el formato"], confidencial: true, codigoEnArchivo: "E.DE.C1.DE12." },
   acta_corresponsabilidad: { titulo: "Acta de corresponsabilidad", estandar: "E.D3.C1.DE12.", tipo: "caso", firmas: ["Profesional DECE", "Representante legal"], confidencial: true },
   registro_casos: { titulo: "Registro (matriz) de casos de riesgo psicosocial", estandar: "E.D1.C1.DE2.", tipo: "estandar", firmas: ["Profesional DECE", "Recibido de Rectorado (copia)"], confidencial: true,
-    notas: ["Una matriz por mes, con la constancia de la copia entregada a Rectorado."] },
+    notas: ["Una matriz por mes, con la constancia de la copia entregada a Rectorado.", "Matriz del distrito (hoja «Casos_v2»): las columnas de la institución se llenan solas a partir del código AMIE; no las escriba a mano.", "Las celdas que SADEX deja en blanco no tienen un dato equivalente registrado: elíjalas en la lista desplegable o complételas antes de enviar.", "La violencia sexual no está en el catálogo de esta matriz: se reporta en la matriz de tipologías y en la de violencia sexual y embarazos."] },
+  matriz_socializaciones: { titulo: "Matriz de socializaciones (rutas y protocolos)", estandar: "E.D1.C1.DE2.", tipo: "estandar", firmas: ["Profesional DECE"], confidencial: false,
+    notas: ["Una fila por socialización, con la fecha de inicio y de cierre.", "El número de asistentes va desglosado por actor (estudiantes, padres, docentes, DECE, autoridades, administrativos, externos); si la actividad no lo distingue, SADEX lo anota en «Observaciones» para que lo reparta.", "Archive junto a la matriz los registros de asistencia de cada socialización."] },
+  matriz_tipologias: { titulo: "Matriz de tipologías (hechos de connotación sexual)", estandar: "E.D1.C1.DE2.", tipo: "estandar", firmas: ["Profesional DECE que registra", "Autoridad que aprueba"], confidencial: true,
+    notas: ["Información reservada: envíela solo por el canal que indique el distrito y no la imprima para carpetas de acceso general.", "Datos de la persona infractora, Fiscalía y REDEVI: complete lo que SADEX no tenga registrado."] },
+  matriz_vs_embarazos: { titulo: "Matriz de violencia sexual y embarazos en menores de 14 años", estandar: "E.D1.C1.DE2.", tipo: "estandar", firmas: ["Profesional DECE que reporta"], confidencial: true,
+    notas: ["Una hoja por mes, con el nombre del mes.", "Solo estudiantes mujeres menores de 14 años en situación de violencia sexual, embarazo o maternidad.", "Información reservada: envíela solo por el canal que indique el distrito."] },
   // Actividades (fase 2): agenda + registro de asistencia de cada actividad, juntos, en la carpeta del estándar.
   actividad_ovp: { titulo: "Agenda y registro de asistencia de actividades OVP", estandar: "E.D2.C1.DE6.", tipo: "estandar", firmas: ["Profesional DECE que elabora la agenda", "Cada asistente, en su fila del registro"], confidencial: false,
     notas: ["Archive juntos, por actividad: agenda, registro de asistencia y demás evidencias (oficio o correo de convocatoria, informe).", "En la carpeta del distrito la agenda se llama «E.D2.C2.DE6. FORMATO AGENDA OVP» y el registro «E.D1.C2.DE6. REGISTRO ACTIVIDADES OVP ESTUDIANTES», aunque ambos formatos citan E.D2.C1.DE6.: la Matriz pide verificar el cambio de códigos."] },
