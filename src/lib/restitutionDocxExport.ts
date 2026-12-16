@@ -99,19 +99,19 @@ export async function generateRestitutionPlanDocx(data: {
     cedula: student.document_id || "",
     edad: "",
     genero: student.gender || "",
-    nivel_instruccion: `${formattedCourse} - Jornada ${student.jornada || "Matutina"}`.trim(),
+    nivel_instruccion: (student.jornada ? `${formattedCourse} - Jornada ${student.jornada}` : formattedCourse).trim(),
   };
 
   const primaryPerp: PerpetratorEntry = perpetrators[0] || {
-    nombre: "Desconoce",
-    edad: "Desconoce",
-    sexo: "Masculino",
-    cargo_funcion: "Docente",
+    nombre: "",
+    edad: "",
+    sexo: "",
+    cargo_funcion: "",
   };
 
   const formattedElabDate = plan.elaboration_date
     ? plan.elaboration_date.split("-").reverse().join("/")
-    : "20/02/2026";
+    : "";
 
   const isAnalista =
     Boolean(plan.reviewed_coordinator_name) ||
@@ -242,7 +242,7 @@ export async function generateRestitutionPlanDocx(data: {
   const isOtros = violenceModality.includes("OTROS");
   const otrosTxt = plan.violence_modality_other ? ` (${plan.violence_modality_other})` : "";
 
-  const provText = `${institution?.province || "Tungurahua"}/ ${institution?.canton || "Ambato"}/ ${institution?.parish || "Santa Rosa"}`;
+  const provText = `${institution?.province || ""}/ ${institution?.canton || ""}/ ${institution?.parish || ""}`;
 
   const t1Rows: TableRow[] = [
     // Header Diagnóstico
@@ -272,7 +272,7 @@ export async function generateRestitutionPlanDocx(data: {
             new Paragraph({
               children: [
                 new TextRun({ text: "Institución educativa: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: institution?.name || "Unidad Educativa Santa Rosa", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: institution?.name || "", font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({ text: "        Código AMIE: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({ text: institution?.amie_code || "", font: FONT_NAME, size: FONT_SIZE }),
               ],
@@ -292,7 +292,7 @@ export async function generateRestitutionPlanDocx(data: {
             new Paragraph({
               children: [
                 new TextRun({ text: "Tipo de sostenimiento de la IE: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: institution?.funding_type || "Fiscal", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: institution?.funding_type || "", font: FONT_NAME, size: FONT_SIZE }),
               ],
             }),
           ],
@@ -310,7 +310,7 @@ export async function generateRestitutionPlanDocx(data: {
             new Paragraph({
               children: [
                 new TextRun({ text: "Dirección institucional: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: institution?.address || "Calle Rocafuerte Parroquia Santa Rosa", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: institution?.address || "", font: FONT_NAME, size: FONT_SIZE }),
               ],
             }),
           ],
@@ -330,7 +330,7 @@ export async function generateRestitutionPlanDocx(data: {
                 new TextRun({ text: "Provincia, cantón, parroquia: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({ text: provText, font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({ text: "        No. de teléfono institucional: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: institution?.phone || "032754073 - 032754097", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: institution?.phone || "", font: FONT_NAME, size: FONT_SIZE }),
               ],
             }),
           ],
@@ -348,9 +348,9 @@ export async function generateRestitutionPlanDocx(data: {
             new Paragraph({
               children: [
                 new TextRun({ text: "Nombre de la autoridad institucional: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: plan.reviewed_authority_name || institution?.rector_name || "Diana Fernanda Manzano Villacís", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: plan.reviewed_authority_name || institution?.rector_name || "", font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({ text: "        No. de teléfono de la autoridad: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: institution?.rector_phone || "098306665", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: institution?.rector_phone || "", font: FONT_NAME, size: FONT_SIZE }),
               ],
             }),
           ],
@@ -368,7 +368,7 @@ export async function generateRestitutionPlanDocx(data: {
             new Paragraph({
               children: [
                 new TextRun({ text: "Correo electrónico institucional: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: plan.prepared_by_email || institution?.email || "marlon.jacome@educacion.gob.ec", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: plan.prepared_by_email || institution?.email || "", font: FONT_NAME, size: FONT_SIZE }),
               ],
             }),
           ],
@@ -487,7 +487,7 @@ export async function generateRestitutionPlanDocx(data: {
             new Paragraph({
               children: [
                 new TextRun({ text: "Relación de la presunta persona agresora con la víctima (familiar, pareja, etc.): ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: plan.perpetrator_relation || "Docente", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: plan.perpetrator_relation || "", font: FONT_NAME, size: FONT_SIZE }),
               ],
             }),
           ],
@@ -551,9 +551,9 @@ export async function generateRestitutionPlanDocx(data: {
             new Paragraph({
               children: [
                 new TextRun({ text: "Edad: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: `${primaryVictim.edad || "16"} años`, font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: primaryVictim.edad ? `${primaryVictim.edad} años` : "", font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({ text: "                                                 Sexo: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: primaryVictim.genero || "Femenino", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: primaryVictim.genero || "", font: FONT_NAME, size: FONT_SIZE }),
               ],
             }),
           ],
@@ -589,7 +589,7 @@ export async function generateRestitutionPlanDocx(data: {
             new Paragraph({
               children: [
                 new TextRun({ text: "Datos de la presunta persona implicada: Nombres y apellidos: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: primaryPerp.nombre || "Desconoce", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: primaryPerp.nombre || "", font: FONT_NAME, size: FONT_SIZE }),
               ],
             }),
           ],
@@ -607,9 +607,9 @@ export async function generateRestitutionPlanDocx(data: {
             new Paragraph({
               children: [
                 new TextRun({ text: "Edad: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: primaryPerp.edad || "Desconoce", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: primaryPerp.edad || "", font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({ text: "                                                 Sexo: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: primaryPerp.sexo || "Masculino", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: primaryPerp.sexo || "", font: FONT_NAME, size: FONT_SIZE }),
               ],
             }),
           ],
@@ -627,7 +627,7 @@ export async function generateRestitutionPlanDocx(data: {
             new Paragraph({
               children: [
                 new TextRun({ text: "Cargo, función o actividad de la presunta persona implicada: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: primaryPerp.cargo_funcion || "Docente", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: primaryPerp.cargo_funcion || "", font: FONT_NAME, size: FONT_SIZE }),
               ],
             }),
           ],
@@ -703,7 +703,7 @@ export async function generateRestitutionPlanDocx(data: {
               children: [
                 new TextRun({ text: "Alcance. – ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({
-                  text: `A la Unidad Educativa "${institution?.name || "Santa Rosa"}", autoridades, docentes, estudiantes y familias desde los Niveles de Educación Inicial hasta los Terceros Años de Bachillerato.`,
+                  text: `A la Unidad Educativa "${institution?.name || ""}", autoridades, docentes, estudiantes y familias desde los Niveles de Educación Inicial hasta los Terceros Años de Bachillerato.`,
                   font: FONT_NAME,
                   size: FONT_SIZE,
                 }),
@@ -866,7 +866,7 @@ export async function generateRestitutionPlanDocx(data: {
           margins: cellMargins,
           children: [
             new Paragraph({ children: [new TextRun({ text: "Elaborado por el DECE institucional", bold: true, font: FONT_NAME, size: 15 })] }),
-            new Paragraph({ children: [new TextRun({ text: `Fecha: ${plan.prepared_date ? (plan.prepared_date.includes("-") ? plan.prepared_date.split("-").reverse().join("-") : plan.prepared_date) : "20-02-2026"}`, font: FONT_NAME, size: 14, color: "4A5568" })] }),
+            new Paragraph({ children: [new TextRun({ text: `Fecha: ${plan.prepared_date ? (plan.prepared_date.includes("-") ? plan.prepared_date.split("-").reverse().join("-") : plan.prepared_date) : ""}`, font: FONT_NAME, size: 14, color: "4A5568" })] }),
           ],
         }),
         new TableCell({
@@ -876,7 +876,7 @@ export async function generateRestitutionPlanDocx(data: {
         new TableCell({
           columnSpan: 2,
           margins: cellMargins,
-          children: [new Paragraph({ children: [new TextRun({ text: plan.prepared_by_name || "Lic. Martha Punina", bold: true, font: FONT_NAME, size: 15 })] })],
+          children: [new Paragraph({ children: [new TextRun({ text: plan.prepared_by_name || "", bold: true, font: FONT_NAME, size: 15 })] })],
         }),
         makeFirmaCell(prepSig),
       ],
@@ -891,7 +891,7 @@ export async function generateRestitutionPlanDocx(data: {
                 margins: cellMargins,
                 children: [
                   new Paragraph({ children: [new TextRun({ text: "Revisado por:\nCoordinador/a DECE", bold: true, font: FONT_NAME, size: 15 })] }),
-                  new Paragraph({ children: [new TextRun({ text: `Fecha: ${plan.reviewed_coordinator_date ? (plan.reviewed_coordinator_date.includes("-") ? plan.reviewed_coordinator_date.split("-").reverse().join("-") : plan.reviewed_coordinator_date) : "20-02-2026"}`, font: FONT_NAME, size: 14, color: "4A5568" })] }),
+                  new Paragraph({ children: [new TextRun({ text: `Fecha: ${plan.reviewed_coordinator_date ? (plan.reviewed_coordinator_date.includes("-") ? plan.reviewed_coordinator_date.split("-").reverse().join("-") : plan.reviewed_coordinator_date) : ""}`, font: FONT_NAME, size: 14, color: "4A5568" })] }),
                 ],
               }),
               new TableCell({
@@ -901,7 +901,7 @@ export async function generateRestitutionPlanDocx(data: {
               new TableCell({
                 columnSpan: 2,
                 margins: cellMargins,
-                children: [new Paragraph({ children: [new TextRun({ text: plan.reviewed_coordinator_name || "Psic. Cl. Marlon Jácome", bold: true, font: FONT_NAME, size: 15 })] })],
+                children: [new Paragraph({ children: [new TextRun({ text: plan.reviewed_coordinator_name || "", bold: true, font: FONT_NAME, size: 15 })] })],
               }),
               makeFirmaCell(coordSig),
             ],
@@ -916,7 +916,7 @@ export async function generateRestitutionPlanDocx(data: {
           margins: cellMargins,
           children: [
             new Paragraph({ children: [new TextRun({ text: "Revisado por la\nAutoridad Educativa", bold: true, font: FONT_NAME, size: 15 })] }),
-            new Paragraph({ children: [new TextRun({ text: `Fecha: ${plan.reviewed_authority_date ? (plan.reviewed_authority_date.includes("-") ? plan.reviewed_authority_date.split("-").reverse().join("-") : plan.reviewed_authority_date) : "20-02-2026"}`, font: FONT_NAME, size: 14, color: "4A5568" })] }),
+            new Paragraph({ children: [new TextRun({ text: `Fecha: ${plan.reviewed_authority_date ? (plan.reviewed_authority_date.includes("-") ? plan.reviewed_authority_date.split("-").reverse().join("-") : plan.reviewed_authority_date) : ""}`, font: FONT_NAME, size: 14, color: "4A5568" })] }),
           ],
         }),
         new TableCell({
@@ -926,7 +926,7 @@ export async function generateRestitutionPlanDocx(data: {
         new TableCell({
           columnSpan: 2,
           margins: cellMargins,
-          children: [new Paragraph({ children: [new TextRun({ text: plan.reviewed_authority_name || institution?.rector_name || "Mg. Diana Manzano", bold: true, font: FONT_NAME, size: 15 })] })],
+          children: [new Paragraph({ children: [new TextRun({ text: plan.reviewed_authority_name || institution?.rector_name || "", bold: true, font: FONT_NAME, size: 15 })] })],
         }),
         makeFirmaCell(authSig),
       ],
@@ -939,7 +939,7 @@ export async function generateRestitutionPlanDocx(data: {
           margins: cellMargins,
           children: [
             new Paragraph({ children: [new TextRun({ text: "Aprobado por:\nProfesional de Apoyo al DECE", bold: true, font: FONT_NAME, size: 15 })] }),
-            new Paragraph({ children: [new TextRun({ text: `Fecha: ${plan.approved_date ? (plan.approved_date.includes("-") ? plan.approved_date.split("-").reverse().join("-") : plan.approved_date) : "20-02-2026"}`, font: FONT_NAME, size: 14, color: "4A5568" })] }),
+            new Paragraph({ children: [new TextRun({ text: `Fecha: ${plan.approved_date ? (plan.approved_date.includes("-") ? plan.approved_date.split("-").reverse().join("-") : plan.approved_date) : ""}`, font: FONT_NAME, size: 14, color: "4A5568" })] }),
           ],
         }),
         new TableCell({
@@ -949,7 +949,7 @@ export async function generateRestitutionPlanDocx(data: {
         new TableCell({
           columnSpan: 2,
           margins: cellMargins,
-          children: [new Paragraph({ children: [new TextRun({ text: plan.approved_by_name || "Psic. Silvia Paredes", bold: true, font: FONT_NAME, size: 15 })] })],
+          children: [new Paragraph({ children: [new TextRun({ text: plan.approved_by_name || "", bold: true, font: FONT_NAME, size: 15 })] })],
         }),
         makeFirmaCell(appSig),
       ],
