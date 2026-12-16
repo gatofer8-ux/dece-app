@@ -148,6 +148,16 @@ export default function AuthorityAdvisoryEditForm({
             />
           </div>
         </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+          <div className="sm:col-span-2">
+            <label className="label text-xs">Tema del asesoramiento</label>
+            <input name="topic" defaultValue={act.topic || ""} placeholder="Ej. Estrategias de cultura de paz en el aula" className="input" />
+          </div>
+          <div>
+            <label className="label text-xs">Hora final</label>
+            <input type="time" name="end_time" defaultValue={act.end_time || ""} className="input" />
+          </div>
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
           <div>

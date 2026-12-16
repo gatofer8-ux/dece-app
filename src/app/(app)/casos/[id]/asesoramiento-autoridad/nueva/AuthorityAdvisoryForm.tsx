@@ -100,6 +100,16 @@ export default function AuthorityAdvisoryForm({
           </div>
           <input name="act_place" placeholder="Lugar" className="input" />
         </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+          <div className="sm:col-span-2">
+            <label className="label text-xs">Tema del asesoramiento</label>
+            <input name="topic" placeholder="Ej. Estrategias de cultura de paz en el aula" className="input" />
+          </div>
+          <div>
+            <label className="label text-xs">Hora final</label>
+            <input type="time" name="end_time" className="input" />
+          </div>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
           <input
             name="issuing_entity"

@@ -8,6 +8,8 @@ import PrintButton from "@/components/PrintButton";
 import DocumentHeader from "@/components/DocumentHeader";
 import DocumentFooter from "@/components/DocumentFooter";
 import { stripStandardLevel } from "@/lib/documentStandards";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
 export default async function ImprimirActaAsesoramientoAutoridadPage({
   params,
@@ -27,6 +29,7 @@ export default async function ImprimirActaAsesoramientoAutoridadPage({
   if (!act) notFound();
 
   const institution = db.prepare("SELECT * FROM institutions WHERE id = ?").get(institutionId) as InstitutionRow;
+  const formato18d02 = usaFormatos18d02(institutionId);
 
   const participants = parseJsonArray<ParticipantEntry>(act.participants);
   const background = parseJsonArray<string>(act.background);
@@ -61,8 +64,27 @@ export default async function ImprimirActaAsesoramientoAutoridadPage({
           >
             ✏️ Editar Acta
           </a>
+          {formato18d02 && (
+            <>
+              <span className="text-slate-300">|</span>
+              <a
+                href={`/api/casos/${caseFile.id}/asesoramiento-autoridad/${act.id}/formato-18d02`}
+                className="text-xs text-emerald-800 hover:text-emerald-950 font-semibold flex items-center gap-1"
+              >
+                📄 Ficha DE14 (Word)
+              </a>
+            </>
+          )}
         </div>
         <PrintButton hideWordButton={true} className="p-0 bg-transparent border-0" />
+      </div>
+      {formato18d02 && (
+        <div className="no-print mx-4 mt-3 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+          <strong>Distrito 18D02:</strong> «Ficha DE14 (Word)» entrega la ficha de asesoramientos a autoridades / instancias (E.D4.C1.DE14.) del distrito. Esta vista de impresión es el acta general de SADEX.
+        </div>
+      )}
+      <div className="no-print mx-4 mt-3">
+        <GuiaArchivoFisico documento="asesoramiento_autoridad" />
       </div>
       <div id="printable-content" className="p-8 print:p-0 text-sm">
         <DocumentHeader
