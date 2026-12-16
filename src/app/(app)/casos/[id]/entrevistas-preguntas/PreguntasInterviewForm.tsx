@@ -5,7 +5,7 @@ import Link from "next/link";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
 import {
-  MAX_NARRATIVE,
+  MAX_ANSWER,
   TIPOS_ENTREVISTA,
   visibleStructure,
   type Answers,
@@ -83,6 +83,7 @@ export default function PreguntasInterviewForm({
         text:
           `Se completaron ${done} pregunta${done === 1 ? "" : "s"}.` +
           (skipped ? ` ${skipped} ya tenían texto y no se tocaron.` : "") +
+          (res.warning ? ` ${res.warning}` : "") +
           " Revisa cada respuesta antes de guardar.",
       });
     } catch {
@@ -127,7 +128,6 @@ export default function PreguntasInterviewForm({
         <textarea
           id={NARRATIVE_ID}
           rows={6}
-          maxLength={MAX_NARRATIVE}
           className="textarea"
           placeholder={t.ejemplo}
         />
@@ -175,7 +175,7 @@ export default function PreguntasInterviewForm({
                 rows={3}
                 defaultValue={answers[qq.id] || ""}
                 className={`textarea ${filled.has(qq.id) ? "ring-2 ring-violet-400" : ""}`}
-                maxLength={5000}
+                maxLength={MAX_ANSWER}
               />
             </div>
           ))}
