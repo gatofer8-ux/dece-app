@@ -1279,7 +1279,7 @@ export default async function CasoDetallePage({
                       {a.representative_name} ({a.representative_relationship || "Representante"}) — {(a.agreements_and_commitments || a.detected_difficulty || "").slice(0, 65)}...
                     </Link>
                     <div className="text-xs text-slate-500 mt-0.5">
-                      {formatDate(a.act_date)} {a.act_time ? `(${a.act_time} H)` : ""} · {a.city || "Ambato"}
+                      {formatDate(a.act_date)} {a.act_time ? `(${a.act_time} H)` : ""} · {a.city || "[COMPLETAR]"}
                     </div>
                   </div>
                   <div className="flex items-center gap-3">

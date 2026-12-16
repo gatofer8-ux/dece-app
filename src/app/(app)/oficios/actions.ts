@@ -36,7 +36,7 @@ function readFields(formData: FormData) {
   return {
     oficio_type: oficioType,
     oficio_date: s(formData, "oficio_date") || new Date().toISOString().slice(0, 10),
-    city: s(formData, "city") || "Ambato",
+    city: s(formData, "city"),
     asunto: s(formData, "asunto"),
     addressee_name: s(formData, "addressee_name"),
     addressee_role: s(formData, "addressee_role").toUpperCase() || "RECTORA",

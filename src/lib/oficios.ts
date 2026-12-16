@@ -238,7 +238,7 @@ const MONTHS_ES = [
  * "Ambato, 02 de julio de 2026".
  */
 export function formatOficioCityDate(city: string | null | undefined, isoDate: string | null | undefined): string {
-  const cityText = (city || "").trim() || "Ambato";
+  const cityText = (city || "").trim() || "[COMPLETAR]";
   const raw = (isoDate || "").trim();
   const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!match) return `${cityText}, ${raw}`.trim().replace(/,\s*$/, "");

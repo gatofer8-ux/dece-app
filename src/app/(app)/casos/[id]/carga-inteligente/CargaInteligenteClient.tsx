@@ -509,7 +509,7 @@ export default function CargaInteligenteClient({
                         Ciudad
                       </label>
                       <input
-                        value={formData.city || "Ambato"}
+                        value={formData.city || ""}
                         onChange={(e) => handleFieldChange("city", e.target.value)}
                         className="input text-xs w-full bg-white text-slate-900 border border-slate-300"
                       />
