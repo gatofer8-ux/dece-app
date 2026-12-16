@@ -92,7 +92,7 @@ export default function AlertNotificationForm({
   const [especificarAlerta, setEspecificarAlerta] = useState(initialData?.especificar_alerta || "");
   const [lugarFechaHechos, setLugarFechaHechos] = useState(
     initialData?.lugar_fecha_hechos ||
-    `Ambato, ${new Date().toLocaleDateString("es-EC", { day: "2-digit", month: "long", year: "numeric" })}. Se identifican dificultades en el ámbito psicosocial y académico del estudiante.`
+    `[COMPLETAR], ${new Date().toLocaleDateString("es-EC", { day: "2-digit", month: "long", year: "numeric" })}. Se identifican dificultades en el ámbito psicosocial y académico del estudiante.`
   );
   const [pregunta1, setPregunta1] = useState(
     initialData?.intervencion_pregunta_1 ||

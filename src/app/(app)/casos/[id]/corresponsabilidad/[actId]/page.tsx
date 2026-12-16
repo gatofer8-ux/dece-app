@@ -104,7 +104,7 @@ export default async function VerActaCorresponsabilidadPage({
       <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs text-slate-600 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
         <div>
           <span className="font-bold text-slate-700 block mb-0.5">Sede y Fecha:</span>
-          <span>{act.city || "Ambato"}, {formatDate(act.act_date)} ({act.act_time || "09:00"} H)</span>
+          <span>{act.city || "[COMPLETAR]"}, {formatDate(act.act_date)} ({act.act_time || "09:00"} H)</span>
         </div>
         <div>
           <span className="font-bold text-slate-700 block mb-0.5">Profesional DECE:</span>

@@ -25,7 +25,7 @@ export default async function NuevaActaCorresponsabilidadPage({
 
   // Extraer ciudad sugerida de la institución
   const cityMatch = institution.address?.match(/(?:cantón|ciudad de|en)\s+([A-Za-zÁÉÍÓÚáéíóúñÑ]+)/i);
-  const defaultCity = cityMatch ? cityMatch[1] : (institution.district?.includes("18D02") ? "Ambato" : "Ambato");
+  const defaultCity = cityMatch ? cityMatch[1] : "";
 
   return (
     <div className="space-y-6">

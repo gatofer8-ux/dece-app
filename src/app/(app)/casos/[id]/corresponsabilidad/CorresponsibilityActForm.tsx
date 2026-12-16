@@ -109,7 +109,7 @@ export default function CorresponsibilityActForm({
   useToastOnChange(state.error, "error");
 
   // Campos de Comparecencia
-  const [city, setCity] = useState(initialData?.city || "Ambato");
+  const [city, setCity] = useState(initialData?.city || "");
   const [actDate, setActDate] = useState(
     initialData?.act_date || new Date().toISOString().slice(0, 10)
   );

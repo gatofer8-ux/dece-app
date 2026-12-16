@@ -172,7 +172,7 @@ export function extractCorresponsibilityData(
   const dateRaw = normalizeDate(fullText) || new Date().toISOString().split("T")[0];
 
   // Ciudad
-  let city = "Ambato";
+  let city = "";
   if (/quito/i.test(fullText)) city = "Quito";
   else if (/guayaquil/i.test(fullText)) city = "Guayaquil";
   else if (/cuenca/i.test(fullText)) city = "Cuenca";

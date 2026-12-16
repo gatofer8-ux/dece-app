@@ -61,7 +61,7 @@ export default function OficioForm({
   cases = [],
   defaultOficioType = "OTRO",
   defaultOficioDate,
-  defaultCity = "Ambato",
+  defaultCity = "",
   defaultAsunto = "",
   defaultAddresseeName = "",
   defaultAddresseeRole = "RECTORA",
@@ -360,7 +360,7 @@ export default function OficioForm({
               value={city}
               onChange={(e) => setCity(e.target.value)}
               className="input w-full text-sm"
-              placeholder="Ambato"
+              placeholder="Ciudad"
             />
           </div>
           <div>

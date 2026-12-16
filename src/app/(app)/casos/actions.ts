@@ -2142,7 +2142,7 @@ export async function createCorresponsibilityAct(
   try {
     requireOwnedCase(caseId, institutionId);
 
-    const city = str(formData, "city") || "Ambato";
+    const city = str(formData, "city");
     const actDate = str(formData, "act_date") || new Date().toISOString().slice(0, 10);
     const actTime = str(formData, "act_time") || "09:00";
     const representativeName = str(formData, "representative_name");
@@ -2275,7 +2275,7 @@ export async function updateCorresponsibilityAct(
   try {
     requireOwnedCase(caseId, institutionId);
 
-    const city = str(formData, "city") || "Ambato";
+    const city = str(formData, "city");
     const actDate = str(formData, "act_date") || new Date().toISOString().slice(0, 10);
     const actTime = str(formData, "act_time") || "09:00";
     const representativeName = str(formData, "representative_name");

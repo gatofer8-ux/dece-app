@@ -237,7 +237,7 @@ export function buildCorresponsibilityAppearanceText(opts: {
   studentParallel?: string | null;
   jornada?: string | null;
 }): string {
-  const city = opts.city || "Ambato";
+  const city = opts.city || "[COMPLETAR]";
   const now = opts.date ? new Date(opts.date + "T12:00:00") : new Date();
   const day = now.getDate();
   const months = [

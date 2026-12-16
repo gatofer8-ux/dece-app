@@ -182,7 +182,7 @@ export async function confirmAndSaveOcrDocumentAction(payload: {
           docId,
           payload.caseId,
           institutionId,
-          d.city || "Ambato",
+          d.city || "",
           d.act_date || new Date().toISOString().split("T")[0],
           d.act_time || "10:00",
           d.representative_name || caseData.representative || "Representante",
