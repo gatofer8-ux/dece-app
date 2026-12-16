@@ -124,7 +124,7 @@ export async function updateActionPlan(planId: string, prevState: ActionState, f
   const session = await requireRole(["ADMIN", "DECE", "SUPERADMIN", "AUTORIDAD"]);
   const institutionId = requireInstitutionId(session);
 
-  const schoolYearText = str(formData, "school_year_text") || "2025-2026";
+  const schoolYearText = str(formData, "school_year_text") || currentSchoolYearText();
   const studentsCount = num(formData, "students_count", 0);
   const coordinatorName = str(formData, "coordinator_name") || "Coordinador DECE";
   const analystsData = str(formData, "analysts_data") || "[]";

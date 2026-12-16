@@ -121,13 +121,13 @@ export default function InstitutionSettingsForm({ institution }: { institution: 
                 MINISTERIO DE EDUCACIÓN
               </p>
               <h4 className="font-extrabold uppercase text-blue-950 text-xs sm:text-sm">
-                {instName || "UNIDAD EDUCATIVA “SANTA ROSA”"}
+                {instName || "[COMPLETAR]"}
               </h4>
               <p className="text-[10px] font-bold text-slate-700 uppercase">
                 DEPARTAMENTO DE CONSEJERÍA ESTUDIANTIL
               </p>
               <p className="text-[9px] font-semibold text-slate-400 tracking-widest">
-                AÑO LECTIVO 2025 - 2026
+                AÑO LECTIVO {currentSchoolYearText().replace("-", " - ")}
               </p>
             </div>
 

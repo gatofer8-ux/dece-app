@@ -67,7 +67,7 @@ export default async function NuevoPlanAccionPage() {
   }
 
   // Actividades oficiales del plan (sin asignación automática: el usuario escoge si es TODOS o un profesional)
-  const defaultItems = getDefaultActionPlanItems();
+  const defaultItems = getDefaultActionPlanItems(undefined, undefined, activeYear?.name);
 
   // El POA se desprende del Plan Estratégico Bianual vigente, si existe.
   const linkedBianualPlan = getLinkedBianualPlanRef(effectiveInstId);
