@@ -80,7 +80,7 @@ export default async function NuevoPlanAccionPage() {
         schoolYears={schoolYears}
         defaultSchoolYearId={activeYear?.id || ""}
         defaultSchoolYearText={activeYear?.name || currentSchoolYearSpaced()}
-        defaultStudentsCount={realStudentsCount > 0 ? realStudentsCount : 1922}
+        defaultStudentsCount={realStudentsCount}
         defaultCoordinatorName={defaultCoordinator}
         defaultAnalysts={defaultAnalysts}
         defaultAvailableResources="Proyectores de aula, computadoras, conexión a internet, hojas de papel bond, registros de asistencia físicos y digitales, reactivos de Test OVP impresos, fichas de observación y derivación oficial."

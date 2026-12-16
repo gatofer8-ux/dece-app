@@ -1096,7 +1096,7 @@ export default function ActionPlanForm({
                         disabled={isAiLoading}
                         onClick={() => handleAiItemDraft(item)}
                         className="btn-secondary text-xs px-3 py-1.5 flex items-center gap-1.5 text-brand-700 border-brand-200 bg-brand-50 hover:bg-brand-100 font-semibold shadow-2xs"
-                        title="La IA ajustará las actividades al número de estudiantes (1922), suministros y DECE institucional"
+                        title={`La IA ajustará las actividades al número de estudiantes (${studentsCount}), suministros y DECE institucional`}
                       >
                         {isAiLoading ? (
                           <>
