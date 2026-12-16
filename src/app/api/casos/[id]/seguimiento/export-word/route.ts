@@ -69,8 +69,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         ? caseFile.risk_type_other
         : RISK_TYPE_LABELS[caseFile.risk_type] || caseFile.risk_type || "";
     const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Guayaquil" });
+    // ?formato=nee: «Ficha de seguimiento NEE» (E.D2.C3.DE10.), mismas columnas que la DE12.
+    const nee = req.nextUrl.searchParams.get("formato") === "nee";
     const buf = rellenar18d02(
-      "seguimiento",
+      nee ? "seguimiento_nee" : "seguimiento",
       datosSeguimiento18d02({
         anioLectivo: currentSchoolYearSpaced(),
         estudiante: student.full_name,
@@ -93,7 +95,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
         minimoFilas: 13 + blankRowsCount,
       })
     );
-    return respuestaDocx18d02(buf, nombreArchivo18d02("Registro_sesion_seguimiento", student.full_name));
+    return respuestaDocx18d02(buf, nombreArchivo18d02(nee ? "Seguimiento_NEE" : "Registro_sesion_seguimiento", student.full_name));
   }
 
   const buffer = await generateSeguimientoDocx({

@@ -135,6 +135,7 @@ export type DocumentoGuia =
   | "circulo_restaurativo"
   | "consentimiento_psicosocial"
   | "ficha_seguimiento"
+  | "ficha_seguimiento_nee"
   | "plan_atencion"
   | "plan_atencion_nee"
   | "acta_socializacion"
@@ -171,7 +172,7 @@ export interface GuiaDocumento {
 
 export const GUIA_DOCUMENTOS: Record<DocumentoGuia, GuiaDocumento> = {
   ficha_estudiantil: { titulo: "Ficha estudiantil", estandar: "E.D1.C1.DE1.", tambien: ["E.D3.C1.DE11.", "E.D3.C1.DE12."], tipo: "caso", firmas: ["Las que pide el formato"], confidencial: true,
-    notas: ["En DE12 la Matriz la usa como «diagnóstico situacional»."] },
+    notas: ["En DE12 la Matriz la usa como «diagnóstico situacional».", "Lo que SADEX no tiene registrado (vivienda, historia escolar, antecedentes) queda en blanco: complételo a mano con el representante y pídale la firma.", "Pegue la foto del estudiante en el recuadro «FOTO»."] },
   ficha_observacion: { titulo: "Ficha de observación", estandar: "E.D3.C1.DE11.", tipo: "caso", firmas: ["Profesional DECE que observa", "Docente del aula visitada"], confidencial: true,
     notas: ["Verificar que se marcó «Observación áulica» u «otros espacios» y la duración.", "Cada pregunta con Sí o No; las respuestas Sí, con comentario."] },
   alerta_notificacion: { titulo: "Ficha de notificación de alerta", estandar: "E.D3.C1.DE11.", tambien: ["E.D1.C1.DE1.", "E.D1.C2.DE3.", "E.D3.C1.DE12."], tipo: "caso", firmas: ["Persona que reporta (profesional de educación que entrega)", "Profesional DECE que recibe"], confidencial: false,
@@ -181,6 +182,8 @@ export const GUIA_DOCUMENTOS: Record<DocumentoGuia, GuiaDocumento> = {
   circulo_restaurativo: { titulo: "Círculo restaurativo", estandar: "E.D3.C1.DE11.", tipo: "estandar", firmas: ["Profesional DECE (facilitador)", "Participantes según el formato"], confidencial: true },
   consentimiento_psicosocial: { titulo: "Consentimiento informado", estandar: "E.D3.C1.DE12.", tipo: "caso", firmas: ["Profesional DECE", "Padre, madre o representante legal"], confidencial: true,
     codigoEnArchivo: "E.DE.C1.DE12.", notas: ["Coherencia: la fecha del consentimiento no puede ser posterior a la primera intervención registrada en el seguimiento.", "Formato 18D02: las tres autorizaciones marcadas (AUTORIZO o NO AUTORIZO); ninguna en blanco."] },
+  ficha_seguimiento_nee: { titulo: "Ficha de seguimiento NEE", estandar: "E.D2.C3.DE10.", tipo: "caso", firmas: ["Firma en cada fila de atención"], confidencial: true,
+    notas: ["Úsela para estudiantes con necesidades educativas específicas: el estándar se refiere a los derivados desde la UDAI o con informe psicopedagógico de profesionales avalados.", "Archívela junto al plan de atención NEE y al informe psicopedagógico del estudiante.", "«Word NEE» toma las mismas atenciones registradas en el seguimiento del caso."] },
   ficha_seguimiento: { titulo: "Registro de sesión / ficha de seguimiento", estandar: "E.D3.C1.DE12.", tambien: ["E.D1.C1.DE1."], tipo: "caso", firmas: ["Firma en cada fila de atención"], confidencial: false,
     notas: ["Cada sesión en su fila, en orden de fecha y con firma.", "Al llenarse la hoja, continúe en otra hoja y numérelas."] },
   plan_atencion: { titulo: "Plan de atención psicosocial", estandar: "E.D3.C1.DE12.", tambien: ["E.D1.C1.DE2."], tipo: "caso", firmas: ["Profesional DECE", "Según el formato"], confidencial: true,

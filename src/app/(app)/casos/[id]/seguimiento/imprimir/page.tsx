@@ -6,6 +6,7 @@ import { getCaseDocumentDefaults } from "@/lib/caseDocumentDefaults";
 import type { CaseFileRow, StudentRow, CaseActionRow, UserRow, InstitutionRow } from "@/lib/types";
 import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 import SeguimientoPrintView from "./SeguimientoPrintView";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 export default async function ImprimirSeguimientoPage({ params }: { params: { id: string } }) {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -54,9 +55,15 @@ export default async function ImprimirSeguimientoPage({ params }: { params: { id
       professional={professional}
       userMap={userMap}
       representative={representative}
+      formatoNee={usaFormatos18d02(institutionId)}
     />
     <div className="no-print max-w-5xl mx-auto mt-4">
       <GuiaArchivoFisico documento="ficha_seguimiento" />
+      {usaFormatos18d02(institutionId) && (
+        <div className="mt-3">
+          <GuiaArchivoFisico documento="ficha_seguimiento_nee" />
+        </div>
+      )}
     </div>
     </>
   );
