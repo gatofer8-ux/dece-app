@@ -620,7 +620,7 @@ export const DEFAULT_ACTION_PLAN_ITEMS: ActionPlanItem[] = [
     "action": "Asincrónica\nDuración: 2 horas",
     "activities": "Vistas externas redes de apoyo interinstitucionales \nAcompañamiento extramural",
     "target_population": "Gestionar reuniones con las redes de apoyo interinstitucionales ,                      Realizar el seguimiento con las instituciones externas.",
-    "expected_goal_standard": "UDAI, Dece distrital, MSP,  Junta Cantonal para la Protección de Derechos de Ambato, DINAPEN, Fiscalía.",
+    "expected_goal_standard": "UDAI, Dece distrital, MSP,  Junta Cantonal para la Protección de Derechos de [COMPLETAR], DINAPEN, Fiscalía.",
     "execution_term": "Todo el año lectivo 2025-2026",
     "supplies_inputs": "",
     "responsible": "",

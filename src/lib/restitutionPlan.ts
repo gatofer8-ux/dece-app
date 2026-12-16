@@ -152,7 +152,7 @@ export const PERPETRATOR_ROLE_OPTIONS = [
 export const DEFAULT_ACCOMPANIMENT_ACTIONS: AccompanimentActionEntry[] = [
   {
     categoria: "LEGAL",
-    ejecutor: "* Unidad de Asesoría Jurídica del Distrito educativo 18D02 * Fiscalía de Tungurahua * Junta Cantonal de Protección de Derechos Ambato",
+    ejecutor: "* Unidad de Asesoría Jurídica del Distrito educativo [COMPLETAR] * Fiscalía de [COMPLETAR] * Junta Cantonal de Protección de Derechos de [COMPLETAR]",
     num_personas: "1",
     fecha_inicio: "",
     fecha_fin: "Hasta finalizar el proceso",
