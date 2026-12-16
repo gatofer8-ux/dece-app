@@ -149,6 +149,9 @@ export type DocumentoGuia =
   | "matriz_socializaciones"
   | "matriz_tipologias"
   | "matriz_vs_embarazos"
+  | "plan_accion_dece"
+  | "seguimiento_plan_accion"
+  | "plan_estrategico_bianual"
   | "asesoramiento_autoridad"
   | "constancia_ovp"
   | "reporte_juntas"
@@ -210,6 +213,13 @@ export const GUIA_DOCUMENTOS: Record<DocumentoGuia, GuiaDocumento> = {
     notas: ["Información reservada: envíela solo por el canal que indique el distrito y no la imprima para carpetas de acceso general.", "Datos de la persona infractora, Fiscalía y REDEVI: complete lo que SADEX no tenga registrado."] },
   matriz_vs_embarazos: { titulo: "Matriz de violencia sexual y embarazos en menores de 14 años", estandar: "E.D1.C1.DE2.", tipo: "estandar", firmas: ["Profesional DECE que reporta"], confidencial: true,
     notas: ["Una hoja por mes, con el nombre del mes.", "Solo estudiantes mujeres menores de 14 años en situación de violencia sexual, embarazo o maternidad.", "Información reservada: envíela solo por el canal que indique el distrito."] },
+  // Planificación del DECE (E.D1.C3.DE5.): la Matriz pide el Plan de Acción con evaluación trimestral, el acta con los resultados de la evaluación y la matriz de evaluación y seguimiento.
+  plan_accion_dece: { titulo: "Plan de Acción del DECE", estandar: "E.D1.C3.DE5.", tipo: "estandar", firmas: ["Quienes lo elaboran (equipo DECE)", "Quien lo revisa", "Quien lo aprueba"], confidencial: false,
+    notas: ["Un plan por año lectivo, firmado en las tres instancias (elaboración, revisión y aprobación).", "Archive junto al plan cada evaluación trimestral y el acta con sus resultados; si el plan se ajusta, guarde la versión ajustada con su fecha sin descartar la anterior.", "Las acciones que el formato del distrito no contempla no se pierden: SADEX las lista en pantalla para que las agregue antes de imprimir."] },
+  seguimiento_plan_accion: { titulo: "Matriz de seguimiento del Plan de Acción", estandar: "E.D1.C3.DE5.", tipo: "estandar", firmas: ["Coordinación DECE"], confidencial: false,
+    notas: ["Imprímala en cada corte trimestral y archívela junto al acta de evaluación de ese trimestre.", "«Estado» y «% de avance» salen de los insumos del plan con evidencia cargada en SADEX; si una acción no tiene insumos registrados, quedan en blanco para que los complete.", "«Fecha ejecutada» se llena a mano: SADEX no la deduce."] },
+  plan_estrategico_bianual: { titulo: "Plan Estratégico Bianual del DECE", estandar: "E.D1.C3.DE5.", tipo: "estandar", firmas: ["Quienes lo elaboran (equipo DECE)", "Quien lo revisa", "Quien lo aprueba"], confidencial: false,
+    notas: ["Uno por período bianual; consérvelo hasta el cierre del período junto a los planes de acción anuales que se derivan de él.", "El formato del distrito trae tres ejes de acción; si el plan de SADEX incluye «Atención psicosocial», se agrega como un eje más al final."] },
   // Actividades (fase 2): agenda + registro de asistencia de cada actividad, juntos, en la carpeta del estándar.
   actividad_ovp: { titulo: "Agenda y registro de asistencia de actividades OVP", estandar: "E.D2.C1.DE6.", tipo: "estandar", firmas: ["Profesional DECE que elabora la agenda", "Cada asistente, en su fila del registro"], confidencial: false,
     notas: ["Archive juntos, por actividad: agenda, registro de asistencia y demás evidencias (oficio o correo de convocatoria, informe).", "En la carpeta del distrito la agenda se llama «E.D2.C2.DE6. FORMATO AGENDA OVP» y el registro «E.D1.C2.DE6. REGISTRO ACTIVIDADES OVP ESTUDIANTES», aunque ambos formatos citan E.D2.C1.DE6.: la Matriz pide verificar el cambio de códigos."] },
