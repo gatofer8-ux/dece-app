@@ -348,7 +348,7 @@ export async function generateRestitutionPlanDocx(data: {
             new Paragraph({
               children: [
                 new TextRun({ text: "Nombre de la autoridad institucional: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
-                new TextRun({ text: plan.reviewed_authority_name || institution?.rector_name || "Diana Fernanda Manzano Villacís", font: FONT_NAME, size: FONT_SIZE }),
+                new TextRun({ text: plan.reviewed_authority_name || institution?.rector_name || "[COMPLETAR]", font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({ text: "        No. de teléfono de la autoridad: ", bold: true, font: FONT_NAME, size: FONT_SIZE }),
                 new TextRun({ text: institution?.rector_phone || "098306665", font: FONT_NAME, size: FONT_SIZE }),
               ],
@@ -876,7 +876,7 @@ export async function generateRestitutionPlanDocx(data: {
         new TableCell({
           columnSpan: 2,
           margins: cellMargins,
-          children: [new Paragraph({ children: [new TextRun({ text: plan.prepared_by_name || "Lic. Martha Punina", bold: true, font: FONT_NAME, size: 15 })] })],
+          children: [new Paragraph({ children: [new TextRun({ text: plan.prepared_by_name || "[COMPLETAR]", bold: true, font: FONT_NAME, size: 15 })] })],
         }),
         makeFirmaCell(prepSig),
       ],
@@ -901,7 +901,7 @@ export async function generateRestitutionPlanDocx(data: {
               new TableCell({
                 columnSpan: 2,
                 margins: cellMargins,
-                children: [new Paragraph({ children: [new TextRun({ text: plan.reviewed_coordinator_name || "Psic. Cl. Marlon Jácome", bold: true, font: FONT_NAME, size: 15 })] })],
+                children: [new Paragraph({ children: [new TextRun({ text: plan.reviewed_coordinator_name || "[COMPLETAR]", bold: true, font: FONT_NAME, size: 15 })] })],
               }),
               makeFirmaCell(coordSig),
             ],
@@ -926,7 +926,7 @@ export async function generateRestitutionPlanDocx(data: {
         new TableCell({
           columnSpan: 2,
           margins: cellMargins,
-          children: [new Paragraph({ children: [new TextRun({ text: plan.reviewed_authority_name || institution?.rector_name || "Mg. Diana Manzano", bold: true, font: FONT_NAME, size: 15 })] })],
+          children: [new Paragraph({ children: [new TextRun({ text: plan.reviewed_authority_name || institution?.rector_name || "[COMPLETAR]", bold: true, font: FONT_NAME, size: 15 })] })],
         }),
         makeFirmaCell(authSig),
       ],
@@ -949,7 +949,7 @@ export async function generateRestitutionPlanDocx(data: {
         new TableCell({
           columnSpan: 2,
           margins: cellMargins,
-          children: [new Paragraph({ children: [new TextRun({ text: plan.approved_by_name || "Psic. Silvia Paredes", bold: true, font: FONT_NAME, size: 15 })] })],
+          children: [new Paragraph({ children: [new TextRun({ text: plan.approved_by_name || "[COMPLETAR]", bold: true, font: FONT_NAME, size: 15 })] })],
         }),
         makeFirmaCell(appSig),
       ],

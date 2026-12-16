@@ -726,7 +726,7 @@ activeYear?: SchoolYearRow | null;
                   new TableCell({
                     verticalAlign: VerticalAlign.CENTER,
                     children: [
-                      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: report.approver_name || report.addressed_to_name || "Mg. Diana Manzano", bold: true, size: 14 })] }),
+                      new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: report.approver_name || report.addressed_to_name || "[COMPLETAR]", bold: true, size: 14 })] }),
                       new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: report.approver_role || "RECTORA", bold: true, size: 14 })] }),
                     ],
                   }),
@@ -1928,7 +1928,7 @@ export async function generateViolenceReportDocx(opts: {
                     margins: { top: 250, bottom: 40, left: 100, right: 100 },
                     children: createDocxSignatureParagraphs({
                       signer: vioAnalystSig || null,
-                      name: report.analyst_name || "Mgtr. Marlon Alberto Jácome Santana",
+                      name: report.analyst_name || "[COMPLETAR]",
                       role: report.analyst_role || "ANALISTA DECE",
                       signatureType: vioAnalystSig?.tipo === "digital" ? "DIGITAL" : vioAnalystSig?.tipo === "fisica" ? "FISICA" : report.signature_type,
                       font: FONT_NAME,
@@ -1939,7 +1939,7 @@ export async function generateViolenceReportDocx(opts: {
                     margins: { top: 250, bottom: 40, left: 100, right: 100 },
                     children: createDocxSignatureParagraphs({
                       signer: vioAuthSig || null,
-                      name: report.rectora_name || institution?.rector_name || "Msc. Diana Fernanda Manzano Villacís",
+                      name: report.rectora_name || institution?.rector_name || "[COMPLETAR]",
                       role: "RECTORA",
                       signatureType: vioAuthSig?.tipo === "digital" ? "DIGITAL" : vioAuthSig?.tipo === "fisica" ? "FISICA" : report.signature_type,
                       font: FONT_NAME,

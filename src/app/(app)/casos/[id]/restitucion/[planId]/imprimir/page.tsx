@@ -332,7 +332,7 @@ export default async function ImprimirPlanRestitucionPage({
               <tr>
                 <td colSpan={11} className="border border-black px-2 py-1">
                   <strong>Nombre de la autoridad institucional: </strong>
-                  <span>{plan.reviewed_authority_name || institution?.rector_name || "Diana Fernanda Manzano Villacís"}</span>
+                  <span>{plan.reviewed_authority_name || institution?.rector_name || "[COMPLETAR]"}</span>
                   <span className="inline-block ml-6">
                     <strong>No. de teléfono de la autoridad: </strong>
                     <span>{institution?.rector_phone || "098306665"}</span>
@@ -654,7 +654,7 @@ export default async function ImprimirPlanRestitucionPage({
                 </td>
                 <td className="border border-black px-2 py-2 text-center font-bold">Nombre</td>
                 <td colSpan={2} className="border border-black px-2 py-2 font-semibold">
-                  {plan.prepared_by_name || "Lic. Martha Punina"}
+                  {plan.prepared_by_name || "[COMPLETAR]"}
                 </td>
                 <td className="border border-black px-2 py-2">
                   <strong>Firma: </strong>
@@ -673,7 +673,7 @@ export default async function ImprimirPlanRestitucionPage({
                   </td>
                   <td className="border border-black px-2 py-2 text-center font-bold">Nombre</td>
                   <td colSpan={2} className="border border-black px-2 py-2 font-semibold">
-                    {plan.reviewed_coordinator_name || "Psic. Cl. Marlon Jácome"}
+                    {plan.reviewed_coordinator_name || "[COMPLETAR]"}
                   </td>
                   <td className="border border-black px-2 py-2">
                     <strong>Firma: </strong>
@@ -692,7 +692,7 @@ export default async function ImprimirPlanRestitucionPage({
                 </td>
                 <td className="border border-black px-2 py-2 text-center font-bold">Nombre</td>
                 <td colSpan={2} className="border border-black px-2 py-2 font-semibold">
-                  {plan.reviewed_authority_name || institution?.rector_name || "Mg. Diana Manzano"}
+                  {plan.reviewed_authority_name || institution?.rector_name || "[COMPLETAR]"}
                 </td>
                 <td className="border border-black px-2 py-2">
                   <strong>Firma: </strong>
@@ -710,7 +710,7 @@ export default async function ImprimirPlanRestitucionPage({
                 </td>
                 <td className="border border-black px-2 py-2 text-center font-bold">Nombre</td>
                 <td colSpan={2} className="border border-black px-2 py-2 font-semibold">
-                  {plan.approved_by_name || "Psic. Ed. Fernando Pérez"}
+                  {plan.approved_by_name || "[COMPLETAR]"}
                 </td>
                 <td className="border border-black px-2 py-2">
                   <strong>Firma: </strong>

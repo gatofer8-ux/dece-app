@@ -1010,7 +1010,7 @@ export default function ObservationSheetOfficialForm({
                 type="text"
                 value={professionalName}
                 onChange={(e) => setProfessionalName(e.target.value)}
-                placeholder="ej. Mgtr. Marlon Jácome"
+                placeholder="Título y nombres"
                 className="input input-sm w-full text-xs font-semibold"
               />
             </div>

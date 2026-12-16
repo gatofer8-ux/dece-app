@@ -823,7 +823,7 @@ export default function AnnualReportForm({
               <div key={idx} className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded border border-slate-200">
                 <input
                   type="text"
-                  placeholder="Nombre de la autoridad (ej. Psc. Fernando Pérez)"
+                  placeholder="Título y nombres de la autoridad"
                   value={r.name}
                   onChange={(e) => {
                     const next = [...recipients];

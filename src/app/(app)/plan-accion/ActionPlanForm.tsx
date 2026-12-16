@@ -595,7 +595,7 @@ export default function ActionPlanForm({
                 value={coordinatorName}
                 onChange={(e) => setCoordinatorName(e.target.value)}
                 className="input w-full text-sm"
-                placeholder="Psc. Ed. Ana María Albán"
+                placeholder="Título y nombres del coordinador/a"
               />
               <VoiceDictationButton
                 targetId="dictation_target" compact
@@ -646,7 +646,7 @@ export default function ActionPlanForm({
                     type="text"
                     value={analyst.name}
                     onChange={(e) => updateAnalyst(idx, "name", e.target.value)}
-                    placeholder="Nombre del analista (ej. Psc. Marlon Jácome)"
+                    placeholder="Título y nombres del analista"
                     className="input w-full text-xs py-1.5"
                   />
                   <input
