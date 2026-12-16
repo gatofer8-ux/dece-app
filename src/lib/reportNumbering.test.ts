@@ -30,27 +30,27 @@ describe("DECE Report Numbering - Shared Formatting", () => {
     expect(formatZoneCode(null, "CZ3")).toBe("CZ3");
     expect(formatZoneCode(null, "3")).toBe("CZ3");
     expect(formatZoneCode("Coordinación Zonal 3", null)).toBe("CZ3");
-    expect(formatZoneCode(null, null)).toBe("CZ3");
+    expect(formatZoneCode(null, null)).toBe("[COMPLETAR]");
   });
 
   it("formatDistrictCode formatea el código distrital (ej. 18D02)", () => {
     expect(formatDistrictCode("Distrito 18D02", null)).toBe("18D02");
     expect(formatDistrictCode(null, "18D02")).toBe("18D02");
     expect(formatDistrictCode("18D02 - Ambato", null)).toBe("18D02");
-    expect(formatDistrictCode(null, null)).toBe("18D02");
+    expect(formatDistrictCode(null, null)).toBe("[COMPLETAR]");
   });
 
   it("formatInstitutionAcronym obtiene el acrónimo institucional (ej. UESR)", () => {
     expect(formatInstitutionAcronym("Unidad Educativa Santa Rosa", null)).toBe("UESR");
     expect(formatInstitutionAcronym("Cualquier Colegio", "UESR")).toBe("UESR");
-    expect(formatInstitutionAcronym("", null)).toBe("UESR");
+    expect(formatInstitutionAcronym("", null)).toBe("[COMPLETAR]");
   });
 
   it("getProfessionalReportCode obtiene las iniciales del profesional (ej. MJ)", () => {
     expect(getProfessionalReportCode({ name: "Maria Jose", professional_code: null })).toBe("MJ");
     expect(getProfessionalReportCode({ name: "Maria Jose Lopez", professional_code: "MJ" })).toBe("MJ");
     expect(getProfessionalReportCode({ name: "Carlos Perez", professional_code: "CP" })).toBe("CP");
-    expect(getProfessionalReportCode(null)).toBe("MJ");
+    expect(getProfessionalReportCode(null)).toBe("[COMPLETAR]");
   });
 
   it("normalizeSchoolYearCode normaliza el año lectivo a formato YYYY/YYYY (ej. 2025/2026)", () => {

@@ -172,12 +172,15 @@ export async function getMobileInternDataAction(qrToken: string) {
 export async function getInstitutionActiveInternsAction(institutionId?: string) {
   let targetInstId = institutionId;
   if (!targetInstId) {
-    const inst = db
-      .prepare(
-        "SELECT id FROM institutions WHERE active = 1 ORDER BY (CASE WHEN name LIKE '%SANTA ROSA%' THEN 0 ELSE 1 END) ASC, name ASC LIMIT 1"
-      )
-      .get() as any;
-    targetInstId = inst?.id;
+    // Sin institución en el código QR: solo se elige sola si hay una única institución activa.
+    // Antes se mostraban los pasantes de la U.E. Santa Rosa a cualquiera.
+    const activas = db
+      .prepare("SELECT id FROM institutions WHERE active = 1 LIMIT 2")
+      .all() as { id: string }[];
+    if (activas.length > 1) {
+      return { error: "Escanea el código QR del DECE de tu institución para ver la lista de pasantes." };
+    }
+    targetInstId = activas[0]?.id;
   }
 
   if (!targetInstId) {

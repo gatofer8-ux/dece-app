@@ -43,6 +43,12 @@ export interface ReportConfigParts {
 }
 
 /**
+ * Parte del código que falta configurar (zona, distrito, siglas o profesional).
+ * Antes se completaba con los datos de la U.E. Santa Rosa (CZ3, 18D02, UESR, MJ).
+ */
+export const MISSING_CODE_PART = "[COMPLETAR]";
+
+/**
  * Limpia y normaliza una parte del código alfanumérico evitando caracteres extraños
  */
 export function cleanCodePart(val?: string | null, fallback = ""): string {
@@ -56,12 +62,12 @@ export function cleanCodePart(val?: string | null, fallback = ""): string {
  */
 export function formatZoneCode(rawZone?: string | null, explicitCode?: string | null): string {
   const codeToTry = explicitCode?.trim() || rawZone?.trim();
-  if (!codeToTry) return "CZ3";
+  if (!codeToTry) return MISSING_CODE_PART;
   const numMatch = codeToTry.match(/(?:cz|zona|coordinacion\s*zonal)?\s*(\d+)/i);
   if (numMatch) {
     return `CZ${numMatch[1]}`;
   }
-  return cleanCodePart(codeToTry.toUpperCase(), "CZ3");
+  return cleanCodePart(codeToTry.toUpperCase(), MISSING_CODE_PART);
 }
 
 /**
@@ -69,14 +75,14 @@ export function formatZoneCode(rawZone?: string | null, explicitCode?: string | 
  */
 export function formatDistrictCode(rawDistrict?: string | null, explicitCode?: string | null): string {
   if (explicitCode && explicitCode.trim()) {
-    return cleanCodePart(explicitCode.toUpperCase(), "18D02");
+    return cleanCodePart(explicitCode.toUpperCase(), MISSING_CODE_PART);
   }
-  if (!rawDistrict) return "18D02";
+  if (!rawDistrict) return MISSING_CODE_PART;
   const match = rawDistrict.match(/\b(\d{2}D\d{2})\b/i);
   if (match) {
     return match[1].toUpperCase();
   }
-  return cleanCodePart(rawDistrict.split(/\s+/)[0].toUpperCase(), "18D02");
+  return cleanCodePart(rawDistrict.split(/\s+/)[0].toUpperCase(), MISSING_CODE_PART);
 }
 
 /**
@@ -87,11 +93,11 @@ export function formatInstitutionAcronym(
   explicitAcronym?: string | null
 ): string {
   if (explicitAcronym && explicitAcronym.trim()) {
-    return cleanCodePart(explicitAcronym.toUpperCase(), "UESR");
+    return cleanCodePart(explicitAcronym.toUpperCase(), MISSING_CODE_PART);
   }
-  if (!institutionName) return "UESR";
+  if (!institutionName) return MISSING_CODE_PART;
   const derived = deriveAcronym(institutionName);
-  return derived && derived !== "IE" ? derived : cleanCodePart(institutionName.slice(0, 4).toUpperCase(), "UESR");
+  return derived && derived !== "IE" ? derived : cleanCodePart(institutionName.slice(0, 4).toUpperCase(), MISSING_CODE_PART);
 }
 
 /**
@@ -101,12 +107,12 @@ export function getProfessionalReportCode(
   user?: { name?: string | null; professional_code?: string | null } | null
 ): string {
   if (user?.professional_code && user.professional_code.trim()) {
-    return cleanCodePart(user.professional_code.toUpperCase(), "MJ");
+    return cleanCodePart(user.professional_code.toUpperCase(), MISSING_CODE_PART);
   }
   if (user?.name) {
-    return getInitials(user.name) || "MJ";
+    return getInitials(user.name) || MISSING_CODE_PART;
   }
-  return "MJ";
+  return MISSING_CODE_PART;
 }
 
 /**
