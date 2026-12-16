@@ -5,6 +5,7 @@ import { canViewCaseDetail } from "@/lib/permissions";
 import { PageHeader, StatCard, Badge, formatDate } from "@/components/ui";
 import { RISK_TYPE_LABELS, CASE_STATUS_LABELS, CASE_PRIORITY_LABELS, ACTIVITY_AXIS_LABELS, type CaseFileRow } from "@/lib/types";
 import { getInstitutionCustodyAudit } from "@/lib/physicalCustodyAudit";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 function monthRange(offset = 0) {
   const now = new Date();
@@ -94,6 +95,11 @@ export default async function ReportesPage({
             <Link href="/reportes/matriz-riesgos" className="btn-secondary">
               📋 Matriz de Riesgos
             </Link>
+            {usaFormatos18d02(institutionId) && (
+              <Link href="/reportes/matrices-18d02" className="btn-secondary">
+                📊 Matrices del distrito (DE2)
+              </Link>
+            )}
             <a href={`/api/reportes/export?start=${start}&end=${end}`} className="btn-secondary">
               ⬇ Exportar Excel
             </a>
