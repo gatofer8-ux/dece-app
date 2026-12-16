@@ -7,6 +7,7 @@ import { getStudentVocationalSynthesis } from "@/lib/ovp/consolidatedVocationalR
 import { TAPAS_FAMILIES, ARCHETYPE_MAP, type TapasFamily } from "@/lib/tapas/archetypes";
 import { IPPJ_SCALE_META } from "@/lib/ovp/ippjInstrument";
 import { studentGradeLabel } from "@/lib/studentCourse";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 export default async function ConsolidatedVocationalPage({
   params,
@@ -37,6 +38,7 @@ export default async function ConsolidatedVocationalPage({
   } = data;
 
   const studentGrade = studentGradeLabel(student);
+  const formato18d02 = usaFormatos18d02(institutionId) && ["ADMIN", "DECE"].includes(session.user.role);
 
   return (
     <div className="max-w-4xl mx-auto bg-white space-y-4">
@@ -55,6 +57,14 @@ export default async function ConsolidatedVocationalPage({
           >
             <span>📥</span> Descargar Word (.docx)
           </a>
+          {formato18d02 && (
+            <a
+              href={`/api/ovp/constancia-18d02?studentId=${student.id}`}
+              className="btn-secondary text-xs flex items-center gap-1 font-bold text-emerald-900 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
+            >
+              <span>📄</span> Constancia OVP
+            </a>
+          )}
           <PrintButton />
         </div>
       </div>

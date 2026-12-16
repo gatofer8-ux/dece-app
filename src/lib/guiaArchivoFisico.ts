@@ -145,7 +145,9 @@ export type DocumentoGuia =
   | "acompanamiento_extramural"
   | "acta_corresponsabilidad"
   | "registro_casos"
-  | "asesoramiento_autoridad";
+  | "asesoramiento_autoridad"
+  | "constancia_ovp"
+  | "reporte_juntas";
 
 export interface GuiaDocumento {
   titulo: string;
@@ -205,7 +207,12 @@ export const GUIA_DOCUMENTOS: Record<DocumentoGuia, GuiaDocumento> = {
     notas: ["Use el registro que corresponda a quienes asisten: estudiantes, docentes o familias (uno por grupo).", "Archive por temática: agenda, registros de asistencia e informe."] },
   actividad_lineamientos: { titulo: "Registro de socialización de lineamientos del DECE", estandar: "E.D1.C2.DE4.", tipo: "estandar", firmas: ["Cada docente, en su fila del registro"], confidencial: false,
     notas: ["Un registro por cada espacio de socialización del año lectivo, con el oficio de convocatoria, la agenda y el informe de la actividad."] },
-  asesoramiento_autoridad: { titulo: "Ficha de asesoramiento a la autoridad e instancias", estandar: "E.D4.C1.DE14.", tipo: "estandar", firmas: ["Profesional DECE", "Autoridad o instancia asesorada"], confidencial: false },
+  asesoramiento_autoridad: { titulo: "Ficha de asesoramiento a la autoridad e instancias", estandar: "E.D4.C1.DE14.", tipo: "estandar", firmas: ["Profesional DECE", "Autoridad o instancia asesorada", "Demás personas convocadas"], confidencial: false,
+    notas: ["El Nº de ficha lo asigna SADEX según la fecha, entre las actas de asesoramiento de la institución: las fichas archivadas deben quedar en ese orden.", "SADEX deja en blanco «Responsables» y «Fechas tentativas» de cada compromiso: complételos al firmar."] },
+  constancia_ovp: { titulo: "Constancia de aplicación del proyecto OVP", estandar: "E.D2.C1.DE6.", tipo: "estandar", firmas: ["Representante legal", "Estudiante"], confidencial: false,
+    notas: ["Una constancia por estudiante, firmada por el representante legal y el estudiante; archívelas por curso y paralelo.", "La tabla de actividades es la del formato del distrito: si en su institución se aplicaron otras herramientas, corríjala en Word antes de imprimir para que la constancia diga lo que realmente se hizo.", "Contiene cédulas y teléfonos: guárdelas en el archivador del DECE."] },
+  reporte_juntas: { titulo: "Reporte para juntas de grado/curso", estandar: "E.D1.C2.DE3.", tipo: "estandar", firmas: ["Coordinador/a o analista DECE (desarrollo del documento)", "Tutor/a (recepción)", "Vicerrector/a de la jornada (recepción)"], confidencial: false,
+    notas: ["Un reporte por curso y paralelo en cada trimestre, con las firmas de recepción.", "La Matriz pide también las fichas de notificación de alerta presentadas en la junta: archívelas junto al reporte (copia) o anote dónde están."] },
 };
 
 export function estandar(codigo: string): EstandarCalidad | undefined {

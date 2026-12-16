@@ -605,6 +605,10 @@ export interface AuthorityAdvisoryActRow {
   act_date: string;
   act_time: string | null;
   act_place: string | null;
+  /** Tema del asesoramiento (formato E.D4.C1.DE14.). */
+  topic?: string | null;
+  /** Hora final (formato E.D4.C1.DE14.). */
+  end_time?: string | null;
   issuing_entity: string | null;
   standard_code: string | null;
   participants: string; // JSON {nombre, cargo, funcion}[]

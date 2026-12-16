@@ -3,6 +3,7 @@ import { requireSession, requireInstitutionId } from "@/lib/session";
 import { db } from "@/lib/db";
 import { PageHeader, EmptyState } from "@/components/ui";
 import type { StudentRow } from "@/lib/types";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 export default async function OvpConsolidadoDashboardPage({
   searchParams,
@@ -11,6 +12,7 @@ export default async function OvpConsolidadoDashboardPage({
 }) {
   const session = await requireSession();
   const institutionId = requireInstitutionId(session);
+  const formato18d02 = usaFormatos18d02(institutionId) && ["ADMIN", "DECE"].includes(session.user.role);
 
   const q = searchParams?.q ? searchParams.q.trim().toLowerCase() : "";
   const cursoFilter = searchParams?.curso || "";
@@ -92,6 +94,14 @@ export default async function OvpConsolidadoDashboardPage({
         description="Seguimiento psicopedagógico integrado de Orientación Vocacional y Profesional (OVP). Consulta los informes individuales de TaPas e IPPJ, o descarga el Informe Vocacional Consolidado para entrega a estudiantes y familias en 3ro de Bachillerato."
         action={
           <div className="flex flex-wrap items-center gap-2">
+            {formato18d02 && (
+              <Link
+                href="/ovp/constancias"
+                className="btn-secondary text-xs flex items-center gap-1.5 font-semibold text-emerald-800"
+              >
+                <span>📄</span> Constancias OVP (E.D2.C1.DE6.)
+              </Link>
+            )}
             <Link
               href="/ovp/informe-proceso"
               className="btn-secondary text-xs flex items-center gap-1.5 font-semibold text-[#17365D]"

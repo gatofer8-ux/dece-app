@@ -3,6 +3,7 @@ import { requireRole, requireInstitutionId } from "@/lib/session";
 import { getCourseBoardReportById } from "@/lib/juntasCurso";
 import { TRIMESTER_LABELS } from "@/lib/types";
 import JuntaCursoViewerClient from "./JuntaCursoViewerClient";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
 export default async function JuntaCursoDetailPage({
   params,
@@ -35,6 +36,9 @@ export default async function JuntaCursoDetailPage({
         signaturesJson={report.signatures_json}
         signatureType={report.signature_type}
       />
+      <div className="mt-4">
+        <GuiaArchivoFisico documento="reporte_juntas" />
+      </div>
     </div>
   );
 }

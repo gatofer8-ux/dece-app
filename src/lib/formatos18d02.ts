@@ -48,7 +48,9 @@ export type Plantilla18d02 =
   | "registro_docentes_promocion"
   | "registro_estudiantes_promocion"
   | "registro_familias"
-  | "registro_lineamientos";
+  | "registro_lineamientos"
+  | "constancia_ovp"
+  | "asesoramiento_autoridad";
 
 /** ¿La institución pertenece al distrito 18D02 (usa los formatos de Estándares de Calidad)? */
 export function usaFormatos18d02(institutionId: string | null | undefined): boolean {

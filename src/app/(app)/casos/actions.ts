@@ -1498,10 +1498,10 @@ export async function createAuthorityAdvisoryAct(
 
     db.prepare(
       `INSERT INTO authority_advisory_acts
-        (id, case_file_id, institution_id, act_date, act_time, act_place, issuing_entity, standard_code,
+        (id, case_file_id, institution_id, act_date, act_time, end_time, act_place, topic, issuing_entity, standard_code,
          participants, background, measures, advisory_scope, conclusion, dece_professional_name,
          authority_name, authority_role, signatures_json, signature_type, physical_file_ref, physical_evidence_url, created_by)
-       VALUES (@id, @case_file_id, @institution_id, @act_date, @act_time, @act_place, @issuing_entity, @standard_code,
+       VALUES (@id, @case_file_id, @institution_id, @act_date, @act_time, @end_time, @act_place, @topic, @issuing_entity, @standard_code,
          @participants, @background, @measures, @advisory_scope, @conclusion, @dece_professional_name,
          @authority_name, @authority_role, @signatures_json, @signature_type, @physical_file_ref, @physical_evidence_url, @created_by)`
     ).run({
@@ -1510,7 +1510,9 @@ export async function createAuthorityAdvisoryAct(
       institution_id: institutionId,
       act_date: str(formData, "act_date") || new Date().toISOString().slice(0, 10),
       act_time: str(formData, "act_time"),
+      end_time: str(formData, "end_time"),
       act_place: str(formData, "act_place"),
+      topic: str(formData, "topic"),
       issuing_entity: str(formData, "issuing_entity"),
       standard_code: stripStandardLevel(str(formData, "standard_code") ?? "") || null,
       participants: JSON.stringify(participants),
@@ -3438,7 +3440,9 @@ export async function updateAuthorityAdvisoryAct(
       `UPDATE authority_advisory_acts SET
         act_date = @act_date,
         act_time = @act_time,
+        end_time = @end_time,
         act_place = @act_place,
+        topic = @topic,
         issuing_entity = @issuing_entity,
         standard_code = @standard_code,
         participants = @participants,
@@ -3461,7 +3465,9 @@ export async function updateAuthorityAdvisoryAct(
       institution_id: institutionId,
       act_date: str(formData, "act_date") || new Date().toISOString().slice(0, 10),
       act_time: str(formData, "act_time"),
+      end_time: str(formData, "end_time"),
       act_place: str(formData, "act_place"),
+      topic: str(formData, "topic"),
       issuing_entity: str(formData, "issuing_entity"),
       standard_code: stripStandardLevel(str(formData, "standard_code") ?? "") || null,
       participants: JSON.stringify(participants),
