@@ -55,6 +55,11 @@ export default async function ActividadesPage({
         action={
           canManage ? (
             <div className="flex gap-2">
+              {formato18d02 && (
+                <Link href="/proyectos-eje" className="btn-secondary">
+                  📁 Proyectos por eje
+                </Link>
+              )}
               <Link href="/actividades/informe-taller/nuevo" className="btn-secondary">
                 + Informe de taller
               </Link>

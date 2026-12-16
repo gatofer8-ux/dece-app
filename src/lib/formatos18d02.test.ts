@@ -119,7 +119,7 @@ describe("plantillas Word 18D02", () => {
     "informe_victimas", "plan_restitucion", "seguimiento_bimensual", "circulo", "extramural",
     "agenda_ovp", "agenda_derechos", "agenda_socioemocional", "agenda_promocion", "registro_ovp", "registro_derechos",
     "registro_docentes_socioemocional", "registro_docentes_promocion", "registro_estudiantes_promocion", "registro_familias", "registro_lineamientos",
-    "constancia_ovp", "asesoramiento_autoridad",
+    "constancia_ovp", "asesoramiento_autoridad", "proyecto_eje", "informe_proyecto",
   ];
   /** Texto del cuerpo, encabezados y pies. */
   const textoCompleto = (buf: Buffer) => {
@@ -137,13 +137,14 @@ describe("plantillas Word 18D02", () => {
         resp_a: vacia, resp_b: vacia, resp_c: vacia, resp_d: vacia, docentes: vacia, recomendaciones: vacia, acuerdos: vacia,
         victimas: vacia, implicados: vacia, instancias: vacia, procesos: [{ lineas: [{ vineta: true, texto: "x" }] }], relato: [""], agenda: vacia,
         constancias: vacia, renglones: vacia, renglones2: vacia, compromisos: vacia, firmas: vacia,
+        cronograma: vacia, resultados: vacia, actividades: vacia,
       })
     );
     expect(texto).not.toMatch(/[{}]/);
     expect(texto).not.toMatch(/Picaihua|Cipreses/i);
     // Caso de ejemplo que traía el plan de restitución del distrito
     // Datos de ejemplo de las agendas y registros del distrito
-    expect(texto).not.toMatch(/septiembre de 2026|Inicial 1|Eje Información|Rumiñahui|Pichincha Alta|abril de 2027/i);
+    expect(texto).not.toMatch(/septiembre de 2026|Inicial 1|Eje Información|Rumiñahui|Pichincha Alta|abril de 2027|Minuto Cívico|Noveno EGB|160 casos|1425 estudiantes|Arco Iris/i);
     expect(texto).not.toMatch(/Celiano|UELAM|1111111|180101820100591|esposo de la hermana|Más Unidos|HOMBRE O MUJER|Se debe escribir/i);
   });
 
