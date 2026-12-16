@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { processDictationPunctuation } from "@/lib/dictation";
+import { accionTrasErrorDeVoz, crearColaSecuencial, debeCerrarTramo, esperaReinicioMs } from "@/lib/dictationSession";
 
 /**
  * Botón universal de dictado por voz para campos de texto (textarea o input).
@@ -14,7 +15,13 @@ import { processDictationPunctuation } from "@/lib/dictation";
  * 2. Modo Grabación de Audio con IA (Universal): Utiliza MediaRecorder estándar (100% de navegadores,
  *    incluyendo Firefox y Safari) y transcribe mediante Whisper / Gemini a través de /api/dictado.
  *    Se activa automáticamente si Web Speech API no está disponible o falla por restricciones de red/dispositivo.
+ *
+ * En ambos modos el dictado NO tiene límite de duración: sigue hasta que el usuario pulsa detener.
+ * En vivo se reinicia solo cuando el navegador corta; en Audio IA la grabación se envía a transcribir
+ * por tramos (ver `@/lib/dictationSession`) sin detener el micrófono, y el texto se va escribiendo en orden.
  */
+
+type TramoGrabacion = { recorder: MediaRecorder; rotado: boolean; pico: number | null };
 
 type DictationMode = "webspeech" | "audio-record";
 type DictationState = "idle" | "listening-live" | "recording-audio" | "transcribing";
@@ -47,18 +54,28 @@ export default function VoiceDictationButton({
   const [interimText, setInterimText] = useState("");
   const [micLevel, setMicLevel] = useState(0);
   const [micSilentWarn, setMicSilentWarn] = useState(false);
+  const [pendingSegments, setPendingSegments] = useState(0);
+
+  // Modo en curso (para no depender del `state` capturado en los manejadores)
+  const modeRef = useRef<DictationMode | null>(null);
 
   // Referencias para ciclo de vida de Web Speech
   const recognitionRef = useRef<any>(null);
   const isManuallyStoppedRef = useRef(false);
+  // Errores seguidos sin ningún resultado de voz entre medio (se reinicia al recibir voz).
   const consecutiveErrorsRef = useRef(0);
   const restartTimerRef = useRef<any>(null);
+  // Texto provisional aún no confirmado: si el navegador corta antes de confirmarlo, no se pierde.
+  const lastInterimRef = useRef("");
 
   // Referencias para MediaRecorder
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
+  const currentSegmentRef = useRef<TramoGrabacion | null>(null);
   const recordIntervalRef = useRef<any>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+  const transcribeQueueRef = useRef(crearColaSecuencial());
+  const audioHeardRef = useRef(false);
+  const audioTextReceivedRef = useRef(false);
 
   // Medidor de nivel del micrófono
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -67,6 +84,7 @@ export default function VoiceDictationButton({
   const meterTokenRef = useRef(0);
   const meterActiveRef = useRef(false);
   const peakLevelRef = useRef(0);
+  const currentLevelRef = useRef(0);
 
   // Detección inicial de capacidades del navegador
   useEffect(() => {
@@ -138,6 +156,7 @@ export default function VoiceDictationButton({
           sum += x * x;
         }
         const rms = Math.sqrt(sum / data.length);
+        currentLevelRef.current = rms;
         if (rms > peakLevelRef.current) peakLevelRef.current = rms;
         setMicLevel(Math.min(1, rms * 6));
         quietFrames = rms < MIC_QUIET_RMS ? quietFrames + 1 : 0;
@@ -169,6 +188,9 @@ export default function VoiceDictationButton({
 
   function cleanupAll() {
     isManuallyStoppedRef.current = true;
+    modeRef.current = null;
+    currentSegmentRef.current = null;
+    lastInterimRef.current = ""; // al desmontar no se escribe nada más
     stopLevelMeter();
 
     if (restartTimerRef.current) {
@@ -272,7 +294,7 @@ export default function VoiceDictationButton({
     return isSafari || isIOS;
   }
 
-  // Iniciar reconocimiento Web Speech API
+  // Iniciar reconocimiento Web Speech API (sin límite: se reinicia solo hasta que el usuario lo detenga)
   async function startWebSpeech() {
     const SpeechRecognitionCtor =
       (window as any).SpeechRecognition ||
@@ -288,6 +310,9 @@ export default function VoiceDictationButton({
 
     setErrorMessage(null);
     isManuallyStoppedRef.current = false;
+    modeRef.current = "webspeech";
+    consecutiveErrorsRef.current = 0;
+    lastInterimRef.current = "";
     setActiveEngineLabel("En vivo");
 
     // En Safari o navegadores que lo requieran, pre-inicializar micrófono para desbloquear WebAudio
@@ -301,13 +326,26 @@ export default function VoiceDictationButton({
           setErrorMessage("Permiso denegado");
           alert("Permiso de micrófono denegado. Por favor permite el acceso al micrófono en la barra de direcciones o ajustes de tu navegador.");
           setState("idle");
+          modeRef.current = null;
           return;
         }
       }
     }
 
+    // El medidor se abre UNA vez por dictado (no en cada reinicio). En Android no se abre: una segunda
+    // captura del micrófono compite con el reconocimiento de voz y lo corta a cada rato.
+    if (!/Android/i.test(navigator.userAgent)) {
+      startLevelMeter();
+    }
+
+    function switchToAudio() {
+      stopAll();
+      startAudioRecording();
+    }
+
     function createAndStart() {
-      if (isManuallyStoppedRef.current) return;
+      // También se corta si entretanto se pasó al modo de grabación (un onend tardío no debe reabrirlo).
+      if (isManuallyStoppedRef.current || modeRef.current !== "webspeech") return;
 
       try {
         const recognition = new SpeechRecognitionCtor();
@@ -320,7 +358,6 @@ export default function VoiceDictationButton({
         recognition.onstart = () => {
           setState("listening-live");
           setErrorMessage(null);
-          consecutiveErrorsRef.current = 0;
         };
 
         recognition.onresult = (event: any) => {
@@ -336,6 +373,8 @@ export default function VoiceDictationButton({
             }
           }
 
+          consecutiveErrorsRef.current = 0;
+          lastInterimRef.current = interim.trim();
           // Lo que se esta diciendo se muestra junto al boton; se escribe en el campo al quedar final.
           setInterimText(interim.trim());
 
@@ -348,37 +387,30 @@ export default function VoiceDictationButton({
           const errType = event.error;
           console.warn("[VoiceDictation] WebSpeech error:", errType);
 
-          if (errType === "no-speech") {
-            // Silencio momentáneo, no es un error real
-            return;
-          }
-
+          const accion = accionTrasErrorDeVoz(errType, consecutiveErrorsRef.current + 1);
+          if (accion === "ignorar") return; // silencio o reinicio: onend vuelve a arrancar
           consecutiveErrorsRef.current++;
 
-          if (errType === "not-allowed" || errType === "service-not-allowed") {
-            if (consecutiveErrorsRef.current >= 2) {
-              setErrorMessage("Permiso denegado");
-              stopAll();
-              // Intentar modo audio que usa getUserMedia estándar
-              startAudioRecording();
-              return;
-            }
-          } else if (errType === "network") {
-            // En redes donde los servidores de voz de Google están bloqueados, pasar a audio IA automáticamente
-            console.info("[VoiceDictation] Servidor de voz bloqueado por red; cambiando a modo grabación de audio...");
+          if (accion === "cambiar-a-audio") {
+            // Permiso denegado o servidores de voz bloqueados por la red: se sigue con grabación + IA.
+            console.info("[VoiceDictation] Reconocimiento en vivo no disponible; cambiando a modo grabación de audio...");
+            switchToAudio();
+          } else if (accion === "detener") {
+            setErrorMessage("Micrófono no disponible");
             stopAll();
-            startAudioRecording();
-            return;
-          } else if (consecutiveErrorsRef.current > 3) {
-            setErrorMessage("Error de dictado");
-            stopAll();
-            return;
           }
+          // "reintentar": onend reinicia con una espera creciente.
         };
 
         recognition.onend = () => {
-          recognitionRef.current = null;
+          if (recognitionRef.current === recognition) recognitionRef.current = null;
           setInterimText("");
+
+          // Si el navegador cortó antes de confirmar lo último que se dijo, se escribe igual.
+          if (lastInterimRef.current) {
+            appendTextToTarget(lastInterimRef.current);
+            lastInterimRef.current = "";
+          }
 
           // Si el usuario no presionó detener, reiniciar con una instancia nueva (imprescindible en Safari y Chrome)
           if (!isManuallyStoppedRef.current) {
@@ -386,8 +418,8 @@ export default function VoiceDictationButton({
               if (!isManuallyStoppedRef.current) {
                 createAndStart();
               }
-            }, 120);
-          } else {
+            }, esperaReinicioMs(consecutiveErrorsRef.current));
+          } else if (modeRef.current !== "audio-record") {
             setState("idle");
           }
         };
@@ -395,19 +427,125 @@ export default function VoiceDictationButton({
         recognitionRef.current = recognition;
         recognition.start();
         setState("listening-live");
-        startLevelMeter();
       } catch (err: any) {
         console.warn("[VoiceDictation] No se pudo instanciar WebSpeech:", err);
         // Fallback a grabación de audio
-        stopAll();
-        startAudioRecording();
+        switchToAudio();
       }
     }
 
     createAndStart();
   }
 
-  // Iniciar grabación de audio con MediaRecorder (compatible con Firefox, Safari y cualquier red)
+  // Envía un tramo de audio a /api/dictado (un reintento si falla la red o el servidor).
+  async function transcribeSegment(audioBlob: Blob) {
+    setPendingSegments((n) => n + 1);
+    try {
+      let lastError: any = null;
+      for (let intento = 0; intento < 2; intento++) {
+        try {
+          const fd = new FormData();
+          fd.append("audio", audioBlob, "dictado.webm");
+          fd.append("lang", lang);
+
+          const res = await fetch("/api/dictado", {
+            method: "POST",
+            body: fd,
+          });
+
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData?.error || `Error en el servidor (${res.status})`);
+          }
+
+          const data = await res.json();
+          if (data.text) {
+            audioTextReceivedRef.current = true;
+            appendTextToTarget(data.text);
+          }
+          return;
+        } catch (err: any) {
+          lastError = err;
+          if (intento === 0) await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
+      console.warn("[VoiceDictation] Error en transcripción:", lastError);
+      setErrorMessage(lastError?.message || "Error al transcribir");
+    } finally {
+      setPendingSegments((n) => n - 1);
+    }
+  }
+
+  // Inicia un tramo de grabación sobre el mismo micrófono. Al detenerse, el tramo se encola para transcribir.
+  function startSegment(stream: MediaStream, mimeType: string) {
+    const chunks: Blob[] = [];
+    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    const tramo: TramoGrabacion = { recorder, rotado: false, pico: null };
+
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) {
+        chunks.push(e.data);
+      }
+    };
+
+    recorder.onstop = () => {
+      // Pico de volumen del tramo: el guardado al rotar o, si es el último, el acumulado hasta ahora.
+      const pico = tramo.pico ?? peakLevelRef.current;
+      // Si el medidor funciono y el microfono no capto voz en este tramo, no se envia: el modelo inventaria texto.
+      const silencioso = meterActiveRef.current && pico < MIC_SILENCE_RMS;
+      if (chunks.length > 0 && !silencioso) {
+        audioHeardRef.current = true;
+        const audioBlob = new Blob(chunks, { type: recorder.mimeType || mimeType || "audio/webm" });
+        transcribeQueueRef.current.agregar(() => transcribeSegment(audioBlob));
+      }
+
+      if (tramo.rotado) return; // la grabación sigue en el tramo siguiente
+
+      // Último tramo: el usuario detuvo el dictado.
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+        mediaStreamRef.current = null;
+      }
+      if (currentSegmentRef.current === tramo) currentSegmentRef.current = null;
+      if (mediaRecorderRef.current === recorder) mediaRecorderRef.current = null;
+
+      setState(transcribeQueueRef.current.pendientes > 0 ? "transcribing" : "idle");
+      const huboAudio = audioHeardRef.current;
+      transcribeQueueRef.current.agregar(async () => {
+        if (!huboAudio) {
+          setErrorMessage("No se captó audio. Revisa que el micrófono correcto esté activo y con volumen.");
+        } else if (!audioTextReceivedRef.current) {
+          setErrorMessage((prev) => prev || "Sin voz detectada");
+        }
+        modeRef.current = null;
+        setState("idle");
+        setRecordSeconds(0);
+      });
+    };
+
+    recorder.start(250); // Emitir chunks cada 250ms
+    currentSegmentRef.current = tramo;
+    mediaRecorderRef.current = recorder;
+    return tramo;
+  }
+
+  // Cierra el tramo actual (se envía a transcribir) y abre otro de inmediato, sin cortar la grabación.
+  function rotateSegment(stream: MediaStream, mimeType: string) {
+    const anterior = currentSegmentRef.current;
+    if (!anterior || anterior.recorder.state === "inactive") return;
+    anterior.pico = peakLevelRef.current;
+    anterior.rotado = true;
+    peakLevelRef.current = 0;
+    startSegment(stream, mimeType);
+    try {
+      anterior.recorder.stop();
+    } catch {
+      // ignore
+    }
+  }
+
+  // Iniciar grabación de audio con MediaRecorder (compatible con Firefox, Safari y cualquier red).
+  // Sin límite de duración: se transcribe por tramos mientras se sigue grabando.
   async function startAudioRecording() {
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       setErrorMessage("No soportado");
@@ -418,7 +556,9 @@ export default function VoiceDictationButton({
 
     setErrorMessage(null);
     isManuallyStoppedRef.current = false;
-    audioChunksRef.current = [];
+    modeRef.current = "audio-record";
+    audioHeardRef.current = false;
+    audioTextReceivedRef.current = false;
     setRecordSeconds(0);
     setActiveEngineLabel("Audio IA");
 
@@ -452,83 +592,20 @@ export default function VoiceDictationButton({
         }
       }
 
-      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-      mediaRecorderRef.current = recorder;
-
-      recorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) {
-          audioChunksRef.current.push(e.data);
-        }
-      };
-
-      recorder.onstop = async () => {
-        // Detener pistas de micrófono
-        if (mediaStreamRef.current) {
-          mediaStreamRef.current.getTracks().forEach((t) => t.stop());
-          mediaStreamRef.current = null;
-        }
-
-        if (audioChunksRef.current.length === 0) {
-          setState("idle");
-          return;
-        }
-
-        // Si el medidor funciono y el microfono nunca capto voz, no se envia: el modelo inventaria texto.
-        if (meterActiveRef.current && peakLevelRef.current < MIC_SILENCE_RMS) {
-          setErrorMessage("No se captó audio. Revisa que el micrófono correcto esté activo y con volumen.");
-          setState("idle");
-          setRecordSeconds(0);
-          return;
-        }
-
-        const audioBlob = new Blob(audioChunksRef.current, {
-          type: recorder.mimeType || mimeType || "audio/webm",
-        });
-
-        // Enviar audio al servidor para transcripción
-        setState("transcribing");
-
-        try {
-          const fd = new FormData();
-          fd.append("audio", audioBlob, "dictado.webm");
-          fd.append("lang", lang);
-
-          const res = await fetch("/api/dictado", {
-            method: "POST",
-            body: fd,
-          });
-
-          if (!res.ok) {
-            const errData = await res.json().catch(() => ({}));
-            throw new Error(errData?.error || `Error en el servidor (${res.status})`);
-          }
-
-          const data = await res.json();
-          if (data.text) {
-            appendTextToTarget(data.text);
-          } else {
-            setErrorMessage("Sin voz detectada");
-          }
-        } catch (postErr: any) {
-          console.warn("[VoiceDictation] Error en transcripción:", postErr);
-          setErrorMessage(postErr.message || "Error al transcribir");
-        } finally {
-          setState("idle");
-          setRecordSeconds(0);
-        }
-      };
-
-      recorder.start(250); // Emitir chunks cada 250ms
+      startSegment(stream, mimeType);
       setState("recording-audio");
 
-      // Temporizador de duración de grabación
+      // Temporizador de duración total y cierre de tramos (preferentemente en una pausa de la voz)
       const startMs = Date.now();
+      let tramoDesdeMs = startMs;
       recordIntervalRef.current = setInterval(() => {
-        const secs = Math.floor((Date.now() - startMs) / 1000);
-        setRecordSeconds(secs);
-        // Límite de seguridad: 2 minutos por intervención
-        if (secs >= 120) {
-          stopAll();
+        const now = Date.now();
+        setRecordSeconds(Math.floor((now - startMs) / 1000));
+        if (isManuallyStoppedRef.current) return;
+        const nivel = meterActiveRef.current ? currentLevelRef.current : null;
+        if (debeCerrarTramo((now - tramoDesdeMs) / 1000, nivel)) {
+          rotateSegment(stream, mimeType);
+          tramoDesdeMs = now;
         }
       }, 1000);
     } catch (err: any) {
@@ -539,6 +616,7 @@ export default function VoiceDictationButton({
       } else {
         setErrorMessage("Micrófono no disponible");
       }
+      modeRef.current = null;
       setState("idle");
     }
   }
@@ -566,16 +644,16 @@ export default function VoiceDictationButton({
       recognitionRef.current = null;
     }
 
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+    const grabando = mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive";
+    if (grabando) {
       try {
-        mediaRecorderRef.current.stop();
+        // onstop envía el último tramo y deja el estado en "transcribiendo" o "inactivo"
+        mediaRecorderRef.current!.stop();
       } catch {
         // ignore
       }
-      mediaRecorderRef.current = null;
-    }
-
-    if (state !== "recording-audio") {
+    } else {
+      modeRef.current = null;
       setState("idle");
     }
   }
@@ -745,6 +823,17 @@ export default function VoiceDictationButton({
       {isRecording && (
         <span className="text-[10px] text-red-600 bg-red-50 border border-red-200 rounded-full px-2 py-0.5 animate-pulse">
           Modo Audio IA
+        </span>
+      )}
+
+      {/* La grabación no se detiene: lo ya dictado se transcribe por tramos y se va escribiendo en el campo. */}
+      {isRecording && pendingSegments > 0 && (
+        <span
+          className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-full px-2 py-0.5"
+          aria-live="polite"
+          title="Lo dictado hasta ahora se está transcribiendo; puedes seguir hablando."
+        >
+          ⏳ Escribiendo lo dictado… sigue hablando
         </span>
       )}
 

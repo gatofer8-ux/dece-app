@@ -10,6 +10,7 @@ import { injectStandardsIntoDocx } from "@/lib/docxStandards";
 import { generateMineducInterviewDocx } from "@/lib/entrevistaPreguntasMineduc";
 import { nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
 import { datosEntrevistaSemi18d02 } from "@/lib/formatos18d02Atencion";
+import { limpiarDatosXml } from "@/lib/textoXml";
 import type { StudentRow } from "@/lib/types";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -69,7 +70,8 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string;
 
   const format = getInterviewFormat(institutionId);
   const tipo = TIPOS_ENTREVISTA[tipoEntrevista(row.interviewee_type)];
-  const data: InterviewDocData = {
+  // Texto pegado desde Word o un PDF puede traer caracteres que el XML de Word no admite.
+  const data: InterviewDocData = limpiarDatosXml<InterviewDocData>({
     letterhead: format.letterhead,
     logoDataUri: inst?.seal_image || null,
     structure: parseStructure(row.structure_json),
@@ -81,7 +83,7 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string;
     professionalRole: prof?.job_title || "Profesional DECE",
     schoolYear: currentSchoolYearSpaced(),
     signerLabel: tipo.firma,
-  };
+  });
 
   // La plantilla propia que suba la institución es la de estudiantes: las de
   // representantes y docentes salen siempre con el formato institucional del Ministerio.
@@ -91,14 +93,22 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string;
     buffer = template ? fillCustomTemplate(template.data, data) : generateMineducInterviewDocx(data);
   } catch (e) {
     console.error("[entrevista-preguntas] no se pudo generar con el formato institucional, se usa el formato básico:", e);
-    buffer = await generateDefaultInterviewDocx(data);
+    try {
+      buffer = await generateDefaultInterviewDocx(data);
+    } catch (e2) {
+      console.error("[entrevista-preguntas] tampoco se pudo generar con el formato básico:", e2);
+      return new NextResponse(
+        "No se pudo generar el Word de la entrevista. Inténtalo de nuevo; si el problema continúa, comunícalo al administrador.",
+        { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } }
+      );
+    }
   }
 
   // Código del estándar de calidad que evidencia la entrevista (E.D3.C1.DE11 y DE12).
   buffer = injectStandardsIntoDocx(buffer, tipo.estandar);
 
   logAudit({ userId: session.user.id, action: "EXPORTAR", entityType: "StudentQuestionInterview", entityId: params.interviewId, institutionId });
-  const fileName = `${tipo.archivo}_${(row.interviewee_name || "entrevista").replace(/[^a-zA-Z0-9-_]/g, "_")}.docx`;
+  const fileName = nombreArchivo18d02(tipo.archivo, row.interviewee_name || "entrevista");
   return new NextResponse(buffer, {
     headers: { "Content-Type": DOCX, "Content-Disposition": `attachment; filename="${fileName}"` },
   });

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { generateInterviewDocx } from "@/lib/docxExport";
 import { nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
 import { datosEntrevistaLibre18d02 } from "@/lib/formatos18d02Atencion";
+import { limpiarDatosXml } from "@/lib/textoXml";
 import type { CaseInterviewRow, StudentRow, InstitutionRow, CaseFileRow, UserRow } from "@/lib/types";
 
 export async function GET(
@@ -16,13 +17,15 @@ export async function GET(
   }
 
   const institutionId = session.user.role === "DISTRITO" ? null : session.user.institution_id;
-  const interview = institutionId
+  const interviewRaw = institutionId
     ? (db.prepare("SELECT * FROM case_interviews WHERE id = ? AND institution_id = ?").get(params.interviewId, institutionId) as CaseInterviewRow | undefined)
     : (db.prepare("SELECT * FROM case_interviews WHERE id = ?").get(params.interviewId) as CaseInterviewRow | undefined);
 
-  if (!interview) {
+  if (!interviewRaw) {
     return NextResponse.json({ error: "Entrevista no encontrada" }, { status: 404 });
   }
+  // Texto pegado desde Word o un PDF puede traer caracteres que el XML de Word no admite.
+  const interview = limpiarDatosXml(interviewRaw);
 
   const caseFile = db
     .prepare("SELECT student_id FROM case_files WHERE id = ?")
@@ -32,13 +35,14 @@ export async function GET(
     return NextResponse.json({ error: "Caso no encontrado" }, { status: 404 });
   }
 
-  const student = db
+  const studentRaw = db
     .prepare("SELECT * FROM students WHERE id = ?")
     .get(caseFile.student_id) as StudentRow | undefined;
 
-  if (!student) {
+  if (!studentRaw) {
     return NextResponse.json({ error: "Estudiante no encontrado" }, { status: 404 });
   }
+  const student = limpiarDatosXml(studentRaw);
 
   const targetInstId = institutionId || interview.institution_id;
   const institution = targetInstId
@@ -58,21 +62,31 @@ export async function GET(
     analystRole = "COORDINADOR/A DECE";
   }
 
-  // Distrito 18D02: "Entrevista a estudiantes / representantes" del distrito.
-  if (usaFormatos18d02(targetInstId)) {
-    const datos = datosEntrevistaLibre18d02({ interview, student, institutionId: targetInstId, professionalName });
-    return respuestaDocx18d02(rellenar18d02("entrevista_libre", datos), nombreArchivo18d02("Entrevista", student.full_name));
+  let docBuffer: Buffer;
+  try {
+    // Distrito 18D02: "Entrevista a estudiantes / representantes" del distrito.
+    if (usaFormatos18d02(targetInstId)) {
+      const datos = datosEntrevistaLibre18d02({ interview, student, institutionId: targetInstId, professionalName });
+      return respuestaDocx18d02(rellenar18d02("entrevista_libre", datos), nombreArchivo18d02("Entrevista", student.full_name));
+    }
+
+    docBuffer = await generateInterviewDocx({
+      interview,
+      student,
+      institution,
+      analystRole,
+      professionalName: limpiarDatosXml(professionalName),
+    });
+  } catch (err) {
+    console.error("[entrevista/export-word] no se pudo generar el Word:", err);
+    return new NextResponse(
+      "No se pudo generar el Word de la entrevista. Revisa que los datos de la entrevista estén completos e inténtalo de nuevo; si el problema continúa, comunícalo al administrador.",
+      { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } }
+    );
   }
 
-  const docBuffer = await generateInterviewDocx({
-    interview,
-    student,
-    institution,
-    analystRole,
-    professionalName,
-  });
-
-  const fileName = `Entrevista_Semiestructurada_${student.full_name.replace(/[^a-zA-Z0-9-_]/g, "_")}.docx`;
+  // Sin tildes ni eñes: "Peña" queda "Pena" y no "Pe_a".
+  const fileName = nombreArchivo18d02("Entrevista_Semiestructurada", student.full_name);
 
   return new NextResponse(docBuffer, {
     headers: {

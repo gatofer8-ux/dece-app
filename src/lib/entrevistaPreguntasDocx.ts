@@ -1,5 +1,6 @@
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
+import { limpiarDatosXml } from "./textoXml";
 import {
   AlignmentType,
   BorderStyle,
@@ -292,7 +293,7 @@ export function validateTemplate(buffer: Buffer): string | null {
 
 export function fillCustomTemplate(buffer: Buffer, d: InterviewDocData): Buffer {
   const t = newTemplater(buffer);
-  t.render(buildFillData(d));
+  t.render(limpiarDatosXml(buildFillData(d)));
   return t.getZip().generate({ type: "nodebuffer", compression: "DEFLATE" });
 }
 
