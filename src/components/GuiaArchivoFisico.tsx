@@ -4,7 +4,7 @@ import {
   checklistAuditor,
   estandar,
   pasosArchivo,
-  rutaCarpeta,
+  rutaDocumento,
   type DocumentoGuia,
 } from "@/lib/guiaArchivoFisico";
 
@@ -21,11 +21,11 @@ const ETIQUETA_FUENTE = {
 export default function GuiaArchivoFisico({ documento, abierta = false }: { documento: DocumentoGuia; abierta?: boolean }) {
   const doc = GUIA_DOCUMENTOS[documento];
   const est = estandar(doc.estandar);
-  const ruta = rutaCarpeta(doc.estandar);
+  const ruta = rutaDocumento(doc);
   return (
     <details open={abierta} className="rounded-xl border border-amber-300 bg-amber-50/70 dark:bg-amber-950/20 dark:border-amber-800 text-xs text-slate-700 dark:text-slate-200">
       <summary className="cursor-pointer select-none px-4 py-3 font-semibold text-amber-900 dark:text-amber-200">
-        📁 Cómo archivar este documento · guía del auditor ({doc.estandar.replace(/\.$/, "")})
+        📁 Cómo archivar este documento · guía del auditor ({doc.estandar ? doc.estandar.replace(/\.$/, "") : "sin estándar de la Matriz"})
       </summary>
       <div className="px-4 pb-4 space-y-4">
         <section>
