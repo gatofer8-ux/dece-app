@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/session";
+import { getSession, institucionParaApi } from "@/lib/session";
 import { db } from "@/lib/db";
 import { logAudit } from "@/lib/audit";
 import { currentSchoolYearSpaced } from "@/lib/schoolYearText";
@@ -18,10 +18,8 @@ const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.doc
 export async function GET(_req: NextRequest, { params }: { params: { id: string; interviewId: string } }) {
   const session = await getSession();
   if (!session?.user) return NextResponse.json({ error: "No autenticado" }, { status: 401 });
-  if (!["ADMIN", "DECE"].includes(session.user.role) || !session.user.institution_id) {
-    return NextResponse.json({ error: "No autorizado" }, { status: 403 });
-  }
-  const institutionId = session.user.institution_id;
+  const institutionId = institucionParaApi(session, ["ADMIN", "DECE"]);
+  if (!institutionId) return NextResponse.json({ error: "No autorizado" }, { status: 403 });
 
   const row = db
     .prepare(

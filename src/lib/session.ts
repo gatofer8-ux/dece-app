@@ -1,6 +1,7 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "./auth";
+import { db as dbSesion } from "./db";
 import { roleHomePath } from "./permissions";
 import type { Role } from "./types";
 
@@ -159,8 +160,7 @@ export function requireInstitutionId(session: { user: { institution_id: string |
   if (!session.user.institution_id) {
     if (session.user.role === "SUPERADMIN") {
       try {
-        const { db } = require("./db");
-        const inst = db.prepare("SELECT id FROM institutions ORDER BY active DESC LIMIT 1").get() as any;
+        const inst = dbSesion.prepare("SELECT id FROM institutions ORDER BY active DESC LIMIT 1").get() as any;
         if (inst?.id) return inst.id;
       } catch {}
       return "demo-los-alamos";
@@ -172,3 +172,23 @@ export function requireInstitutionId(session: { user: { institution_id: string |
   return session.user.institution_id;
 }
 
+
+/**
+ * Para rutas API: devuelve la institución con la que trabaja la sesión si su
+ * rol está permitido, o null si no lo está. Usa la misma resolución que las
+ * páginas (requireRole + requireInstitutionId), de modo que lo que se ve en una
+ * página también se puede descargar: SUPERADMIN siempre pasa y, sin institución
+ * propia, trabaja con la misma que le asigna requireInstitutionId.
+ */
+export function institucionParaApi(
+  session: { user: { institution_id: string | null; is_demo_mode?: boolean; role?: Role } },
+  roles: Role[]
+): string | null {
+  const role = session.user.role;
+  if (role !== "SUPERADMIN" && (!role || !roles.includes(role))) return null;
+  try {
+    return requireInstitutionId(session);
+  } catch {
+    return null;
+  }
+}
