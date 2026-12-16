@@ -370,7 +370,7 @@ export function parseAnswers(raw: unknown): Answers {
     if (!obj || typeof obj !== "object") return {};
     const out: Answers = {};
     for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
-      if (typeof v === "string") out[k] = v.slice(0, 5000);
+      if (typeof v === "string") out[k] = v.slice(0, MAX_ANSWER);
     }
     return out;
   } catch {
@@ -382,7 +382,78 @@ export function parseAnswers(raw: unknown): Answers {
 /* Reparto del relato libre en las preguntas (IA)                            */
 /* ------------------------------------------------------------------------- */
 
-export const MAX_NARRATIVE = 8000;
+/**
+ * El relato no tiene límite de largo. Para que la IA no se quede corta, un
+ * relato largo se envía por partes de este tamaño (en caracteres) y las
+ * respuestas de cada parte se juntan.
+ */
+export const NARRATIVE_CHUNK = 6000;
+
+/** Largo máximo de una respuesta guardada (protege la base de textos desmedidos). */
+export const MAX_ANSWER = 20000;
+
+/**
+ * Divide el relato en partes de hasta `max` caracteres sin cortar párrafos ni
+ * oraciones (solo corta por palabras si una oración sola pasa del máximo).
+ */
+export function splitNarrative(text: string, max: number = NARRATIVE_CHUNK): string[] {
+  const clean = (text || "").replace(/\r/g, "").trim();
+  if (!clean) return [];
+  if (clean.length <= max) return [clean];
+
+  // Unidades con el separador que las precede: "\n\n" entre párrafos, " " entre oraciones.
+  const units: { text: string; sep: string }[] = [];
+  for (const para of clean.split(/\n\s*\n/)) {
+    const p = para.trim();
+    if (!p) continue;
+    if (p.length <= max) {
+      units.push({ text: p, sep: "\n\n" });
+      continue;
+    }
+    const sentences = p.match(/[^.!?…]+(?:[.!?…]+["»”)]*|$)/g) || [p];
+    let first = true;
+    for (const raw of sentences) {
+      let s = raw.trim();
+      while (s.length > max) {
+        let cut = s.lastIndexOf(" ", max);
+        if (cut < max / 2) cut = max;
+        units.push({ text: s.slice(0, cut).trim(), sep: first ? "\n\n" : " " });
+        first = false;
+        s = s.slice(cut).trim();
+      }
+      if (s) {
+        units.push({ text: s, sep: first ? "\n\n" : " " });
+        first = false;
+      }
+    }
+  }
+
+  const chunks: string[] = [];
+  let cur = "";
+  for (const u of units) {
+    if (cur && cur.length + u.sep.length + u.text.length > max) {
+      chunks.push(cur);
+      cur = "";
+    }
+    cur = cur ? cur + u.sep + u.text : u.text;
+  }
+  if (cur) chunks.push(cur);
+  return chunks;
+}
+
+/** Junta las respuestas de cada parte del relato, en orden, una debajo de otra. */
+export function mergeAnswers(parts: Record<string, string>[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of parts) {
+    for (const [id, value] of Object.entries(part)) {
+      const t = (value || "").trim();
+      if (!t) continue;
+      out[id] = out[id] ? `${out[id]}\n${t}` : t;
+    }
+  }
+  for (const id of Object.keys(out)) out[id] = out[id].slice(0, MAX_ANSWER);
+  return out;
+}
 
 /** Marcadores que deja el seudonimizado y que no deben quedar en el texto final. */
 const PLACEHOLDERS: [RegExp, string][] = [
@@ -419,7 +490,7 @@ export function parseDistribution(raw: string, allowedIds: string[]): Record<str
   const out: Record<string, string> = {};
   for (const [id, value] of Object.entries(obj as Record<string, unknown>)) {
     if (!allowed.has(id) || typeof value !== "string") continue;
-    const text = restorePlaceholders(value.replace(/\r/g, "").trim()).slice(0, 2000);
+    const text = restorePlaceholders(value.replace(/\r/g, "").trim()).slice(0, MAX_ANSWER);
     // La IA a veces responde "No aplica"/"Sin información" para lo que no se dijo: se deja vacío.
     if (!text || /^(?:sin informaci[oó]n|no se (?:menciona|refiere|indica)|n\/a|ninguno)\.?$/i.test(text)) continue;
     out[id] = text;

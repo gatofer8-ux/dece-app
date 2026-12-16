@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { requireOwnedCase } from "@/lib/scopedDb";
 import { logAudit } from "@/lib/audit";
-import { MAX_NARRATIVE, TIPOS_ENTREVISTA, parseDistribution, parseStructure, tipoEntrevista } from "@/lib/entrevistaPreguntas";
+import { MAX_ANSWER, TIPOS_ENTREVISTA, mergeAnswers, parseDistribution, parseStructure, splitNarrative, tipoEntrevista } from "@/lib/entrevistaPreguntas";
 import { generateWithFallback, isAiConfigured, sanitizeAiText } from "@/lib/ai";
 import { isHeightenedConfidentiality, pseudonymize } from "@/lib/aiPrivacy";
 import { caseEntities } from "@/lib/caseContext";
@@ -28,7 +28,7 @@ function collectAnswers(fd: FormData, structureJson: string): Record<string, str
   for (const sec of structure.sections) {
     for (const qq of sec.questions) {
       const v = fd.get(`ans_${qq.id}`);
-      if (typeof v === "string" && v.trim()) answers[qq.id] = v.trim().slice(0, 5000);
+      if (typeof v === "string" && v.trim()) answers[qq.id] = v.trim().slice(0, MAX_ANSWER);
     }
   }
   return answers;
@@ -130,7 +130,7 @@ export async function distributeNarrativeAi(
   narrative: string,
   questions: { id: string; text: string }[],
   tipo: string = "ESTUDIANTE"
-): Promise<{ answers?: Record<string, string>; error?: string }> {
+): Promise<{ answers?: Record<string, string>; error?: string; warning?: string }> {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
 
@@ -144,7 +144,6 @@ export async function distributeNarrativeAi(
 
   const text = (narrative || "").trim();
   if (text.length < 20) return { error: "Escribe o dicta un relato más completo antes de repartirlo." };
-  if (text.length > MAX_NARRATIVE) return { error: "El relato es demasiado largo (máximo 8000 caracteres)." };
 
   const qs = (Array.isArray(questions) ? questions : [])
     .slice(0, 60)
@@ -159,10 +158,11 @@ export async function distributeNarrativeAi(
   }
   const student = db.prepare("SELECT * FROM students WHERE id = ?").get(caseFile.student_id) as StudentRow | undefined;
 
-  const safeNarrative = pseudonymize(text, caseEntities(caseFile, student));
+  // El relato no tiene límite: si es largo se envía por partes y se juntan las respuestas.
+  const parts = splitNarrative(pseudonymize(text, caseEntities(caseFile, student)));
   const list = qs.map((q) => `- "${q.id}": ${q.text}`).join("\n");
 
-  const prompt = `Eres un profesional del Departamento de Consejería Estudiantil (DECE) del Ministerio de Educación del Ecuador. Tienes el relato de una entrevista con ${TIPOS_ENTREVISTA[tipoEntrevista(tipo)].conQuien} y debes ubicar lo dicho en las preguntas del formato institucional.
+  const buildPrompt = (safeNarrative: string, i: number) => `Eres un profesional del Departamento de Consejería Estudiantil (DECE) del Ministerio de Educación del Ecuador. Tienes el relato de una entrevista con ${TIPOS_ENTREVISTA[tipoEntrevista(tipo)].conQuien} y debes ubicar lo dicho en las preguntas del formato institucional.${parts.length > 1 ? ` El relato es largo y llega por partes: esta es la parte ${i + 1} de ${parts.length}; trabaja solo con lo que dice esta parte.` : ""}
 
 RELATO DE LA ENTREVISTA:
 """
@@ -180,17 +180,32 @@ REGLAS ESTRICTAS:
 5. Mantén los marcadores entre corchetes como [estudiante] sin modificarlos.
 6. Responde ÚNICAMENTE con un objeto JSON válido, sin markdown, con exactamente estas claves: ${qs.map((q) => `"${q.id}"`).join(", ")}.`;
 
-  const res = await generateWithFallback({ prompt, temperature: 0.2, maxOutputTokens: 3000 });
-  if ("error" in res) return { error: res.error };
-
-  const parsed = parseDistribution(res.text, qs.map((q) => q.id));
-  const answers: Record<string, string> = {};
-  for (const [id, value] of Object.entries(parsed)) {
-    const clean = sanitizeAiText(value);
-    if (clean) answers[id] = clean;
+  const results: Record<string, string>[] = [];
+  const failed: number[] = [];
+  let lastError = "";
+  for (let i = 0; i < parts.length; i++) {
+    const res = await generateWithFallback({ prompt: buildPrompt(parts[i], i), temperature: 0.2, maxOutputTokens: 4000 });
+    if ("error" in res) {
+      failed.push(i + 1);
+      lastError = res.error;
+      continue;
+    }
+    const parsed = parseDistribution(res.text, qs.map((q) => q.id));
+    const clean: Record<string, string> = {};
+    for (const [id, value] of Object.entries(parsed)) {
+      const t = sanitizeAiText(value);
+      if (t) clean[id] = t;
+    }
+    results.push(clean);
   }
+  if (failed.length === parts.length) return { error: lastError || "No se pudo repartir el relato." };
+
+  const answers = mergeAnswers(results);
   if (Object.keys(answers).length === 0) {
     return { error: "La IA no encontró información para las preguntas. Revisa el relato o complétalas a mano." };
   }
-  return { answers };
+  const warning = failed.length
+    ? `No se pudo procesar ${failed.length === 1 ? "la parte" : "las partes"} ${failed.join(", ")} de ${parts.length} del relato; revisa que no falte nada o vuelve a repartir.`
+    : undefined;
+  return warning ? { answers, warning } : { answers };
 }
