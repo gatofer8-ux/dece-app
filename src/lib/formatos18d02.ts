@@ -15,6 +15,7 @@ import { db } from "./db";
 import { codigoDistrito, perfilDeDistrito } from "./formatosDistrito";
 import { institucionPorAmie } from "./catalogoAmie";
 import type { OfficialObservationData } from "./types";
+import { limpiarDatosXml } from "./textoXml";
 import { CATEGORIAS_ALERTA_18D02, COLUMNAS_SOLO_18D02, OTRAS_CATEGORIAS_ALERTA } from "./formatos18d02Catalogo";
 
 export const PERFIL_18D02 = "ESTANDARES_18D02";
@@ -66,12 +67,16 @@ export function usaFormatos18d02(institutionId: string | null | undefined): bool
   return perfilDeDistrito(codigoDistrito(row.district, row.district_code))?.id === PERFIL_18D02;
 }
 
-/** Llena una plantilla 18D02. Los marcadores sin dato quedan vacíos. */
+/**
+ * Llena una plantilla 18D02. Los marcadores sin dato quedan vacíos. Los textos
+ * se limpian de caracteres que el XML de Word no admite (p. ej. los que deja
+ * pegar texto copiado de Word o de un PDF): con ellos docxtemplater falla.
+ */
 export function rellenar18d02(plantilla: Plantilla18d02, datos: Record<string, unknown>): Buffer {
   const file = path.join(process.cwd(), "templates", "estandares-18d02", `${plantilla}.docx`);
   const zip = new PizZip(fs.readFileSync(file));
   const doc = new Docxtemplater(zip, { paragraphLoop: true, linebreaks: true, nullGetter: () => "" });
-  doc.render(datos);
+  doc.render(limpiarDatosXml(datos));
   return doc.getZip().generate({ type: "nodebuffer", compression: "DEFLATE" }) as Buffer;
 }
 
