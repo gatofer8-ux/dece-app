@@ -16,7 +16,7 @@ export default function EsquelaPrintClient({
   const [layoutMode, setLayoutMode] = useState<"2in1" | "single">("2in1");
 
   const institutionName = institution?.name || "UNIDAD EDUCATIVA";
-  const zoneText = institution?.zona || institution?.zone_code || "Coordinación Zonal 3";
+  const zoneText = institution?.zona || institution?.zone_code || "[COMPLETAR]";
   const districtText = institution?.district || institution?.district_code || "Distrito Educativo";
   const logoUrl = institution?.seal_image || null;
 
