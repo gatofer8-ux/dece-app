@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { db } from "@/lib/db";
-import { getSession } from "@/lib/session";
+import { getSession, institucionParaApi } from "@/lib/session";
 import { canViewCaseDetail } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 import {
@@ -17,10 +17,9 @@ import { getInstitutionCustodyAudit, getCasesCustodyMap } from "@/lib/physicalCu
 
 export async function GET(req: NextRequest) {
   const session = await getSession();
-  if (!session?.user || !["ADMIN", "DECE", "AUTORIDAD"].includes(session.user.role) || !session.user.institution_id) {
-    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
-  }
-  const institutionId = session.user.institution_id;
+  if (!session?.user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  const institutionId = institucionParaApi(session, ["ADMIN", "DECE", "AUTORIDAD"]);
+  if (!institutionId) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
 
   const { searchParams } = new URL(req.url);
   const start = searchParams.get("start") || new Date().toISOString().slice(0, 10);

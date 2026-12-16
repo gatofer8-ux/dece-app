@@ -3,8 +3,12 @@ import PizZip from "pizzip";
 
 // Datos ficticios. Reproduce el fallo de descarga con texto pegado desde Word
 // (tabulación vertical U+000B y otros controles que el XML de Word no admite).
-vi.mock("@/lib/session", () => ({
-  getSession: async () => ({ user: { id: "u1", name: "Profesional Ficticio", role: "ADMIN", institution_id: "i1" } }),
+const sesion = vi.hoisted(() => ({
+  user: { id: "u1", name: "Profesional Ficticio", role: "ADMIN", institution_id: "i1" as string | null },
+}));
+vi.mock("@/lib/session", async (original) => ({
+  ...(await original<typeof import("@/lib/session")>()),
+  getSession: async () => sesion,
 }));
 vi.mock("@/lib/audit", () => ({ logAudit: () => {} }));
 
@@ -44,7 +48,26 @@ async function documentoXml(res: Response): Promise<string> {
 }
 
 describe.each(["18D01", "18D02"])("descarga en Word de entrevistas (distrito %s)", (distrito) => {
-  beforeEach(() => preparar(distrito));
+  beforeEach(() => {
+    sesion.user.role = "ADMIN";
+    sesion.user.institution_id = "i1";
+    preparar(distrito);
+  });
+
+  // La ficha del caso deja entrar a SUPERADMIN (requireRole + requireInstitutionId);
+  // la descarga respondía {"error":"No autorizado"} porque exigía ADMIN/DECE con institución propia.
+  it("entrevista semiestructurada: SUPERADMIN sin institución propia también puede descargarla", async () => {
+    sesion.user.role = "SUPERADMIN";
+    sesion.user.institution_id = null;
+    const res = (await exportarSemi({} as never, { params: { id: "c1", interviewId: "q1" } })) as Response;
+    await documentoXml(res);
+  });
+
+  it("entrevista semiestructurada: un rol sin acceso a la ficha sigue recibiendo 403", async () => {
+    sesion.user.role = "DOCENTE";
+    const res = (await exportarSemi({} as never, { params: { id: "c1", interviewId: "q1" } })) as Response;
+    expect(res.status).toBe(403);
+  });
 
   it("entrevista de libre relato: genera un Word válido aunque el texto traiga caracteres de control", async () => {
     const res = (await exportarLibre({} as never, { params: { id: "c1", interviewId: "e1" } })) as Response;
