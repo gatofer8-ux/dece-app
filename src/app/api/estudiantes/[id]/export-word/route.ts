@@ -8,6 +8,9 @@ import { generateRegistroAcumulativoDocx } from "@/lib/registroAcumulativoDocx";
 import { croquisPng } from "@/lib/croquisMapa";
 import { parseRegistro } from "@/lib/registroAcumulativo";
 import { buildFichaTemplateData, fillFichaTemplate } from "@/lib/studentFichaTemplate";
+import { nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
+import { datosFichaEstudiantil18d02 } from "@/lib/formatos18d02Ficha";
+import { currentSchoolYearSpaced } from "@/lib/schoolYearText";
 
 /** Mapa del domicilio para el croquis, si se marcó la ubicación. */
 async function mapaDelCroquis(student: StudentRow): Promise<Buffer | null> {
@@ -34,7 +37,15 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   if (!student) return NextResponse.json({ error: "Estudiante no encontrado" }, { status: 404 });
   const institution = db.prepare("SELECT * FROM institutions WHERE id = ?").get(institutionId) as InstitutionRow;
 
-  const model = req.nextUrl.searchParams.get("formato") === "sistema" ? "SISTEMA" : getFichaModel(institutionId);
+  const formato = req.nextUrl.searchParams.get("formato");
+  // Distrito 18D02: «Ficha estudiantil» del distrito (E.D1.C1.DE1.). Es la predeterminada si la
+  // institución no eligió otro formato propio; ?formato=18d02 la pide siempre.
+  if (usaFormatos18d02(institutionId) && (formato === "18d02" || (!formato && getFichaModel(institutionId) === "SISTEMA"))) {
+    const datos = datosFichaEstudiantil18d02(student, { anioLectivo: currentSchoolYearSpaced(), profesional: session.user.name });
+    return respuestaDocx18d02(rellenar18d02("ficha_estudiantil", datos), nombreArchivo18d02("Ficha_Estudiantil", student.full_name));
+  }
+
+  const model = formato === "sistema" ? "SISTEMA" : getFichaModel(institutionId);
   const template = model === "PLANTILLA" ? getFichaTemplate(institutionId) : null;
   let buffer: Buffer;
   let prefix = "Ficha_Estudiante";

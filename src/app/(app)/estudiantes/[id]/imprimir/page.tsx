@@ -10,6 +10,8 @@ import { institutionHeaderName, studentFichaData } from "@/lib/studentFicha";
 import PrintButton from "@/components/PrintButton";
 import DocumentHeader, { GovernmentFooterBand } from "@/components/DocumentHeader";
 import DocumentFooter from "@/components/DocumentFooter";
+import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
+import { usaFormatos18d02 } from "@/lib/formatos18d02";
 
 function chk(active: boolean) {
   return active ? "☑" : "☐";
@@ -33,6 +35,7 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
   const model = getFichaModel(institutionId);
   const ownFormat = model === "REGISTRO_ACUMULATIVO" ? "Registro acumulativo general" : model === "PLANTILLA" ? getFichaTemplateName(institutionId) : null;
   const registro = model === "REGISTRO_ACUMULATIVO";
+  const formato18d02 = usaFormatos18d02(institutionId);
   const neeTypes = parseJsonArray<string>(student.nee_types);
   const ficha = studentFichaData(student);
   const { age, authName, authDoc, familyRows } = ficha;
@@ -62,8 +65,21 @@ export default async function ImprimirFichaEstudiantePage({ params }: { params: 
             ⬇️ Descargar en Word (.docx)
           </a>
         )}
+        {formato18d02 && ownFormat && (
+          <a href={`/api/estudiantes/${student.id}/export-word?formato=18d02`} className="btn-secondary">
+            ⬇️ Ficha estudiantil 18D02 (.docx)
+          </a>
+        )}
         <PrintButton hideWordButton className="p-0 bg-transparent border-none" />
       </div>
+      {formato18d02 && (
+        <div className="no-print p-4 space-y-3">
+          <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs text-emerald-900">
+            <strong>Distrito 18D02:</strong> {ownFormat ? "«Ficha estudiantil 18D02»" : "«Descargar en Word»"} entrega la «Ficha estudiantil» del distrito (E.D1.C1.DE1.) con los datos que SADEX tiene del estudiante. Lo que falta queda en blanco para completarlo a mano con el representante. Esta vista de impresión es el formato general de SADEX.
+          </div>
+          <GuiaArchivoFisico documento="ficha_estudiantil" />
+        </div>
+      )}
       {registro ? (
         <div id="printable-content" className="p-6 print:p-0 text-[11px] leading-snug">
           <DocumentHeader

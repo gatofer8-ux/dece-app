@@ -119,7 +119,7 @@ describe("plantillas Word 18D02", () => {
     "informe_victimas", "plan_restitucion", "seguimiento_bimensual", "circulo", "extramural",
     "agenda_ovp", "agenda_derechos", "agenda_socioemocional", "agenda_promocion", "registro_ovp", "registro_derechos",
     "registro_docentes_socioemocional", "registro_docentes_promocion", "registro_estudiantes_promocion", "registro_familias", "registro_lineamientos",
-    "constancia_ovp", "asesoramiento_autoridad", "proyecto_eje", "informe_proyecto",
+    "constancia_ovp", "asesoramiento_autoridad", "proyecto_eje", "informe_proyecto", "seguimiento_nee", "ficha_estudiantil",
   ];
   /** Texto del cuerpo, encabezados y pies. */
   const textoCompleto = (buf: Buffer) => {
@@ -137,7 +137,7 @@ describe("plantillas Word 18D02", () => {
         resp_a: vacia, resp_b: vacia, resp_c: vacia, resp_d: vacia, docentes: vacia, recomendaciones: vacia, acuerdos: vacia,
         victimas: vacia, implicados: vacia, instancias: vacia, procesos: [{ lineas: [{ vineta: true, texto: "x" }] }], relato: [""], agenda: vacia,
         constancias: vacia, renglones: vacia, renglones2: vacia, compromisos: vacia, firmas: vacia,
-        cronograma: vacia, resultados: vacia, actividades: vacia,
+        cronograma: vacia, resultados: vacia, actividades: vacia, hermanos: vacia, estructura: vacia,
       })
     );
     expect(texto).not.toMatch(/[{}]/);

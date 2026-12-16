@@ -22,6 +22,8 @@ export const PERFIL_18D02 = "ESTANDARES_18D02";
 export type Plantilla18d02 =
   | "consentimiento"
   | "seguimiento"
+  | "seguimiento_nee"
+  | "ficha_estudiantil"
   | "observacion"
   | "alerta_general"
   | "alerta_docentes"

@@ -28,6 +28,7 @@ export default function SeguimientoPrintView({
   institution,
   professional,
   userMap,
+  formatoNee = false,
 }: {
   caseFile: CaseFileRow;
   student: StudentRow;
@@ -37,6 +38,8 @@ export default function SeguimientoPrintView({
   professional: ProfessionalData;
   userMap: Record<string, string>;
   representative: RepresentativeData;
+  /** Distrito 18D02: ofrece también la «Ficha de seguimiento NEE» (E.D2.C3.DE10.). */
+  formatoNee?: boolean;
 }) {
   // Opciones de visualización y optimización
   const [blankRowsCount, setBlankRowsCount] = useState<number>(0);
@@ -118,6 +121,15 @@ export default function SeguimientoPrintView({
             >
               ⬇️ Word editable
             </a>
+            {formatoNee && (
+              <a
+                href={`${wordExportHref}&formato=nee`}
+                className="btn-secondary text-xs !py-1.5"
+                title="Ficha de seguimiento NEE del Distrito 18D02 (E.D2.C3.DE10.)"
+              >
+                ⬇️ Word NEE (E.D2.C3.DE10.)
+              </a>
+            )}
             <button
               type="button"
               onClick={() => window.print()}
