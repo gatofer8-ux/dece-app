@@ -9,7 +9,9 @@ describe("guía de archivo físico", () => {
   it("cada documento apunta a estándares que existen", () => {
     const codigos = new Set(ESTANDARES.map((e) => e.codigo));
     for (const d of Object.values(GUIA_DOCUMENTOS)) {
-      expect(codigos.has(d.estandar)).toBe(true);
+      // Sin estándar solo se admite con carpeta sugerida (p. ej. horas complementarias).
+      if (d.estandar) expect(codigos.has(d.estandar)).toBe(true);
+      else expect(d.carpeta?.length).toBeGreaterThan(0);
       for (const t of d.tambien || []) expect(codigos.has(t)).toBe(true);
     }
   });

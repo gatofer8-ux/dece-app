@@ -326,6 +326,24 @@ export function reemplazarFilas(zip: PizZip, nombreHoja: string, desde: number, 
   // Saltos de página manuales debajo del bloque.
   xml = xml.replace(/<brk id="(\d+)"/g, (m, id) => (Number(id) > hasta ? `<brk id="${Number(id) + delta}"` : m));
   zip.file(ruta, xml);
+  correrDibujos(zip, ruta, hasta, delta);
+}
+
+/** Corre las imágenes y líneas ancladas debajo de la fila `hasta` (p. ej. las líneas de firma). */
+function correrDibujos(zip: PizZip, rutaXmlHoja: string, hasta: number, delta: number) {
+  if (!delta) return;
+  const rels = zip.file(rutaXmlHoja.replace(/worksheets\/(sheet\d+\.xml)$/, "worksheets/_rels/$1.rels"))?.asText();
+  for (const m of rels?.matchAll(/<Relationship [^>]*Type="[^"]*\/drawing"[^>]*Target="([^"]+)"/g) || []) {
+    const destino = m[1].startsWith("/") ? m[1].slice(1) : "xl/" + m[1].replace(/^\.\.\//, "");
+    const archivo = zip.file(destino);
+    if (!archivo) continue;
+    const dibujo = archivo.asText().replace(/<xdr:(twoCellAnchor|oneCellAnchor)\b[\s\S]*?<\/xdr:\1>/g, (ancla) => {
+      const desde0 = Number(/<xdr:from>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/.exec(ancla)?.[1] ?? -1);
+      if (desde0 + 1 <= hasta) return ancla; // filas en base 0
+      return ancla.replace(/<xdr:row>(\d+)<\/xdr:row>/g, (r, n) => `<xdr:row>${Math.max(0, Number(n) + delta)}</xdr:row>`);
+    });
+    zip.file(destino, dibujo);
+  }
 }
 
 export function generarXlsx(zip: PizZip): Buffer {

@@ -65,6 +65,12 @@ export default async function PlanAccionPage() {
               <span>Proyectos por eje (E.D1.C1.DE1.)</span>
             </Link>
           )}
+          {institutionId && usaFormatos18d02(institutionId) && ["ADMIN", "DECE", "AUTORIDAD"].includes(session.user.role) && (
+            <Link href="/horas-complementarias" className="btn-secondary flex items-center justify-center gap-2 text-xs px-3 py-2 shadow-xs">
+              <span>🕒</span>
+              <span>Horas complementarias</span>
+            </Link>
+          )}
           {canEdit && (
             <Link
               href="/plan-accion/nuevo"

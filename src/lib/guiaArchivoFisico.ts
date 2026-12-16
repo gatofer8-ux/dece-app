@@ -152,6 +152,7 @@ export type DocumentoGuia =
   | "plan_accion_dece"
   | "seguimiento_plan_accion"
   | "plan_estrategico_bianual"
+  | "horas_complementarias"
   | "asesoramiento_autoridad"
   | "constancia_ovp"
   | "reporte_juntas"
@@ -160,8 +161,10 @@ export type DocumentoGuia =
 
 export interface GuiaDocumento {
   titulo: string;
-  /** Estándar en cuya carpeta se archiva. */
+  /** Estándar en cuya carpeta se archiva ("" si el documento no corresponde a un estándar de la Matriz). */
   estandar: string;
+  /** Carpeta sugerida para documentos sin estándar (es una recomendación, no norma). */
+  carpeta?: string[];
   /** Otros estándares donde la Matriz también lo pide como evidencia. */
   tambien?: string[];
   /** "caso": documento de un estudiante (expediente confidencial); "estandar": evidencia general. */
@@ -218,6 +221,8 @@ export const GUIA_DOCUMENTOS: Record<DocumentoGuia, GuiaDocumento> = {
     notas: ["Un plan por año lectivo, firmado en las tres instancias (elaboración, revisión y aprobación).", "Archive junto al plan cada evaluación trimestral y el acta con sus resultados; si el plan se ajusta, guarde la versión ajustada con su fecha sin descartar la anterior.", "Las acciones que el formato del distrito no contempla no se pierden: SADEX las lista en pantalla para que las agregue antes de imprimir."] },
   seguimiento_plan_accion: { titulo: "Matriz de seguimiento del Plan de Acción", estandar: "E.D1.C3.DE5.", tipo: "estandar", firmas: ["Coordinación DECE"], confidencial: false,
     notas: ["Imprímala en cada corte trimestral y archívela junto al acta de evaluación de ese trimestre.", "«Estado» y «% de avance» salen de los insumos del plan con evidencia cargada en SADEX; si una acción no tiene insumos registrados, quedan en blanco para que los complete.", "«Fecha ejecutada» se llena a mano: SADEX no la deduce."] },
+  horas_complementarias: { titulo: "Planificación de horas complementarias", estandar: "", carpeta: ["Gestión del DECE", "Horas complementarias", "Año lectivo"], tipo: "estandar", firmas: ["Revisado por (Coordinación DECE)", "Aprobado por (Rectorado)", "Recibido por (Inspección General)"], confidencial: false,
+    notas: ["Una planificación por profesional y por mes, con las tres firmas que pide el formato antes de iniciar el mes.", "Guarde junto a cada planificación los verificables anotados día por día (capturas, oficios, certificados, registro biométrico).", "Este formato no es evidencia de un estándar de la Matriz: la carpeta indicada es una sugerencia."] },
   plan_estrategico_bianual: { titulo: "Plan Estratégico Bianual del DECE", estandar: "E.D1.C3.DE5.", tipo: "estandar", firmas: ["Quienes lo elaboran (equipo DECE)", "Quien lo revisa", "Quien lo aprueba"], confidencial: false,
     notas: ["Uno por período bianual; consérvelo hasta el cierre del período junto a los planes de acción anuales que se derivan de él.", "El formato del distrito trae tres ejes de acción; si el plan de SADEX incluye «Atención psicosocial», se agrega como un eje más al final."] },
   // Actividades (fase 2): agenda + registro de asistencia de cada actividad, juntos, en la carpeta del estándar.
@@ -248,6 +253,11 @@ export function estandar(codigo: string): EstandarCalidad | undefined {
 }
 
 /** Ruta de carpetas de la estructura del distrito para un estándar. */
+/** Carpeta de un documento: la del estándar o, si no tiene, la sugerida. */
+export function rutaDocumento(doc: GuiaDocumento): string[] {
+  return doc.estandar ? rutaCarpeta(doc.estandar) : doc.carpeta || [];
+}
+
 export function rutaCarpeta(codigo: string): string[] {
   const e = estandar(codigo);
   if (!e) return [];
@@ -258,11 +268,13 @@ export function rutaCarpeta(codigo: string): string[] {
 
 /** Pasos de archivo para un documento (lo marcado como recomendación no es norma). */
 export function pasosArchivo(doc: GuiaDocumento): { texto: string; recomendacion: boolean }[] {
-  const ruta = rutaCarpeta(doc.estandar);
+  const ruta = rutaDocumento(doc);
   const pasos: { texto: string; recomendacion: boolean }[] = [];
   if (doc.tipo === "caso") {
     pasos.push({ texto: "Archive el ORIGINAL firmado en el expediente del estudiante (carpeta individual del caso), que se guarda en el archivador confidencial del DECE.", recomendacion: true });
     pasos.push({ texto: `En la carpeta del estándar (${ruta.join(" › ")}) registre la evidencia en el índice: código del caso, fecha y nombre del documento, sin nombres de estudiantes a la vista.`, recomendacion: true });
+  } else if (!doc.estandar) {
+    pasos.push({ texto: `Archive el original firmado en la carpeta: ${ruta.join(" › ")}.`, recomendacion: true });
   } else {
     pasos.push({ texto: `Archive el original en la carpeta del estándar: ${ruta.join(" › ")}.`, recomendacion: false });
   }
@@ -274,7 +286,7 @@ export function pasosArchivo(doc: GuiaDocumento): { texto: string; recomendacion
 /** Lista de verificación del auditor antes de archivar. */
 export function checklistAuditor(doc: GuiaDocumento): { texto: string; fuente: "formato" | "matriz" | "recomendacion" }[] {
   const c: { texto: string; fuente: "formato" | "matriz" | "recomendacion" }[] = [
-    { texto: `Identificado con el código ${doc.estandar} (separador, índice y nombre del archivo digital)`, fuente: "recomendacion" },
+    ...(doc.estandar ? [{ texto: `Identificado con el código ${doc.estandar} (separador, índice y nombre del archivo digital)`, fuente: "recomendacion" as const }] : []),
     { texto: "Encabezado del formato sin alterar y nombre de la institución", fuente: "formato" },
     { texto: "Todos los campos llenos; los que no aplican, con «N/A» (no en blanco)", fuente: "recomendacion" },
     ...doc.firmas.map((f) => ({ texto: `Firma: ${f}`, fuente: "formato" as const })),
@@ -298,7 +310,7 @@ export function rotulos(codigo: string, institucion: string, anioLectivo: string
 /** Texto sugerido para el campo "Ubicación en archivo físico". */
 export function ubicacionSugerida(documento: DocumentoGuia): string {
   const doc = GUIA_DOCUMENTOS[documento];
-  const ruta = rutaCarpeta(doc.estandar).join(" › ");
+  const ruta = rutaDocumento(doc).join(" › ");
   return doc.tipo === "caso"
     ? `Expediente del estudiante (archivador confidencial DECE) · índice en ${ruta}`
     : ruta;
