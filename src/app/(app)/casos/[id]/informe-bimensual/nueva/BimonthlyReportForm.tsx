@@ -73,7 +73,7 @@ export default function BimonthlyReportForm({
 
   const [elaboratedName, setElaboratedName] = useState<string>(report?.elaborated_by_name || defaultResponsibleName || "");
   const [reviewedName, setReviewedName] = useState<string>(report?.reviewed_by_name || defaultAuthorityName || "Autoridad educativa");
-  const [approvedName, setApprovedName] = useState<string>(report?.approved_by_name || "Psc. Ed. Mg. Fernando Pérez");
+  const [approvedName, setApprovedName] = useState<string>(report?.approved_by_name || "");
 
   const [physicalFileRef, setPhysicalFileRef] = useState<string>(report?.physical_file_ref || "");
   const [physicalEvidenceUrl, setPhysicalEvidenceUrl] = useState<string>(report?.physical_evidence_url || "");

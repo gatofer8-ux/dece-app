@@ -68,8 +68,8 @@ export function formatCourseBoardReportTemplateData(
   }
 
   // Buscar autoridad institucional
-  let authName = "Dr. César Moscoso";
-  let authPhone = "0992578731";
+  let authName = "[COMPLETAR]";
+  let authPhone = "[COMPLETAR]";
   let authEmail = "rectorado@educacion.gob.ec";
   let authRole = "RECTOR (E)";
 

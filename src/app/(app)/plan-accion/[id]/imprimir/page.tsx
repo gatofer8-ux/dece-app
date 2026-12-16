@@ -165,7 +165,7 @@ export default async function ImprimirPlanAccionPage({ params }: { params: { id:
             </tr>
             <tr>
               <td className="border border-slate-900 p-2 align-top">
-                {plan.coordinator_name || "Psc. Ed. Ana María Albán"}
+                {plan.coordinator_name || "[COMPLETAR]"}
               </td>
               <td colSpan={2} className="border border-slate-900 p-2 align-top">
                 {analysts.length > 0 ? (

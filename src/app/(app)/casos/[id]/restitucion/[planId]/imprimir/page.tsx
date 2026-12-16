@@ -290,7 +290,7 @@ export default async function ImprimirPlanRestitucionPage({
               <tr>
                 <td colSpan={11} className="border border-black px-2 py-1">
                   <strong>Institución educativa: </strong>
-                  <span>{institution?.name || "Unidad Educativa Santa Rosa"}</span>
+                  <span>{institution?.name || "[COMPLETAR]"}</span>
                   <span className="inline-block ml-8">
                     <strong>Código AMIE: </strong>
                     <span>{institution?.amie_code || ""}</span>
@@ -310,7 +310,7 @@ export default async function ImprimirPlanRestitucionPage({
               <tr>
                 <td colSpan={11} className="border border-black px-2 py-1">
                   <strong>Dirección institucional: </strong>
-                  <span>{institution?.address || "Calle Rocafuerte Parroquia Santa Rosa"}</span>
+                  <span>{institution?.address || "[COMPLETAR]"}</span>
                 </td>
               </tr>
 
@@ -319,7 +319,7 @@ export default async function ImprimirPlanRestitucionPage({
                 <td colSpan={11} className="border border-black px-2 py-1">
                   <strong>Provincia, cantón, parroquia: </strong>
                   <span>
-                    {institution?.province || "Tungurahua"}/ {institution?.canton || "Ambato"}/ {institution?.parish || "Santa Rosa"}
+                    {institution?.province || "[COMPLETAR]"}/ {institution?.canton || "[COMPLETAR]"}/ {institution?.parish || "[COMPLETAR]"}
                   </span>
                   <span className="inline-block ml-6">
                     <strong>No. de teléfono institucional: </strong>
@@ -332,7 +332,7 @@ export default async function ImprimirPlanRestitucionPage({
               <tr>
                 <td colSpan={11} className="border border-black px-2 py-1">
                   <strong>Nombre de la autoridad institucional: </strong>
-                  <span>{plan.reviewed_authority_name || institution?.rector_name || "Diana Fernanda Manzano Villacís"}</span>
+                  <span>{plan.reviewed_authority_name || institution?.rector_name || "[COMPLETAR]"}</span>
                   <span className="inline-block ml-6">
                     <strong>No. de teléfono de la autoridad: </strong>
                     <span>{institution?.rector_phone || "098306665"}</span>
@@ -459,7 +459,7 @@ export default async function ImprimirPlanRestitucionPage({
               <tr>
                 <td colSpan={11} className="border border-black px-2 py-1">
                   <strong>Nivel de instrucción de la víctima (consignar el grado escolar que cursa): </strong>
-                  <span>{primaryVictim.nivel_instruccion || "Primer Año BGF “B” jornada matutina"}</span>
+                  <span>{primaryVictim.nivel_instruccion || "[COMPLETAR]"}</span>
                 </td>
               </tr>
 
@@ -531,7 +531,7 @@ export default async function ImprimirPlanRestitucionPage({
                   <p className="pt-1">
                     <strong>Alcance. – </strong>
                     <span>
-                      A la Unidad Educativa &quot;{institution?.name || "Santa Rosa"}&quot;, autoridades, docentes, estudiantes y familias desde los Niveles de Educación Inicial hasta los Terceros Años de Bachillerato.
+                      A la Unidad Educativa &quot;{institution?.name || "[COMPLETAR]"}&quot;, autoridades, docentes, estudiantes y familias desde los Niveles de Educación Inicial hasta los Terceros Años de Bachillerato.
                     </span>
                   </p>
                 </td>
@@ -654,7 +654,7 @@ export default async function ImprimirPlanRestitucionPage({
                 </td>
                 <td className="border border-black px-2 py-2 text-center font-bold">Nombre</td>
                 <td colSpan={2} className="border border-black px-2 py-2 font-semibold">
-                  {plan.prepared_by_name || "Lic. Martha Punina"}
+                  {plan.prepared_by_name || "[COMPLETAR]"}
                 </td>
                 <td className="border border-black px-2 py-2">
                   <strong>Firma: </strong>
@@ -673,7 +673,7 @@ export default async function ImprimirPlanRestitucionPage({
                   </td>
                   <td className="border border-black px-2 py-2 text-center font-bold">Nombre</td>
                   <td colSpan={2} className="border border-black px-2 py-2 font-semibold">
-                    {plan.reviewed_coordinator_name || "Psic. Cl. Marlon Jácome"}
+                    {plan.reviewed_coordinator_name || "[COMPLETAR]"}
                   </td>
                   <td className="border border-black px-2 py-2">
                     <strong>Firma: </strong>
@@ -692,7 +692,7 @@ export default async function ImprimirPlanRestitucionPage({
                 </td>
                 <td className="border border-black px-2 py-2 text-center font-bold">Nombre</td>
                 <td colSpan={2} className="border border-black px-2 py-2 font-semibold">
-                  {plan.reviewed_authority_name || institution?.rector_name || "Mg. Diana Manzano"}
+                  {plan.reviewed_authority_name || institution?.rector_name || "[COMPLETAR]"}
                 </td>
                 <td className="border border-black px-2 py-2">
                   <strong>Firma: </strong>
@@ -710,7 +710,7 @@ export default async function ImprimirPlanRestitucionPage({
                 </td>
                 <td className="border border-black px-2 py-2 text-center font-bold">Nombre</td>
                 <td colSpan={2} className="border border-black px-2 py-2 font-semibold">
-                  {plan.approved_by_name || "Psic. Ed. Fernando Pérez"}
+                  {plan.approved_by_name || "[COMPLETAR]"}
                 </td>
                 <td className="border border-black px-2 py-2">
                   <strong>Firma: </strong>

@@ -440,7 +440,7 @@ export default async function ImprimirInformeHechoViolenciaPage({
                   )}
                 </div>
                 <div style={{ display: "inline-block", width: "260px", borderTop: "1px solid #000000", paddingTop: "4px" }} className="font-bold">
-                  {report.analyst_name || "Mgtr. Marlon Alberto Jácome Santana"}
+                  {report.analyst_name || "[COMPLETAR]"}
                 </div>
                 <div className="font-bold uppercase text-xs tracking-wider mt-1">
                   {analystRole}
@@ -463,7 +463,7 @@ export default async function ImprimirInformeHechoViolenciaPage({
                   )}
                 </div>
                 <div style={{ display: "inline-block", width: "260px", borderTop: "1px solid #000000", paddingTop: "4px" }} className="font-bold">
-                  {report.rectora_name || "Msc. Diana Fernanda Manzano Villacís"}
+                  {report.rectora_name || "[COMPLETAR]"}
                 </div>
                 <div className="font-bold uppercase text-xs tracking-wider mt-1">
                   RECTORA

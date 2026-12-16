@@ -418,7 +418,7 @@ export default function OficioForm({
                 value={addresseeName}
                 onChange={(e) => setAddresseeName(e.target.value)}
                 className="input w-full text-sm"
-                placeholder="Msc. Diana Manzano"
+                placeholder="Título y nombres del destinatario"
                 required
               />
               <VoiceDictationButton
@@ -659,7 +659,7 @@ export default function OficioForm({
                 value={signerName}
                 onChange={(e) => setSignerName(e.target.value)}
                 className="input w-full text-sm"
-                placeholder="Mgtr. Marlon Jácome"
+                placeholder="Título y nombres"
                 required
               />
               <VoiceDictationButton

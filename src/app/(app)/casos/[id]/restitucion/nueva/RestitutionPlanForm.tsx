@@ -1058,7 +1058,7 @@ export default function RestitutionPlanForm({
               <input
                 id="restitution_reviewed_coordinator_name"
                 name="reviewed_coordinator_name"
-                defaultValue={initialData?.reviewed_coordinator_name || defaultCoordinatorName || "Mg. Marlon Jácome"}
+                defaultValue={initialData?.reviewed_coordinator_name || defaultCoordinatorName || ""}
                 placeholder="Nombre Coordinador/a DECE"
                 className="input text-xs font-medium"
                 required
@@ -1141,7 +1141,7 @@ export default function RestitutionPlanForm({
             <input
               id="restitution_approved_by_name"
               name="approved_by_name"
-              defaultValue={initialData?.approved_by_name || "Psic. Silvia Paredes"}
+              defaultValue={initialData?.approved_by_name || ""}
               placeholder="Nombre del Profesional de Apoyo (Distrito)"
               className="input text-xs font-medium"
               required
