@@ -120,6 +120,14 @@ export default function BimonthlyReportForm({
 
   const [isDraftingAll, setIsDraftingAll] = useState(false);
   const [aiGlobalError, setAiGlobalError] = useState<string | null>(null);
+  const [aiInfo, setAiInfo] = useState<string | null>(null);
+
+  /** Periodo y año lectivo elegidos en el formulario (la IA usa solo registros de ese periodo). */
+  const leerPeriodo = () => ({
+    meses: (document.querySelector('[name="period_months"]') as HTMLSelectElement | null)?.value || "",
+    anioLectivo: (document.querySelector('[name="school_year_text"]') as HTMLInputElement | null)?.value || "",
+  });
+  const dmy = (iso: string) => iso.split("-").reverse().join("/");
 
   const updateProcess = (index: number, field: keyof BimonthlyProcessItem, value: string) => {
     setProcesses((prev) => {
@@ -132,24 +140,35 @@ export default function BimonthlyReportForm({
   const handleAutoDraftAll = async () => {
     setIsDraftingAll(true);
     setAiGlobalError(null);
+    setAiInfo(null);
     try {
-      const res = await generateBimonthlyMatrixSuggestions(caseId);
+      const periodo = leerPeriodo();
+      const res = await generateBimonthlyMatrixSuggestions(caseId, periodo);
       if (res.error) {
         setAiGlobalError(res.error);
         return;
       }
-      if (res.suggestions) {
-        setProcesses((prev) =>
-          prev.map((proc, idx) => {
-            const key = proc.id || `proc-${idx + 1}`;
-            const suggested = res.suggestions?.[key] || res.suggestions?.[`proc-${idx + 1}`];
-            if (suggested) {
-              return { ...proc, executed_by: suggested };
-            }
-            return proc;
-          })
+      const rango = res.rango ? `del ${dmy(res.rango.desde)} al ${dmy(res.rango.hasta)}` : "";
+      if (!res.registros) {
+        setAiGlobalError(
+          `No hay seguimientos, atenciones, entrevistas, derivaciones ni actas de este caso ${rango} (${periodo.meses}). Registra primero los seguimientos del periodo o redacta la matriz a mano.`
         );
+        return;
       }
+      const sugerencias = res.suggestions || {};
+      setProcesses((prev) =>
+        prev.map((proc, idx) => {
+          const sug = sugerencias[proc.id || `proc-${idx + 1}`] || sugerencias[`proc-${idx + 1}`];
+          if (!sug) return proc;
+          return {
+            ...proc,
+            executed_by: sug.texto || proc.executed_by,
+            start_date: sug.inicio || proc.start_date,
+            end_date: sug.fin || proc.end_date,
+          };
+        })
+      );
+      setAiInfo(`Redactado con ${res.registros} registro(s) del caso ${rango}. Revisa cada celda y completa lo marcado con [COMPLETAR].`);
     } catch {
       setAiGlobalError("Error al conectar con la ayuda de IA.");
     } finally {
@@ -288,6 +307,11 @@ export default function BimonthlyReportForm({
             <p className="text-xs text-slate-500 mt-0.5">
               Los 8 procesos normativos vienen precargados. Puedes usar <strong>Dictar por voz 🎤</strong> o <strong>Ayuda de IA ✨</strong> en cada celda, o autocompletar la matriz entera.
             </p>
+            {aiInfo && (
+              <p className="text-xs text-emerald-700 mt-1 font-medium bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded inline-block">
+                {aiInfo}
+              </p>
+            )}
             {aiGlobalError && (
               <p className="text-xs text-red-600 mt-1 font-medium bg-red-50 border border-red-200 px-2 py-0.5 rounded inline-block">
                 {aiGlobalError}
@@ -300,7 +324,7 @@ export default function BimonthlyReportForm({
               onClick={handleAutoDraftAll}
               disabled={isDraftingAll}
               className="inline-flex items-center gap-1.5 text-xs rounded-lg px-3 py-1.5 font-medium border border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100 disabled:opacity-60 transition-colors shadow-sm"
-              title="Redactar automáticamente los seguimientos de todos los procesos con IA según el expediente"
+              title="Redacta los 8 procesos con IA usando solo los seguimientos del caso registrados en el periodo elegido"
             >
               <span aria-hidden>✨</span>
               <span>{isDraftingAll ? "Redactando matriz con IA..." : "Completar matriz con IA"}</span>
@@ -366,6 +390,7 @@ export default function BimonthlyReportForm({
                           documentType="Seguimiento al Plan de Acompañamiento Institucional (informe bimensual, formato del Ministerio)"
                           sectionPurpose={`Columna «¿Quiénes ejecutarán?» del proceso «${p.process_name}»: instancias que ejecutan el acompañamiento y lo actuado o informado en el periodo.`}
                           institutionalRules={REGLAS_REDACCION_BIMENSUAL}
+                          getPeriodoBimensual={leerPeriodo}
                           onResult={(val) => updateProcess(idx, "executed_by", val)}
                           compact
                         />

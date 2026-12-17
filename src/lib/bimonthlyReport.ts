@@ -122,7 +122,8 @@ export function parseProcessesData(json: string): BimonthlyProcessItem[] {
  * la matriz completa y la ayuda de IA de cada celda.
  */
 export const REGLAS_REDACCION_BIMENSUAL: string[] = [
-  "Organiza el texto por instancias y actores: una línea con viñeta «• » por cada instancia (Fiscalía, Junta Cantonal de Protección de Derechos, Centro de Salud / MSP, DECE, docente tutor, vicerrectorado, representante legal, estudiante, etc.) y, debajo, de 1 a 4 líneas breves con lo actuado o lo informado en el periodo.",
+  "Usa ÚNICAMENTE los registros del caso con fecha dentro del periodo del informe (meses del bimestre). No incluyas hechos ni actuaciones de otros periodos. Si no hay registros de este proceso en el periodo, escribe «[COMPLETAR] Sin registros de este proceso en el periodo.».",
+  "Organiza el texto por instancias y actores: una línea con viñeta «• » (nunca numeración 1., 2., 3.) por cada instancia (Fiscalía, Junta Cantonal de Protección de Derechos, Centro de Salud / MSP, DECE, docente tutor, vicerrectorado, representante legal, estudiante, etc.) y, debajo, de 1 a 4 líneas breves con lo actuado o lo informado en el periodo.",
   "Cuando el proceso lo ejecutan instituciones externas, abre con: «Se brinda el acompañamiento y seguimiento continuo desde las siguientes instancias:» y luego la lista de instancias.",
   "Redacta en tercera persona, de forma objetiva y verificable: «La estudiante refiere…», «La representante legal manifiesta…», «El docente tutor informa…», «Se mantiene…», «Se realizó…». Atribuye cada afirmación a quien la hizo; no la presentes como hecho comprobado por el DECE.",
   "Si el contexto trae la fecha de una sesión, entrevista o contacto, escríbela en formato dd/mm/aaaa junto a la acción. Si falta una fecha o un dato necesario, escribe [COMPLETAR]; nunca inventes fechas, cifras, instituciones ni hechos.",

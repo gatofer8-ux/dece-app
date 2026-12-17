@@ -4,7 +4,8 @@ import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { requireOwnedCase } from "@/lib/scopedDb";
 import { logger } from "@/lib/logger";
-import { draftText, draftBimonthlyMatrixDraft, draftObservationComment, draftObservationGlobalAnalysis, draftCorresponsibilityDifficulty, draftCorresponsibilityLegalFramework, draftCorresponsibilityCommitments, isAiConfigured } from "@/lib/ai";
+import { draftText, draftBimonthlyMatrixDraft, type SugerenciaProcesoBimensual, draftObservationComment, draftObservationGlobalAnalysis, draftCorresponsibilityDifficulty, draftCorresponsibilityLegalFramework, draftCorresponsibilityCommitments, isAiConfigured } from "@/lib/ai";
+import { buildBimonthlyContext } from "@/lib/bimonthlyContext";
 import { pseudonymize, isHeightenedConfidentiality, isHeightenedRiskType, minimalCaseContext, type CaseEntities } from "@/lib/aiPrivacy";
 import type { CorresponsibilityConflictType } from "@/lib/types";
 import type { CaseFileRow, StudentRow, ViolenceReportRow, CaseActionRow } from "@/lib/types";
@@ -79,8 +80,14 @@ export async function generateAiDraft(
 }
 
 export async function generateBimonthlyMatrixSuggestions(
-  caseId: string
-): Promise<{ suggestions?: Record<string, string>; error?: string }> {
+  caseId: string,
+  periodo: { meses: string; anioLectivo: string }
+): Promise<{
+  suggestions?: Record<string, SugerenciaProcesoBimensual>;
+  registros?: number;
+  rango?: { desde: string; hasta: string } | null;
+  error?: string;
+}> {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
 
@@ -94,10 +101,17 @@ export async function generateBimonthlyMatrixSuggestions(
     return { error: err?.message || "Caso no encontrado." };
   }
 
-  const context = buildCaseContext(caseId, institutionId);
-  const result = await draftBimonthlyMatrixDraft({ context });
+  // Solo los registros del caso con fecha dentro de los meses del periodo del informe.
+  const contexto = buildBimonthlyContext(caseId, institutionId, periodo?.meses || "", periodo?.anioLectivo || "");
+  if (!contexto.rango) {
+    return { error: "Elige el periodo (meses) y el año lectivo del informe para buscar los seguimientos de ese periodo." };
+  }
+  if (contexto.registros === 0) {
+    return { registros: 0, rango: contexto.rango, suggestions: {} };
+  }
+  const result = await draftBimonthlyMatrixDraft({ context: contexto.texto });
   if ("error" in result) return { error: result.error };
-  return { suggestions: result.suggestions };
+  return { suggestions: result.suggestions, registros: contexto.registros, rango: contexto.rango };
 }
 
 /**

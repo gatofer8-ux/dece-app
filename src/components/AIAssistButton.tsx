@@ -12,6 +12,8 @@ export interface AIAssistButtonProps {
   sectionPurpose?: string;
   customContext?: string;
   institutionalRules?: string[];
+  /** Informe bimensual: la IA usa solo los registros del caso dentro de este periodo. */
+  getPeriodoBimensual?: () => { meses: string; anioLectivo: string };
   relatedFieldIds?: string[];
   onResult?: (text: string) => void;
   compact?: boolean;
@@ -25,6 +27,7 @@ export default function AIAssistButton({
   sectionPurpose,
   customContext,
   institutionalRules,
+  getPeriodoBimensual,
   relatedFieldIds,
   onResult,
   compact = false,
@@ -132,6 +135,7 @@ export default function AIAssistButton({
         relatedSections: Object.keys(related).length > 0 ? related : undefined,
         customContext,
         institutionalRules,
+        periodoBimensual: getPeriodoBimensual ? getPeriodoBimensual() : undefined,
       });
 
       if (res.error) {

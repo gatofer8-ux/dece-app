@@ -119,19 +119,54 @@ export function buildCaseContext(caseId: string, institutionId: string): string 
     logger.warn("ai-context", "sección de observación áulica omitida por error", e);
   }
 
-  // 5. Historial de Acciones y Bitácora
+  // 5. Historial de seguimiento (bitácora), atenciones diarias y derivaciones.
+  //    Antes pedía una columna inexistente («agreements») y la sección se omitía siempre.
+  const corto = (v: unknown, max = 500) => {
+    const t = String(v ?? "").replace(/\s+/g, " ").trim();
+    return t.length > max ? `${t.slice(0, max)}…` : t;
+  };
   try {
-    const actions = db.prepare("SELECT date, type, description, agreements FROM case_actions WHERE case_file_id = ? ORDER BY date DESC, created_at DESC LIMIT 3").all(caseId) as any[];
+    const actions = db
+      .prepare("SELECT date, type, intervention_type, description, observations FROM case_actions WHERE case_file_id = ? ORDER BY date DESC, created_at DESC LIMIT 10")
+      .all(caseId) as { date: string; type: string; intervention_type: string | null; description: string | null; observations: string | null }[];
     if (actions.length > 0) {
-      lines.push(`\n--- HISTORIAL DE INTERVENCIONES PREVIAS (BITÁCORA) ---`);
+      lines.push(`\n--- HISTORIAL DE SEGUIMIENTO DEL CASO (BITÁCORA, más recientes primero) ---`);
       actions.forEach((act, idx) => {
-        lines.push(`Acción ${idx + 1} (${act.type} - Fecha: ${act.date || "s/n"}):`);
-        if (act.description) lines.push(`  - Descripción: ${act.description}`);
-        if (act.agreements) lines.push(`  - Acuerdos: ${act.agreements}`);
+        lines.push(`Acción ${idx + 1} (${act.type}${act.intervention_type ? ` · ${act.intervention_type}` : ""} - Fecha: ${act.date || "s/n"}):`);
+        if (act.description) lines.push(`  - Descripción: ${corto(act.description)}`);
+        if (act.observations) lines.push(`  - Observaciones: ${corto(act.observations)}`);
       });
     }
   } catch (e) {
     logger.warn("ai-context", "sección de historial de acciones omitida por error", e);
+  }
+  try {
+    const atenciones = db
+      .prepare("SELECT attention_date, attendee_type, reason, observations FROM daily_attentions WHERE case_file_id = ? ORDER BY attention_date DESC LIMIT 5")
+      .all(caseId) as { attention_date: string; attendee_type: string | null; reason: string | null; observations: string | null }[];
+    if (atenciones.length > 0) {
+      lines.push(`\n--- ATENCIONES DIARIAS DEL CASO ---`);
+      for (const a of atenciones) {
+        lines.push(`• ${String(a.attention_date || "s/n").slice(0, 10)} · ${a.attendee_type || "s/d"}: ${corto(a.reason, 300)}${a.observations ? ` | Observaciones: ${corto(a.observations, 300)}` : ""}`);
+      }
+    }
+  } catch (e) {
+    logger.warn("ai-context", "sección de atenciones diarias omitida por error", e);
+  }
+  try {
+    const derivaciones = db
+      .prepare("SELECT referral_date, scope, institution, destination_detail, care_type_required, status, response_notes FROM referrals WHERE case_file_id = ? ORDER BY referral_date DESC LIMIT 3")
+      .all(caseId) as Record<string, string | null>[];
+    if (derivaciones.length > 0) {
+      lines.push(`\n--- DERIVACIONES DEL CASO ---`);
+      for (const d of derivaciones) {
+        lines.push(
+          `• ${d.referral_date || "s/n"} · Derivación ${d.scope === "INTERNA" ? "interna" : "externa"} a ${corto(d.destination_detail || d.institution, 160)}${d.care_type_required ? ` | Atención requerida: ${corto(d.care_type_required, 200)}` : ""}${d.status ? ` | Estado: ${d.status}` : ""}${d.response_notes ? ` | Respuesta: ${corto(d.response_notes, 300)}` : ""}`
+        );
+      }
+    }
+  } catch (e) {
+    logger.warn("ai-context", "sección de derivaciones omitida por error", e);
   }
 
   // 6. Citas / Agendamientos recientes
