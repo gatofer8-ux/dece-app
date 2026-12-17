@@ -5,7 +5,7 @@ import { requireRole, requireInstitutionId } from "@/lib/session";
 import { requireOwnedCase } from "@/lib/scopedDb";
 import { logger } from "@/lib/logger";
 import { draftText, draftBimonthlyMatrixDraft, type SugerenciaProcesoBimensual, draftObservationComment, draftObservationGlobalAnalysis, draftCorresponsibilityDifficulty, draftCorresponsibilityLegalFramework, draftCorresponsibilityCommitments, isAiConfigured } from "@/lib/ai";
-import { buildBimonthlyContext } from "@/lib/bimonthlyContext";
+import { buildBimonthlyContext, resumenPeriodosBimensuales, type ResumenPeriodo } from "@/lib/bimonthlyContext";
 import { pseudonymize, isHeightenedConfidentiality, isHeightenedRiskType, minimalCaseContext, type CaseEntities } from "@/lib/aiPrivacy";
 import type { CorresponsibilityConflictType } from "@/lib/types";
 import type { CaseFileRow, StudentRow, ViolenceReportRow, CaseActionRow } from "@/lib/types";
@@ -424,3 +424,10 @@ export async function generateAlertInterventionAi(params: {
 }
 
 
+
+/** Registros del caso por bimestre del año lectivo indicado (para elegir el periodo del informe). */
+export async function getBimonthlyPeriodSummary(caseId: string, anioLectivo: string): Promise<ResumenPeriodo[]> {
+  const session = await requireRole(["ADMIN", "DECE"]);
+  const institutionId = requireInstitutionId(session);
+  return resumenPeriodosBimensuales(caseId, institutionId, anioLectivo || "");
+}

@@ -107,6 +107,34 @@ export function getDefaultBimonthlyProcesses(): BimonthlyProcessItem[] {
   ];
 }
 
+/**
+ * Matriz para un informe NUEVO: los 8 procesos del formato, sin texto. Se redacta con los
+ * registros del caso en el periodo («Completar matriz con IA») o a mano; ya no se precarga
+ * la redacción de ejemplo, que era igual para todos los casos.
+ */
+export function getEmptyBimonthlyProcesses(): BimonthlyProcessItem[] {
+  return getDefaultBimonthlyProcesses().map((p) => ({ ...p, executed_by: "", beneficiaries_count: "", start_date: "", end_date: "" }));
+}
+
+/** Mes (1-12) en que empieza un periodo bimensual, p. ej. «Septiembre - Octubre» → 9. */
+export function mesInicialDelPeriodo(periodo: string): number {
+  const t = periodo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  let mejor = { mes: 0, pos: Infinity };
+  meses.forEach((m, i) => {
+    const pos = t.indexOf(m);
+    if (pos >= 0 && pos < mejor.pos) mejor = { mes: i + 1, pos };
+  });
+  return mejor.mes;
+}
+
+/** Periodos bimensuales en el orden del año lectivo (Sierra-Amazonía empieza en septiembre). */
+export function periodosEnOrdenDelAnio(mesInicioAnio = 9): string[] {
+  return [...BIMONTHLY_PERIODS].sort(
+    (a, b) => ((mesInicialDelPeriodo(a) - mesInicioAnio + 12) % 12) - ((mesInicialDelPeriodo(b) - mesInicioAnio + 12) % 12)
+  );
+}
+
 export function parseProcessesData(json: string): BimonthlyProcessItem[] {
   try {
     const data = JSON.parse(json);

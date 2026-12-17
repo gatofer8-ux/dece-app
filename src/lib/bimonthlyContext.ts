@@ -10,6 +10,7 @@ import { caseEntities, RISK_TYPE_LABELS } from "./caseContext";
 import { pseudonymize, isHeightenedConfidentiality, minimalCaseContext } from "./aiPrivacy";
 import type { CaseFileRow, StudentRow } from "./types";
 import { INTERVENTION_TYPE_LABELS } from "./types";
+import { periodosEnOrdenDelAnio } from "./bimonthlyReport";
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const sinAcentos = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -60,7 +61,7 @@ interface Registro {
 }
 
 /** Mes de inicio del año lectivo de la institución (9 = septiembre, Sierra-Amazonía). */
-function mesInicioDeInstitucion(institutionId: string, schoolYearText: string): number {
+export function mesInicioDeInstitucion(institutionId: string, schoolYearText: string): number {
   try {
     const anio = /(\d{4})/.exec(schoolYearText || "")?.[1];
     const row = db
@@ -78,9 +79,11 @@ function mesInicioDeInstitucion(institutionId: string, schoolYearText: string): 
 /** Reúne los registros del caso con fecha dentro del rango (inclusive). */
 export function registrosDelPeriodo(caseId: string, rango: RangoPeriodo): Registro[] {
   const out: Registro[] = [];
-  const consulta = (fuente: string, sql: string, armar: (r: Record<string, unknown>) => Registro | null) => {
+  const consulta = (fuente: string, sql: string, armar: (r: Record<string, unknown>) => Registro | null, rangos = 1) => {
     try {
-      const filas = db.prepare(sql).all(caseId, rango.desde, rango.hasta) as Record<string, unknown>[];
+      const params: string[] = [caseId];
+      for (let i = 0; i < rangos; i++) params.push(rango.desde, rango.hasta);
+      const filas = db.prepare(sql).all(...params) as Record<string, unknown>[];
       for (const f of filas) {
         const r = armar(f);
         if (r && r.texto.trim()) out.push(r);
@@ -191,6 +194,131 @@ export function registrosDelPeriodo(caseId: string, rango: RangoPeriodo): Regist
     texto: partes(r.measures && `Medidas: ${corto(r.measures, 500)}`, r.conclusion && `Conclusión: ${corto(r.conclusion, 400)}`),
   }));
 
+  consulta("plan de intervención", `SELECT * FROM intervention_plans WHERE case_file_id = ? AND ${entre("start_date")}`, (r) => ({
+    fecha: String(r.start_date),
+    fuente: "Plan de intervención",
+    texto: partes(r.objective && `Objetivo: ${corto(r.objective, 400)}`, r.actions && `Acciones: ${corto(r.actions)}`, r.status && `Estado: ${r.status}`),
+  }));
+  consulta("plan de restitución", `SELECT * FROM case_restitution_plans WHERE case_file_id = ? AND ${entre("elaboration_date")}`, (r) => ({
+    fecha: String(r.elaboration_date),
+    fuente: "Plan de acompañamiento / restitución de derechos",
+    texto: partes(
+      r.legal_instances && `Instancias legales: ${corto(r.legal_instances, 500)}`,
+      r.accompaniment_actions && `Acciones de acompañamiento: ${corto(r.accompaniment_actions)}`,
+      r.risk_factors && `Factores de riesgo: ${corto(r.risk_factors, 300)}`
+    ),
+  }));
+  consulta("asesoría a docentes", `SELECT * FROM case_advisory_logs WHERE case_file_id = ? AND ${entre("log_date")}`, (r) => ({
+    fecha: String(r.log_date),
+    fuente: "Asesoría al docente tutor",
+    texto: partes(r.difficulty_detected && `Dificultad detectada: ${corto(r.difficulty_detected, 400)}`, r.advice_given && `Asesoría brindada: ${corto(r.advice_given)}`),
+  }));
+  consulta("reporte de violencia", `SELECT * FROM violence_reports WHERE case_file_id = ? AND ${entre("report_date")}`, (r) => ({
+    fecha: String(r.report_date),
+    fuente: "Ficha de reporte de hecho de violencia",
+    texto: partes(r.violence_types && `Tipos: ${corto(r.violence_types, 200)}`, r.summary && `Resumen: ${corto(r.summary)}`, r.observations && `Observaciones: ${corto(r.observations, 400)}`),
+  }));
+  consulta("informe situacional", `SELECT * FROM situational_reports WHERE case_file_id = ? AND ${entre("report_date")}`, (r) => ({
+    fecha: String(r.report_date),
+    fuente: "Informe situacional",
+    texto: partes(
+      r.eje_atencion_psicosocial && `Atención psicosocial: ${corto(r.eje_atencion_psicosocial, 400)}`,
+      r.eje_derivacion && `Derivación: ${corto(r.eje_derivacion, 400)}`,
+      r.eje_seguimiento && `Seguimiento: ${corto(r.eje_seguimiento, 400)}`,
+      r.eje_reparacion && `Reparación: ${corto(r.eje_reparacion, 300)}`,
+      r.conclusions && `Conclusiones: ${corto(r.conclusions, 400)}`,
+      r.recommendations && `Recomendaciones: ${corto(r.recommendations, 300)}`
+    ),
+  }));
+  consulta(
+    "matriz de riesgo",
+    `SELECT * FROM case_risk_matrix_entries WHERE case_file_id = ? AND (${entre("knowledge_date")} OR ${entre("fiscalia_date")} OR ${entre("jcpdna_date")} OR ${entre("district_intake_date")})`,
+    (r) => {
+      const enRango = (v: unknown) => typeof v === "string" && v.slice(0, 10) >= rango.desde && v.slice(0, 10) <= rango.hasta;
+      const fecha = [r.knowledge_date, r.fiscalia_date, r.jcpdna_date, r.district_intake_date].find(enRango);
+      return {
+        fecha: String(fecha || r.knowledge_date),
+        fuente: "Matriz de casos (registro distrital)",
+        texto: partes(
+          enRango(r.fiscalia_date) && `Denuncia en Fiscalía el ${fechaDmy(String(r.fiscalia_date))}`,
+          enRango(r.jcpdna_date) && `Denuncia en Junta Cantonal de Protección de Derechos el ${fechaDmy(String(r.jcpdna_date))}`,
+          enRango(r.district_intake_date) && `Ingreso del caso en el Distrito el ${fechaDmy(String(r.district_intake_date))}`,
+          r.protection_measures_description && `Medidas de protección: ${corto(r.protection_measures_description, 400)}`,
+          r.case_current_status && `Estado del caso: ${corto(r.case_current_status, 200)}`,
+          r.observations && `Observaciones: ${corto(r.observations, 400)}`
+        ),
+      };
+    },
+    4
+  );
+  consulta("notificación de alerta", `SELECT * FROM case_alert_notifications WHERE case_file_id = ? AND ${entre("COALESCE(fecha_entrega_dece, created_at)")}`, (r) => {
+    const alertas = Object.keys(r)
+      .filter((k) => k.startsWith("alerta_") && (r[k] === 1 || r[k] === "1" || r[k] === true))
+      .map((k) => k.replace("alerta_", "").replace(/_/g, " "));
+    return {
+      fecha: String(r.fecha_entrega_dece || r.created_at),
+      fuente: "Ficha de notificación de alerta",
+      texto: partes(alertas.length > 0 && `Alertas: ${alertas.join(", ")}`, r.especificar_alerta && `Detalle: ${corto(r.especificar_alerta, 400)}`),
+    };
+  });
+  consulta("esquela", `SELECT * FROM dece_esquelas WHERE case_file_id = ? AND ${entre("citation_date")}`, (r) => ({
+    fecha: String(r.citation_date),
+    fuente: "Esquela de citación al representante",
+    texto: partes(
+      r.citation_reason && `Motivo: ${corto(r.citation_reason, 300)}`,
+      r.talon_attended !== null && r.talon_attended !== undefined && `Asistió: ${r.talon_attended ? "sí" : "no"}`,
+      r.talon_notes && `Notas: ${corto(r.talon_notes, 300)}`,
+      r.observations && `Observaciones: ${corto(r.observations, 300)}`
+    ),
+  }));
+  consulta("círculo restaurativo", `SELECT * FROM restorative_circle_fichas WHERE case_file_id = ? AND ${entre("circle_date")}`, (r) => ({
+    fecha: String(r.circle_date),
+    fuente: `Círculo restaurativo${r.circle_type ? ` (${r.circle_type})` : ""}`,
+    texto: partes(
+      r.problematica && `Problemática: ${corto(r.problematica, 300)}`,
+      r.participants_count && `Participantes: ${r.participants_count}`,
+      r.informe_circulo && `Informe: ${corto(r.informe_circulo, 500)}`,
+      r.conclusion && `Conclusión: ${corto(r.conclusion, 400)}`
+    ),
+  }));
+  consulta("oficio", `SELECT * FROM oficios WHERE case_file_id = ? AND ${entre("oficio_date")}`, (r) => ({
+    fecha: String(r.oficio_date),
+    fuente: `Oficio${r.addressee_institution ? ` a ${corto(r.addressee_institution, 120)}` : ""}`,
+    texto: partes(r.asunto && `Asunto: ${corto(r.asunto, 200)}`, r.body_content && `Contenido: ${corto(r.body_content, 500)}`),
+  }));
+  consulta("entrevista por preguntas", `SELECT * FROM student_question_interviews WHERE case_file_id = ? AND ${entre("application_date")}`, (r) => {
+    let respuestas = "";
+    try {
+      const a = JSON.parse(String(r.answers_json || "{}"));
+      respuestas = Object.values(a as Record<string, unknown>).filter((v) => typeof v === "string" && v.trim()).join(" / ");
+    } catch {}
+    return {
+      fecha: String(r.application_date),
+      fuente: `Entrevista${r.interviewee_type ? ` a ${String(r.interviewee_type).toLowerCase()}` : ""}`,
+      texto: respuestas ? `Respuestas: ${corto(respuestas)}` : "",
+    };
+  });
+  consulta("evidencia", `SELECT * FROM evidence_documents WHERE case_file_id = ? AND deleted_at IS NULL AND ${entre("document_date")}`, (r) => ({
+    fecha: String(r.document_date),
+    fuente: `Evidencia escaneada${r.document_kind ? ` (${r.document_kind})` : ""}`,
+    texto: partes(r.title && corto(r.title, 200), r.notes && `Notas: ${corto(r.notes, 300)}`),
+  }));
+  consulta("alerta docente", `SELECT * FROM teacher_alerts WHERE case_file_id = ? AND ${entre("created_at")}`, (r) => ({
+    fecha: String(r.created_at),
+    fuente: "Alerta reportada por docente",
+    texto: partes(r.description && corto(r.description, 400), r.status && `Estado: ${r.status}`),
+  }));
+  consulta("consentimiento", `SELECT * FROM psychosocial_consents WHERE case_file_id = ? AND ${entre("consent_date")}`, (r) => ({
+    fecha: String(r.consent_date),
+    fuente: "Consentimiento informado de atención psicosocial",
+    texto: partes(r.decision && `Decisión del representante: ${r.decision}`, r.reason && `Motivo: ${corto(r.reason, 200)}`),
+  }));
+  consulta("consentimiento círculo", `SELECT * FROM restorative_circle_consents WHERE case_file_id = ? AND ${entre("consent_date")}`, (r) => ({
+    fecha: String(r.consent_date),
+    fuente: "Consentimiento para círculo restaurativo",
+    texto: "Firmado por el representante legal.",
+  }));
+
   return out.sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
 
@@ -240,4 +368,41 @@ export function buildBimonthlyContext(caseId: string, institutionId: string, per
     if (incluidos < registros.length) lineas.push(`(Se omitieron ${registros.length - incluidos} registros más por extensión.)`);
   }
   return { texto: pseudonymize(lineas.join("\n"), caseEntities(caseFile, student)), rango, registros: registros.length };
+}
+
+export interface ResumenPeriodo {
+  periodo: string;
+  desde: string;
+  hasta: string;
+  registros: number;
+}
+
+/**
+ * Cuántos registros del caso hay en cada bimestre del año lectivo, en el orden del año
+ * lectivo de la institución. Sirve para elegir el periodo del informe.
+ */
+export function resumenPeriodosBimensuales(caseId: string, institutionId: string, schoolYearText: string): ResumenPeriodo[] {
+  const owned = db.prepare("SELECT 1 FROM case_files WHERE id = ? AND institution_id = ?").get(caseId, institutionId);
+  if (!owned) return [];
+  const mesInicio = mesInicioDeInstitucion(institutionId, schoolYearText);
+  const out: ResumenPeriodo[] = [];
+  for (const periodo of periodosEnOrdenDelAnio(mesInicio)) {
+    const rango = rangoDelPeriodo(periodo, schoolYearText, mesInicio);
+    if (!rango) continue;
+    out.push({ periodo, ...rango, registros: registrosDelPeriodo(caseId, rango).length });
+  }
+  return out;
+}
+
+/**
+ * Periodo sugerido para un informe nuevo: el bimestre más reciente (ya iniciado) que tiene
+ * registros del caso; si ninguno tiene, el bimestre en curso; si no, el primero del año.
+ */
+export function periodoSugerido(resumen: ResumenPeriodo[], hoyIso: string): string {
+  const hoy = hoyIso.slice(0, 10);
+  const iniciados = resumen.filter((r) => r.desde <= hoy);
+  const conRegistros = iniciados.filter((r) => r.registros > 0);
+  if (conRegistros.length > 0) return conRegistros[conRegistros.length - 1].periodo;
+  const enCurso = resumen.find((r) => r.desde <= hoy && hoy <= r.hasta);
+  return enCurso?.periodo || resumen[0]?.periodo || "";
 }

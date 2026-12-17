@@ -3,13 +3,14 @@
 import DualSignatureModal, { type DualSignatureData } from "@/components/DualSignatureModal";
 
 import { useState } from "react";
+import type { ResumenPeriodo } from "@/lib/bimonthlyContext";
 import { useFormState, useFormStatus } from "react-dom";
 import { useToastOnChange } from "@/components/Toast";
 import Link from "next/link";
 import { createBimonthlyReport, updateBimonthlyReport, type ActionState } from "../../../actions";
-import { generateBimonthlyMatrixSuggestions } from "../../ai-actions";
+import { generateBimonthlyMatrixSuggestions, getBimonthlyPeriodSummary } from "../../ai-actions";
 import type { BimonthlyReportRow, BimonthlyProcessItem } from "@/lib/types";
-import { BIMONTHLY_PERIODS, getDefaultBimonthlyProcesses, parseProcessesData, REGLAS_REDACCION_BIMENSUAL } from "@/lib/bimonthlyReport";
+import { BIMONTHLY_PERIODS, getEmptyBimonthlyProcesses, parseProcessesData, REGLAS_REDACCION_BIMENSUAL } from "@/lib/bimonthlyReport";
 import { currentSchoolYearText } from "@/lib/schoolYearText";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
@@ -37,6 +38,8 @@ export default function BimonthlyReportForm({
   defaultResponsibleName,
   defaultAuthorityName,
   report,
+  periodSummary = [],
+  defaultPeriod,
 }: {
   caseId: string;
   studentName: string;
@@ -48,6 +51,10 @@ export default function BimonthlyReportForm({
   defaultResponsibleName: string;
   defaultAuthorityName?: string;
   report?: BimonthlyReportRow;
+  /** Registros del caso por bimestre del año lectivo. */
+  periodSummary?: ResumenPeriodo[];
+  /** Periodo sugerido para un informe nuevo (el último con registros). */
+  defaultPeriod?: string;
 }) {
   const isEditing = Boolean(report);
   const actionFn = report
@@ -115,12 +122,23 @@ export default function BimonthlyReportForm({
     if (report && report.processes_data) {
       return parseProcessesData(report.processes_data);
     }
-    return getDefaultBimonthlyProcesses();
+    return getEmptyBimonthlyProcesses();
   });
 
   const [isDraftingAll, setIsDraftingAll] = useState(false);
   const [aiGlobalError, setAiGlobalError] = useState<string | null>(null);
   const [aiInfo, setAiInfo] = useState<string | null>(null);
+  const [periodo, setPeriodo] = useState<string>(report?.period_months || defaultPeriod || periodSummary[0]?.periodo || BIMONTHLY_PERIODS[0]);
+  const [resumen, setResumen] = useState<ResumenPeriodo[]>(periodSummary);
+  const opcionesPeriodo = resumen.length > 0 ? resumen.map((r) => r.periodo) : BIMONTHLY_PERIODS;
+  const registrosDelPeriodoElegido = resumen.find((r) => r.periodo === periodo);
+  const refrescarResumen = async (anio: string) => {
+    try {
+      setResumen(await getBimonthlyPeriodSummary(caseId, anio));
+    } catch {
+      /* se conserva el resumen anterior */
+    }
+  };
 
   /** Periodo y año lectivo elegidos en el formulario (la IA usa solo registros de ese periodo). */
   const leerPeriodo = () => ({
@@ -233,6 +251,7 @@ export default function BimonthlyReportForm({
               type="text"
               name="school_year_text"
               defaultValue={report?.school_year_text || schoolYearText || currentSchoolYearText()}
+              onBlur={(e) => refrescarResumen(e.target.value)}
               required
               className="input text-xs"
               placeholder={currentSchoolYearText()}
@@ -243,16 +262,28 @@ export default function BimonthlyReportForm({
             <label className="label text-xs">Período / Bimestre *</label>
             <select
               name="period_months"
-              defaultValue={report?.period_months || "Mayo - Junio"}
+              value={periodo}
+              onChange={(e) => setPeriodo(e.target.value)}
               className="select text-xs"
               required
             >
-              {BIMONTHLY_PERIODS.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
+              {!opcionesPeriodo.includes(periodo) && <option value={periodo}>{periodo}</option>}
+              {opcionesPeriodo.map((p) => {
+                const n = resumen.find((r) => r.periodo === p)?.registros;
+                return (
+                  <option key={p} value={p}>
+                    {n !== undefined ? `${p} — ${n} registro${n === 1 ? "" : "s"}` : p}
+                  </option>
+                );
+              })}
             </select>
+            {registrosDelPeriodoElegido && (
+              <p className={`text-[10px] mt-0.5 ${registrosDelPeriodoElegido.registros > 0 ? "text-emerald-700" : "text-amber-700"}`}>
+                {registrosDelPeriodoElegido.registros > 0
+                  ? `${registrosDelPeriodoElegido.registros} registro(s) del caso en este periodo.`
+                  : "Sin seguimientos registrados en este periodo."}
+              </p>
+            )}
           </div>
 
           <div>
@@ -305,7 +336,7 @@ export default function BimonthlyReportForm({
               2. Matriz de Seguimiento al Plan de Acompañamiento
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Los 8 procesos normativos vienen precargados. Puedes usar <strong>Dictar por voz 🎤</strong> o <strong>Ayuda de IA ✨</strong> en cada celda, o autocompletar la matriz entera.
+              Elija el periodo y pulse <strong>Completar matriz con IA</strong>: se redacta solo con los seguimientos, atenciones, entrevistas, derivaciones y actas del caso con fecha en ese periodo. También puede usar <strong>Dictar por voz 🎤</strong> o <strong>Ayuda de IA ✨</strong> en cada celda.
             </p>
             {aiInfo && (
               <p className="text-xs text-emerald-700 mt-1 font-medium bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded inline-block">
@@ -402,7 +433,7 @@ export default function BimonthlyReportForm({
                       value={p.executed_by}
                       onChange={(e) => updateProcess(idx, "executed_by", e.target.value)}
                       className="textarea text-xs text-slate-700 !py-1 w-full font-normal"
-                      placeholder="Detalle de instancias, profesionales y novedades..."
+                      placeholder="Pulse «Completar matriz con IA» para redactar con los registros del periodo, o escriba aquí las instancias y lo actuado."
                     />
                   </td>
                   <td className="p-2 border-r border-slate-100">

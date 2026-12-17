@@ -743,16 +743,18 @@ RESPUESTA: ÚNICAMENTE un objeto JSON, sin markdown, con esta forma exacta:
   if (jsonMatch) {
     try {
       const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+      // El formato del Ministerio usa viñetas «•», no numeración.
+      const vinetas = (t: string) => sanitizeAiText(t).replace(/^[ \t]*\d{1,2}[.)][ \t]+/gm, "• ");
       const fecha = (v: unknown) => {
         const t = typeof v === "string" ? v.trim() : "";
         return /^\d{2}\/\d{2}\/\d{4}$/.test(t) || /^en proceso$/i.test(t) ? t : "";
       };
       const suggestions: Record<string, SugerenciaProcesoBimensual> = {};
       for (const [id, v] of Object.entries(parsed)) {
-        if (typeof v === "string") suggestions[id] = { texto: sanitizeAiText(v), inicio: "", fin: "" };
+        if (typeof v === "string") suggestions[id] = { texto: vinetas(v), inicio: "", fin: "" };
         else if (v && typeof v === "object" && typeof (v as { texto?: unknown }).texto === "string") {
           const o = v as { texto: string; inicio?: unknown; fin?: unknown };
-          suggestions[id] = { texto: sanitizeAiText(o.texto), inicio: fecha(o.inicio), fin: fecha(o.fin) };
+          suggestions[id] = { texto: vinetas(o.texto), inicio: fecha(o.inicio), fin: fecha(o.fin) };
         }
       }
       if (Object.keys(suggestions).length > 0) return { suggestions };
