@@ -120,6 +120,7 @@ describe("plantillas Word 18D02", () => {
     "agenda_ovp", "agenda_derechos", "agenda_socioemocional", "agenda_promocion", "registro_ovp", "registro_derechos",
     "registro_docentes_socioemocional", "registro_docentes_promocion", "registro_estudiantes_promocion", "registro_familias", "registro_lineamientos",
     "constancia_ovp", "asesoramiento_autoridad", "proyecto_eje", "informe_proyecto", "seguimiento_nee", "ficha_estudiantil",
+    "verificables_horas",
   ];
   /** Texto del cuerpo, encabezados y pies. */
   const textoCompleto = (buf: Buffer) => {

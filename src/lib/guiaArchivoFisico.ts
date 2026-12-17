@@ -153,6 +153,7 @@ export type DocumentoGuia =
   | "seguimiento_plan_accion"
   | "plan_estrategico_bianual"
   | "horas_complementarias"
+  | "verificables_horas"
   | "asesoramiento_autoridad"
   | "constancia_ovp"
   | "reporte_juntas"
@@ -223,6 +224,8 @@ export const GUIA_DOCUMENTOS: Record<DocumentoGuia, GuiaDocumento> = {
     notas: ["Imprímala en cada corte trimestral y archívela junto al acta de evaluación de ese trimestre.", "«Estado» y «% de avance» salen de los insumos del plan con evidencia cargada en SADEX; si una acción no tiene insumos registrados, quedan en blanco para que los complete.", "«Fecha ejecutada» se llena a mano: SADEX no la deduce."] },
   horas_complementarias: { titulo: "Planificación de horas complementarias", estandar: "", carpeta: ["Gestión del DECE", "Horas complementarias", "Año lectivo"], tipo: "estandar", firmas: ["Revisado por (Coordinación DECE)", "Aprobado por (Rectorado)", "Recibido por (Inspección General)"], confidencial: false,
     notas: ["Una planificación por profesional y por mes, con las tres firmas que pide el formato antes de iniciar el mes.", "Guarde junto a cada planificación los verificables anotados día por día (capturas, oficios, certificados, registro biométrico).", "Este formato no es evidencia de un estándar de la Matriz: la carpeta indicada es una sugerencia."] },
+  verificables_horas: { titulo: "Informe de verificables de horas complementarias", estandar: "", carpeta: ["Gestión del DECE", "Horas complementarias", "Año lectivo"], tipo: "estandar", firmas: ["Profesional DECE (firma del DECE)", "Aprobado", "Recibido"], confidencial: false,
+    notas: ["Archívelo junto a la planificación del mismo mes, en orden de semanas.", "Cada anexo se imprime o se pega en su espacio del informe, con la fecha que indica; las observaciones deben decir dónde reposa cada verificable.", "Como en el ejemplo del formato, si algo no se cumplió como se planificó, anótelo en observaciones con lo que se hizo en su lugar y su verificable.", "Este formato no es evidencia de un estándar de la Matriz: la carpeta indicada es una sugerencia."] },
   plan_estrategico_bianual: { titulo: "Plan Estratégico Bianual del DECE", estandar: "E.D1.C3.DE5.", tipo: "estandar", firmas: ["Quienes lo elaboran (equipo DECE)", "Quien lo revisa", "Quien lo aprueba"], confidencial: false,
     notas: ["Uno por período bianual; consérvelo hasta el cierre del período junto a los planes de acción anuales que se derivan de él.", "El formato del distrito trae tres ejes de acción; si el plan de SADEX incluye «Atención psicosocial», se agrega como un eje más al final."] },
   // Actividades (fase 2): agenda + registro de asistencia de cada actividad, juntos, en la carpeta del estándar.

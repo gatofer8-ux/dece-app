@@ -55,7 +55,8 @@ export type Plantilla18d02 =
   | "constancia_ovp"
   | "asesoramiento_autoridad"
   | "proyecto_eje"
-  | "informe_proyecto";
+  | "informe_proyecto"
+  | "verificables_horas";
 
 /** ¿La institución pertenece al distrito 18D02 (usa los formatos de Estándares de Calidad)? */
 export function usaFormatos18d02(institutionId: string | null | undefined): boolean {

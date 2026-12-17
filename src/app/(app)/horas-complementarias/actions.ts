@@ -9,6 +9,7 @@ import { logAudit } from "@/lib/audit";
 import { usaFormatos18d02 } from "@/lib/formatos18d02";
 import {
   MAX_ACCIONES_DIA,
+  MAX_ANEXOS_DIA,
   MES_VALIDO,
   diasHabilesDelMes,
   profesionalesDece,
@@ -93,8 +94,14 @@ export async function guardarHorasComplementarias(formData: FormData) {
       lugar: str(formData, `${p}lugar`) || "",
       presencial: formData.get(`${p}presencial`) === "1",
       acciones,
+      // Cumplimiento (informe de verificables)
+      almuerzo: str(formData, `${p}almuerzo`) || "",
+      tiempo: (str(formData, `${p}tiempo`) || "").replace(/\D/g, "").slice(0, 4),
+      observacion: str(formData, `${p}obs`) || "",
+      anexos: Array.from({ length: MAX_ANEXOS_DIA }, (_, j) => str(formData, `${p}anexo${j}`) || "").filter(Boolean),
     };
-    if (dia.ingreso || dia.salida || dia.complementaria || dia.lugar || dia.presencial || acciones.length) dias.push(dia);
+    const cumplimiento = dia.almuerzo || dia.tiempo || dia.observacion || dia.anexos?.length;
+    if (dia.ingreso || dia.salida || dia.complementaria || dia.lugar || dia.presencial || acciones.length || cumplimiento) dias.push(dia);
   });
 
   db.prepare(

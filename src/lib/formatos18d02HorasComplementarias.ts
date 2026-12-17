@@ -25,6 +25,15 @@ export interface DiaHoras {
   /** Día de jornada presencial sin horas complementarias (se escribe como en el ejemplo del formato). */
   presencial?: boolean;
   acciones: AccionHora[];
+  /* Cumplimiento (informe de verificables del distrito). */
+  /** Hora de almuerzo, p. ej. «13H00 - 13H30». */
+  almuerzo?: string;
+  /** Tiempo de ejecución en minutos, como lo escribe el formato («120»). */
+  tiempo?: string;
+  /** Observaciones del cumplimiento de verificables. */
+  observacion?: string;
+  /** Anexos que sustentan el día (descripción); se numeran en el informe. */
+  anexos?: string[];
 }
 
 export interface HorasComplementariasRow {
@@ -48,6 +57,7 @@ export interface HorasComplementariasRow {
 }
 
 export const MAX_ACCIONES_DIA = 3;
+export const MAX_ANEXOS_DIA = 3;
 
 /** Profesionales DECE activos de la institución. */
 export function profesionalesDece(institutionId: string) {
@@ -148,6 +158,10 @@ export function parseDiasHoras(raw: string | null | undefined): DiaHoras[] {
         complementaria: s(d.complementaria),
         lugar: s(d.lugar),
         presencial: Boolean(d.presencial),
+        almuerzo: s(d.almuerzo),
+        tiempo: s(d.tiempo),
+        observacion: s(d.observacion),
+        anexos: (Array.isArray(d.anexos) ? d.anexos : []).map(s).filter(Boolean),
         acciones: (Array.isArray(d.acciones) ? d.acciones : [])
           .map((a: Partial<AccionHora>) => ({ funcion: s(a?.funcion), accion: s(a?.accion), verificable: s(a?.verificable) }))
           .filter((a: AccionHora) => a.funcion || a.accion || a.verificable),
@@ -238,4 +252,92 @@ export function generarHorasComplementarias18d02(plan: HorasComplementariasRow, 
   wb = wb.replace(/(_xlnm\.Print_Area"[^>]*>[^<]*\$I\$)(\d+)/, (m, a, n) => `${a}${Number(n) + delta}`);
   zip.file("xl/workbook.xml", wb);
   return generarXlsx(zip);
+}
+
+/* ─────────────── Informe de verificables (cumplimiento de las horas) ─────────────── */
+
+/** Minutos de una franja «13H30 - 15H30» (también «13:30-15:30»); null si no se puede leer. */
+export function minutosDeFranja(franja: string | null | undefined): number | null {
+  const m = s(franja).match(/^(\d{1,2})\s*[hH:]\s*(\d{2})\s*[-–a]+\s*(\d{1,2})\s*[hH:]\s*(\d{2})$/);
+  if (!m) return null;
+  const [h1, m1, h2, m2] = m.slice(1).map(Number);
+  if (h1 > 23 || h2 > 23 || m1 > 59 || m2 > 59) return null;
+  const min = h2 * 60 + m2 - (h1 * 60 + m1);
+  return min > 0 ? min : null;
+}
+
+/** «01 de septiembre, 2026», como escribe la fecha el informe de verificables. */
+export function fechaVerificables(iso: string): string {
+  const d = fechaUTC(iso);
+  return `${String(d.getUTCDate()).padStart(2, "0")} de ${MESES[d.getUTCMonth()]}, ${d.getUTCFullYear()}`;
+}
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const dmy = (iso: string) => iso.split("-").reverse().join("/");
+
+export interface DatosVerificables {
+  circuito?: string | null;
+  /** Ciudad de la institución (cantón), para «AMBATO, 07 de septiembre del 2026». */
+  ciudad?: string | null;
+  profesional: { nombre: string; cargo?: string | null };
+  /** Semana del mes (1, 2, …); sin semana, el informe es del mes completo. */
+  semana?: number | null;
+  /** Fecha de entrega AAAA-MM-DD. */
+  entrega: string;
+}
+
+/** Datos para la plantilla «verificables_horas» (informe del cumplimiento de la planificación). */
+export function datosVerificables18d02(plan: HorasComplementariasRow, datos: DatosVerificables) {
+  const dias = new Map(parseDiasHoras(plan.days_json).map((d) => [d.fecha, d]));
+  const todas = semanasDelMes(plan.month);
+  const elegidas = datos.semana ? todas.map((sem, i) => ({ sem, n: i + 1 })).filter((x) => x.n === datos.semana) : todas.map((sem, i) => ({ sem, n: i + 1 }));
+
+  const anexos: { titulo: string; fecha: string }[] = [];
+  const semanas = elegidas.map(({ sem, n }) => ({
+    titulo: `SEMANA ${n}`,
+    dias: sem.map((fecha) => {
+      const d = dias.get(fecha);
+      const c = columnasDia(d, fecha, plan);
+      for (const a of d?.anexos || []) anexos.push({ titulo: `Anexo ${anexos.length + 1}: ${a}`, fecha: dmy(fecha) });
+      return {
+        dia: c.A,
+        fecha: fechaVerificables(fecha),
+        almuerzo: s(d?.almuerzo),
+        complementarias: c.E,
+        funcion: c.F,
+        accion: c.G,
+        verificable: c.H,
+        lugar: c.I,
+        tiempo: s(d?.tiempo),
+        observaciones: s(d?.observacion),
+      };
+    }),
+  }));
+
+  const fechasPeriodo = elegidas.flatMap((x) => x.sem);
+  const periodo =
+    datos.semana && fechasPeriodo.length
+      ? `Del ${fechasPeriodo[0].slice(8)} al ${fechasPeriodo[fechasPeriodo.length - 1].slice(8)} de ${mesLargo(plan.month)}`
+      : periodoTexto(plan.month);
+
+  const conCargo = (nombre: string | null | undefined, cargo: string | null | undefined) => [s(nombre), s(cargo)].filter(Boolean).join("\n");
+  let lugarFecha = "";
+  if (ISO.test(datos.entrega)) {
+    const d = fechaUTC(datos.entrega);
+    const fecha = `${String(d.getUTCDate()).padStart(2, "0")} de ${MESES[d.getUTCMonth()]} del ${d.getUTCFullYear()}`;
+    lugarFecha = s(datos.ciudad) ? `${s(datos.ciudad).toUpperCase()}, ${fecha}` : fecha;
+  }
+
+  return {
+    distrito_circuito: `Distrito 18D02${s(datos.circuito) ? ` / ${s(datos.circuito)}` : ""}`,
+    periodo,
+    dece: `${s(datos.profesional.nombre)}${s(datos.profesional.cargo) ? ` — ${s(datos.profesional.cargo)}` : ""}`,
+    semanas,
+    firma_dece: conCargo(datos.profesional.nombre, datos.profesional.cargo),
+    firma_aprobado: conCargo(plan.approved_by_name, plan.approved_by_role),
+    firma_recibido: conCargo(plan.received_by_name, plan.received_by_role),
+    lugar_fecha_entrega: lugarFecha,
+    hayAnexos: anexos.length > 0,
+    anexos,
+  };
 }
