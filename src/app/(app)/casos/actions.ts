@@ -1934,58 +1934,59 @@ export async function createBimonthlyReport(
   const approvedByName = str(formData, "approved_by_name") || null;
   const approvedByRole = str(formData, "approved_by_role") || "Profesional de apoyo DECE Distrital";
 
-  const assigned = assignNextReportNumber({
-    institutionId,
-    userId: session.user.id,
-    userName: session.user.name,
-    schoolYearText: schoolYearText,
-    reportType: "BIMENSUAL",
-    recordId: id,
-    caseFileId: caseId,
-  });
-  const reportNumber = assigned.reportNumber;
-
   try {
     const signaturesJson = str(formData, "signatures_json");
     const signatureType = str(formData, "signature_type") || "DIGITAL";
     const physicalFileRef = str(formData, "physical_file_ref");
     const physicalEvidenceUrl = str(formData, "physical_evidence_url");
 
-    db.prepare(
-      `INSERT INTO bimonthly_reports (
-        id, case_file_id, institution_id, report_number, school_year_text, period_months,
-        institution_name, amie_code, victim_initials, processes_data,
-        elaborated_by_name, elaborated_by_role, reviewed_by_name, reviewed_by_role,
-        approved_by_name, approved_by_role, signatures_json, signature_type, physical_file_ref, physical_evidence_url, created_by
-      ) VALUES (
-        @id, @case_file_id, @institution_id, @report_number, @school_year_text, @period_months,
-        @institution_name, @amie_code, @victim_initials, @processes_data,
-        @elaborated_by_name, @elaborated_by_role, @reviewed_by_name, @reviewed_by_role,
-        @approved_by_name, @approved_by_role, @signatures_json, @signature_type, @physical_file_ref, @physical_evidence_url, @created_by
-      )`
-    ).run({
-      id,
-      case_file_id: caseId,
-      institution_id: institutionId,
-      report_number: reportNumber,
-      schoolYearText: schoolYearText,
-      period_months: periodMonths,
-      institution_name: institutionName,
-      amie_code: amieCode,
-      victim_initials: victimInitials,
-      processes_data: processesData,
-      elaborated_by_name: elaboratedByName,
-      elaborated_by_role: elaboratedByRole,
-      reviewed_by_name: reviewedByName,
-      reviewed_by_role: reviewedByRole,
-      approved_by_name: approvedByName,
-      approved_by_role: approvedByRole,
-      signatures_json: signaturesJson,
-      signature_type: signatureType,
-      physical_file_ref: physicalFileRef,
-      physical_evidence_url: physicalEvidenceUrl,
-      created_by: session.user.id,
-    });
+    // El número y el informe se guardan juntos: si el INSERT falla, el número no se consume.
+    db.transaction(() => {
+      const { reportNumber } = assignNextReportNumber({
+        institutionId,
+        userId: session.user.id,
+        userName: session.user.name,
+        schoolYearText: schoolYearText,
+        reportType: "BIMENSUAL",
+        recordId: id,
+        caseFileId: caseId,
+      });
+      db.prepare(
+        `INSERT INTO bimonthly_reports (
+          id, case_file_id, institution_id, report_number, school_year_text, period_months,
+          institution_name, amie_code, victim_initials, processes_data,
+          elaborated_by_name, elaborated_by_role, reviewed_by_name, reviewed_by_role,
+          approved_by_name, approved_by_role, signatures_json, signature_type, physical_file_ref, physical_evidence_url, created_by
+        ) VALUES (
+          @id, @case_file_id, @institution_id, @report_number, @school_year_text, @period_months,
+          @institution_name, @amie_code, @victim_initials, @processes_data,
+          @elaborated_by_name, @elaborated_by_role, @reviewed_by_name, @reviewed_by_role,
+          @approved_by_name, @approved_by_role, @signatures_json, @signature_type, @physical_file_ref, @physical_evidence_url, @created_by
+        )`
+      ).run({
+        id,
+        case_file_id: caseId,
+        institution_id: institutionId,
+        report_number: reportNumber,
+        school_year_text: schoolYearText,
+        period_months: periodMonths,
+        institution_name: institutionName,
+        amie_code: amieCode,
+        victim_initials: victimInitials,
+        processes_data: processesData,
+        elaborated_by_name: elaboratedByName,
+        elaborated_by_role: elaboratedByRole,
+        reviewed_by_name: reviewedByName,
+        reviewed_by_role: reviewedByRole,
+        approved_by_name: approvedByName,
+        approved_by_role: approvedByRole,
+        signatures_json: signaturesJson,
+        signature_type: signatureType,
+        physical_file_ref: physicalFileRef,
+        physical_evidence_url: physicalEvidenceUrl,
+        created_by: session.user.id,
+      });
+    })();
 
     db.prepare(
       `INSERT INTO case_actions (id, case_file_id, author_id, type, description) VALUES (?, ?, ?, 'Informe bimensual', ?)`
@@ -2715,16 +2716,8 @@ export async function createCaseClosureReport(caseId: string, _prev: ActionState
   const schoolYearText = str(formData, "school_year_text") || activeYear?.name || currentSchoolYearSpaced();
   const reportDate = str(formData, "report_date") || new Date().toISOString().split("T")[0];
 
-  const assigned = assignNextReportNumber({
-    institutionId,
-    userId: session.user.id,
-    userName: session.user.name,
-    schoolYearText: schoolYearText,
-    reportType: "CIERRE",
-    recordId: reportId,
-    caseFileId: caseId,
-  });
-  const reportNumber = assigned.reportNumber;
+  // El número se asigna junto con el INSERT (ver más abajo): si este falla, no se consume.
+  let reportNumber = "";
   const closureType = (str(formData, "closure_type") || "FINALIZACION_ANO_LECTIVO") as any;
 
   const deceName = str(formData, "dece_name") || session.user.name || "Profesional DECE";
@@ -2779,95 +2772,114 @@ export async function createCaseClosureReport(caseId: string, _prev: ActionState
   const approvedDate = str(formData, "approved_date") || reportDate;
 
   const annexesNotes = str(formData, "annexes_notes") || null;
+  const signaturesJson = str(formData, "signatures_json");
+  const signatureType = str(formData, "signature_type") || "DIGITAL";
+  const physicalFileRef = str(formData, "physical_file_ref");
+  const physicalEvidenceUrl = str(formData, "physical_evidence_url");
 
   try {
-    db.prepare(
-      `INSERT INTO case_closure_reports (
-        id, case_file_id, institution_id, school_year_id, school_year_text,
-        report_date, report_number, closure_type,
-        dece_user_id, dece_name, dece_role, dece_phone_ext, dece_email,
-        authority_name, authority_role, authority_phone_ext, authority_email,
-        topic, closure_reasons, legal_framework, scope, objective,
-        student_name, student_id_num, student_age, student_birth_date,
-        student_grade, student_parallel, student_section, student_address, student_address_ref,
-        rep_name, rep_id_num, rep_phone,
-        activities_counseling, activities_prevention, activities_psychosocial, activities_inclusion,
-        bimonthly_summary_json, methodology, conclusions, recommendations,
-        elaborated_by_name, elaborated_by_role, elaborated_date,
-        reviewed_by_name, reviewed_by_role, reviewed_date,
-        approved_by_name, approved_by_role, approved_date,
-        annexes_notes, signatures_json, signature_type, physical_file_ref, physical_evidence_url, created_by
-      ) VALUES (
-        @id, @case_file_id, @institution_id, @school_year_id, @school_year_text,
-        @report_date, @report_number, @closure_type,
-        @dece_user_id, @dece_name, @dece_role, @dece_phone_ext, @dece_email,
-        @authority_name, @authority_role, @authority_phone_ext, @authority_email,
-        @topic, @closure_reasons, @legal_framework, @scope, @objective,
-        @student_name, @student_id_num, @student_age, @student_birth_date,
-        @student_grade, @student_parallel, @student_section, @student_address, @student_address_ref,
-        @rep_name, @rep_id_num, @rep_phone,
-        @activities_counseling, @activities_prevention, @activities_psychosocial, @activities_inclusion,
-        @bimonthly_summary_json, @methodology, @conclusions, @recommendations,
-        @elaborated_by_name, @elaborated_by_role, @elaborated_date,
-        @reviewed_by_name, @reviewed_by_role, @reviewed_date,
-        @approved_by_name, @approved_by_role, @approved_date,
-        @annexes_notes, @signatures_json, @signature_type, @physical_file_ref, @physical_evidence_url, @created_by
-      )`
-    ).run({
-      id: reportId,
-      case_file_id: caseId,
-      institution_id: institutionId,
-      school_year_id: activeYear?.id || null,
-      school_year_text: schoolYearText,
-      report_date: reportDate,
-      report_number: reportNumber,
-      closure_type: closureType,
-      dece_user_id: session.user.id,
-      dece_name: deceName,
-      dece_role: deceRole,
-      dece_phone_ext: decePhoneExt,
-      dece_email: deceEmail,
-      authority_name: authorityName,
-      authority_role: authorityRole,
-      authority_phone_ext: authorityPhoneExt,
-      authority_email: authorityEmail,
-      topic,
-      closure_reasons: closureReasons,
-      legal_framework: legalFramework,
-      scope,
-      objective,
-      student_name: studentName,
-      student_id_num: studentIdNum,
-      student_age: studentAge,
-      student_birth_date: studentBirthDate,
-      student_grade: studentGrade,
-      student_parallel: studentParallel,
-      student_section: studentSection,
-      student_address: studentAddress,
-      student_address_ref: studentAddressRef,
-      rep_name: repName,
-      rep_id_num: repIdNum,
-      rep_phone: repPhone,
-      activities_counseling: activitiesCounseling,
-      activities_prevention: activitiesPrevention,
-      activities_psychosocial: activitiesPsychosocial,
-      activities_inclusion: activitiesInclusion,
-      bimonthly_summary_json: bimonthlySummaryJson,
-      methodology,
-      conclusions,
-      recommendations,
-      elaborated_by_name: elaboratedByName,
-      elaborated_by_role: elaboratedByRole,
-      elaborated_date: elaboratedDate,
-      reviewed_by_name: reviewedByName,
-      reviewed_by_role: reviewedByRole,
-      reviewed_date: reviewedDate,
-      approved_by_name: approvedByName,
-      approved_by_role: approvedByRole,
-      approved_date: approvedDate,
-      annexes_notes: annexesNotes,
-      created_by: session.user.id,
-    });
+    db.transaction(() => {
+      reportNumber = assignNextReportNumber({
+        institutionId,
+        userId: session.user.id,
+        userName: session.user.name,
+        schoolYearText: schoolYearText,
+        reportType: "CIERRE",
+        recordId: reportId,
+        caseFileId: caseId,
+      }).reportNumber;
+      db.prepare(
+        `INSERT INTO case_closure_reports (
+          id, case_file_id, institution_id, school_year_id, school_year_text,
+          report_date, report_number, closure_type,
+          dece_user_id, dece_name, dece_role, dece_phone_ext, dece_email,
+          authority_name, authority_role, authority_phone_ext, authority_email,
+          topic, closure_reasons, legal_framework, scope, objective,
+          student_name, student_id_num, student_age, student_birth_date,
+          student_grade, student_parallel, student_section, student_address, student_address_ref,
+          rep_name, rep_id_num, rep_phone,
+          activities_counseling, activities_prevention, activities_psychosocial, activities_inclusion,
+          bimonthly_summary_json, methodology, conclusions, recommendations,
+          elaborated_by_name, elaborated_by_role, elaborated_date,
+          reviewed_by_name, reviewed_by_role, reviewed_date,
+          approved_by_name, approved_by_role, approved_date,
+          annexes_notes, signatures_json, signature_type, physical_file_ref, physical_evidence_url, created_by
+        ) VALUES (
+          @id, @case_file_id, @institution_id, @school_year_id, @school_year_text,
+          @report_date, @report_number, @closure_type,
+          @dece_user_id, @dece_name, @dece_role, @dece_phone_ext, @dece_email,
+          @authority_name, @authority_role, @authority_phone_ext, @authority_email,
+          @topic, @closure_reasons, @legal_framework, @scope, @objective,
+          @student_name, @student_id_num, @student_age, @student_birth_date,
+          @student_grade, @student_parallel, @student_section, @student_address, @student_address_ref,
+          @rep_name, @rep_id_num, @rep_phone,
+          @activities_counseling, @activities_prevention, @activities_psychosocial, @activities_inclusion,
+          @bimonthly_summary_json, @methodology, @conclusions, @recommendations,
+          @elaborated_by_name, @elaborated_by_role, @elaborated_date,
+          @reviewed_by_name, @reviewed_by_role, @reviewed_date,
+          @approved_by_name, @approved_by_role, @approved_date,
+          @annexes_notes, @signatures_json, @signature_type, @physical_file_ref, @physical_evidence_url, @created_by
+        )`
+      ).run({
+        id: reportId,
+        case_file_id: caseId,
+        institution_id: institutionId,
+        school_year_id: activeYear?.id || null,
+        school_year_text: schoolYearText,
+        report_date: reportDate,
+        report_number: reportNumber,
+        closure_type: closureType,
+        dece_user_id: session.user.id,
+        dece_name: deceName,
+        dece_role: deceRole,
+        dece_phone_ext: decePhoneExt,
+        dece_email: deceEmail,
+        authority_name: authorityName,
+        authority_role: authorityRole,
+        authority_phone_ext: authorityPhoneExt,
+        authority_email: authorityEmail,
+        topic,
+        closure_reasons: closureReasons,
+        legal_framework: legalFramework,
+        scope,
+        objective,
+        student_name: studentName,
+        student_id_num: studentIdNum,
+        student_age: studentAge,
+        student_birth_date: studentBirthDate,
+        student_grade: studentGrade,
+        student_parallel: studentParallel,
+        student_section: studentSection,
+        student_address: studentAddress,
+        student_address_ref: studentAddressRef,
+        rep_name: repName,
+        rep_id_num: repIdNum,
+        rep_phone: repPhone,
+        activities_counseling: activitiesCounseling,
+        activities_prevention: activitiesPrevention,
+        activities_psychosocial: activitiesPsychosocial,
+        activities_inclusion: activitiesInclusion,
+        bimonthly_summary_json: bimonthlySummaryJson,
+        methodology,
+        conclusions,
+        recommendations,
+        elaborated_by_name: elaboratedByName,
+        elaborated_by_role: elaboratedByRole,
+        elaborated_date: elaboratedDate,
+        reviewed_by_name: reviewedByName,
+        reviewed_by_role: reviewedByRole,
+        reviewed_date: reviewedDate,
+        approved_by_name: approvedByName,
+        approved_by_role: approvedByRole,
+        approved_date: approvedDate,
+        annexes_notes: annexesNotes,
+        signatures_json: signaturesJson,
+        signature_type: signatureType,
+        physical_file_ref: physicalFileRef,
+        physical_evidence_url: physicalEvidenceUrl,
+        created_by: session.user.id,
+      });
+    })();
 
     logAudit({
       userId: session.user.id,

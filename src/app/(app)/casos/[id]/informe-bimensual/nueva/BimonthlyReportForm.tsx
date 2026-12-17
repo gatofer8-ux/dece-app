@@ -9,7 +9,7 @@ import Link from "next/link";
 import { createBimonthlyReport, updateBimonthlyReport, type ActionState } from "../../../actions";
 import { generateBimonthlyMatrixSuggestions } from "../../ai-actions";
 import type { BimonthlyReportRow, BimonthlyProcessItem } from "@/lib/types";
-import { BIMONTHLY_PERIODS, getDefaultBimonthlyProcesses, parseProcessesData } from "@/lib/bimonthlyReport";
+import { BIMONTHLY_PERIODS, getDefaultBimonthlyProcesses, parseProcessesData, REGLAS_REDACCION_BIMENSUAL } from "@/lib/bimonthlyReport";
 import { currentSchoolYearText } from "@/lib/schoolYearText";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
@@ -363,6 +363,9 @@ export default function BimonthlyReportForm({
                           targetId={`bimonthly-exec-${idx}`}
                           caseId={caseId}
                           fieldLabel={`Informe Bimensual de Violencia Sexual - Seguimiento estructurado por actores y entidades para: ${p.process_name}`}
+                          documentType="Seguimiento al Plan de Acompañamiento Institucional (informe bimensual, formato del Ministerio)"
+                          sectionPurpose={`Columna «¿Quiénes ejecutarán?» del proceso «${p.process_name}»: instancias que ejecutan el acompañamiento y lo actuado o informado en el periodo.`}
+                          institutionalRules={REGLAS_REDACCION_BIMENSUAL}
                           onResult={(val) => updateProcess(idx, "executed_by", val)}
                           compact
                         />
