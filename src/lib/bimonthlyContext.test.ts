@@ -84,3 +84,49 @@ describe("contexto general del caso para la IA", () => {
     expect(texto).toContain("DERIVACIONES DEL CASO");
   });
 });
+
+describe("elección del periodo del informe", () => {
+  it("ordena los bimestres según el inicio del año lectivo y cuenta los registros de cada uno", () => {
+    const r = mod.resumenPeriodosBimensuales(CASO, INST, "2026-2027");
+    expect(r.map((x) => x.periodo)[0]).toBe("Septiembre - Octubre");
+    expect(r.find((x) => x.periodo === "Septiembre - Octubre")?.registros).toBe(3);
+    expect(r.find((x) => x.periodo === "Mayo - Junio")?.desde).toBe("2027-05-01");
+    expect(mod.resumenPeriodosBimensuales(CASO, "otra-inst", "2026-2027")).toEqual([]);
+  });
+
+  it("sugiere el último bimestre ya iniciado con registros, no «Mayo - Junio» por defecto", () => {
+    const r = mod.resumenPeriodosBimensuales(CASO, INST, "2026-2027");
+    // Hay un registro el 01/11/2026: el último bimestre con registros es Noviembre - Diciembre.
+    expect(mod.periodoSugerido(r, "2026-12-17")).toBe("Noviembre - Diciembre");
+    expect(mod.periodoSugerido(r, "2026-10-20")).toBe("Septiembre - Octubre");
+    // Mayo - Junio de 2027 aún no empieza: nunca se sugiere.
+    expect(mod.periodoSugerido(r, "2027-01-10")).toBe("Noviembre - Diciembre");
+    // Sin registros: el bimestre en curso.
+    const vacio = r.map((x) => ({ ...x, registros: 0 }));
+    expect(mod.periodoSugerido(vacio, "2027-01-10")).toBe("Enero - Febrero");
+  });
+
+  it("un informe nuevo empieza con la matriz sin texto de plantilla", async () => {
+    const { getEmptyBimonthlyProcesses } = await import("./bimonthlyReport");
+    const m = getEmptyBimonthlyProcesses();
+    expect(m).toHaveLength(8);
+    expect(m.every((p) => p.executed_by === "" && p.process_name.length > 0)).toBe(true);
+  });
+});
+
+describe("todas las fuentes de documentos del caso", () => {
+  it("consulta cada tipo de documento sin errores (ninguna fuente se omite en silencio)", async () => {
+    const { logger } = await import("./logger");
+    const espia = vi.spyOn(logger, "warn");
+    mod.registrosDelPeriodo(CASO, { desde: "2026-09-01", hasta: "2026-10-31" });
+    expect(espia.mock.calls.map((c) => String(c[1]))).toEqual([]);
+    espia.mockRestore();
+  });
+
+  it("incluye documentos de otros módulos dentro del periodo (asesoría, oficios, esquelas)", () => {
+    db.prepare("INSERT INTO case_advisory_logs (id, case_file_id, institution_id, professional_id, tutor_name, log_date, difficulty_detected, advice_given) VALUES ('adv-1', ?, ?, 'u-bim', 'Docente Ficticio', '2026-10-05', 'Baja atención en clase', 'ASESORIA AL TUTOR EN EL PERIODO')").run(CASO, INST);
+    const r = mod.buildBimonthlyContext(CASO, INST, "Septiembre - Octubre", "2026-2027");
+    expect(r.texto).toContain("ASESORIA AL TUTOR EN EL PERIODO");
+    expect(r.texto).toContain("05/10/2026");
+  });
+});

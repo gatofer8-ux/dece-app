@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui";
 import type { CaseFileRow, StudentRow, BimonthlyReportRow } from "@/lib/types";
 import { getCaseDocumentDefaults } from "@/lib/caseDocumentDefaults";
 import BimonthlyReportForm from "../../nueva/BimonthlyReportForm";
+import { resumenPeriodosBimensuales } from "@/lib/bimonthlyContext";
 
 export default async function EditarInformeBimensualPage({
   params,
@@ -25,6 +26,7 @@ export default async function EditarInformeBimensualPage({
 
   const student = db.prepare("SELECT * FROM students WHERE id = ?").get(caseFile.student_id) as StudentRow;
   const defaults = getCaseDocumentDefaults(caseFile.id, session, institutionId);
+  const resumen = resumenPeriodosBimensuales(caseFile.id, institutionId, report.school_year_text || "");
 
   return (
     <div className="space-y-6">
@@ -34,6 +36,7 @@ export default async function EditarInformeBimensualPage({
       />
       <BimonthlyReportForm
         caseId={caseFile.id}
+        periodSummary={resumen}
         studentName={student?.full_name || ""}
         victimInitials={report.victim_initials}
         institutionName={report.institution_name}

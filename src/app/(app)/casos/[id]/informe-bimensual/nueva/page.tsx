@@ -8,6 +8,7 @@ import { getCaseDocumentDefaults } from "@/lib/caseDocumentDefaults";
 import { currentSchoolYearText } from "@/lib/schoolYearText";
 import { previewNextReportNumber } from "@/lib/reportNumbering";
 import BimonthlyReportForm from "./BimonthlyReportForm";
+import { resumenPeriodosBimensuales, periodoSugerido } from "@/lib/bimonthlyContext";
 
 export default async function NuevoInformeBimensualPage({ params }: { params: { id: string } }) {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -33,6 +34,9 @@ export default async function NuevoInformeBimensualPage({ params }: { params: { 
   });
 
   const initials = getStudentInitials(student.full_name);
+  // Registros del caso por bimestre: el periodo por defecto es el último con registros.
+  const resumen = resumenPeriodosBimensuales(caseFile.id, institutionId, schoolYearText);
+  const periodoPorDefecto = periodoSugerido(resumen, new Date().toISOString());
 
   return (
     <div className="space-y-6">
@@ -47,6 +51,8 @@ export default async function NuevoInformeBimensualPage({ params }: { params: { 
         institutionName={institution?.name || ""}
         amieCode={institution?.amie_code || ""}
         schoolYearText={schoolYearText}
+        periodSummary={resumen}
+        defaultPeriod={periodoPorDefecto}
         defaultReportNumber={preview.reportNumber}
         defaultResponsibleName={defaults?.deceProfessional.fullName || session.user.name || ""}
       />
