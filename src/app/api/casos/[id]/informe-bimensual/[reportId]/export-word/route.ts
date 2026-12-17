@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
-import { generateBimonthlyReportDocx } from "@/lib/docxExport";
+import { generateBimonthlyReportDocx } from "@/lib/bimonthlyReportDocx";
 import type { BimonthlyReportRow, StudentRow, CaseFileRow } from "@/lib/types";
 import { nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
 import { datosSeguimientoBimensual18d02 } from "@/lib/formatos18d02Proteccion";

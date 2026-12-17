@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import { pseudonymize } from "./aiPrivacy";
 import { REPRESENTATIVE_AWARENESS_NOTE } from "./interviewDefaults";
+import { REGLAS_REDACCION_BIMENSUAL } from "./bimonthlyReport";
 import {
   DECE_QUALITY_STANDARDS,
   PREVENTION_AXIS_THEMES,
@@ -461,7 +462,8 @@ export async function draftText(opts: {
       "  - Representante Legal (Acompañamiento escolar en el hogar)\n" +
       "• Para Acciones preventivas con la comunidad educativa:\n" +
       "  - DECE (Campañas como 'Mi cuerpo se cuida y se respeta', convivencia armónica, prevención de acoso escolar)\n" +
-      "Usa viñetas (•) con saltos de línea físicos para separar cada actor o entidad.\n"
+      "Usa viñetas (•) con saltos de línea físicos para separar cada actor o entidad.\n" +
+      REGLAS_REDACCION_BIMENSUAL.map((r) => `- ${r}\n`).join("")
     : "";
 
   const isReferralActions =
@@ -740,6 +742,11 @@ La redacción de cada proceso DEBE estructurarse desglosando obligatoriamente po
   - Prevención de violencia escolar (Acoso escolar - Bullying)
   - Prevención de consumo de alcohol y otras sustancias
   - Convivencia armónica y normas de conducta
+
+ESTILO DE REDACCIÓN (formato actualizado del Ministerio):
+${REGLAS_REDACCION_BIMENSUAL.map((r, i) => `${i + 1}. ${r}`).join("\n")}
+
+La estructura anterior es una guía de qué actores considerar: incluye solo lo que respalde el contexto del caso y usa [COMPLETAR] donde falte información.
 
 REGLAS ESTRICTAS:
 1. Lenguaje técnico, respetuoso, oficial, con enfoque de derechos y no revictimización.

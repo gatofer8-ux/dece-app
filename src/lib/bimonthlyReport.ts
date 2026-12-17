@@ -115,3 +115,18 @@ export function parseProcessesData(json: string): BimonthlyProcessItem[] {
   return getDefaultBimonthlyProcesses();
 }
 
+
+/**
+ * Estilo de redacción técnica de la columna «¿Quiénes ejecutarán?» del Seguimiento al Plan de
+ * Acompañamiento Institucional, tomado del formato actualizado del Ministerio. Lo usan la IA de
+ * la matriz completa y la ayuda de IA de cada celda.
+ */
+export const REGLAS_REDACCION_BIMENSUAL: string[] = [
+  "Organiza el texto por instancias y actores: una línea con viñeta «• » por cada instancia (Fiscalía, Junta Cantonal de Protección de Derechos, Centro de Salud / MSP, DECE, docente tutor, vicerrectorado, representante legal, estudiante, etc.) y, debajo, de 1 a 4 líneas breves con lo actuado o lo informado en el periodo.",
+  "Cuando el proceso lo ejecutan instituciones externas, abre con: «Se brinda el acompañamiento y seguimiento continuo desde las siguientes instancias:» y luego la lista de instancias.",
+  "Redacta en tercera persona, de forma objetiva y verificable: «La estudiante refiere…», «La representante legal manifiesta…», «El docente tutor informa…», «Se mantiene…», «Se realizó…». Atribuye cada afirmación a quien la hizo; no la presentes como hecho comprobado por el DECE.",
+  "Si el contexto trae la fecha de una sesión, entrevista o contacto, escríbela en formato dd/mm/aaaa junto a la acción. Si falta una fecha o un dato necesario, escribe [COMPLETAR]; nunca inventes fechas, cifras, instituciones ni hechos.",
+  "Si el proceso no se ejecutó en el periodo, escribe «NO APLICA» y en la línea siguiente la razón que conste (por ejemplo, lo que refiere el representante legal). Si no consta la razón, escribe [COMPLETAR].",
+  "Usa «la estudiante» / «el estudiante», «el representante legal» o las iniciales que ya consten; no escribas nombres completos, cédulas, direcciones ni detalles del hecho de violencia. Aplica el enfoque de derechos y el principio de no revictimización.",
+  "No emitas diagnósticos clínicos ni juicios de valor. Vocabulario técnico del Modelo de Gestión DECE, frases cortas, sin introducciones ni conclusiones.",
+];
