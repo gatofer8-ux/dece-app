@@ -2789,49 +2789,102 @@ export async function generateReferralDocx(opts: {
     });
   }
 
-  // Celda de firma uniforme para las 3 columnas: título, espacio en blanco para
-  // firmar, línea, nombre, cargo/rol, documento y "Fecha:". Alineada arriba para
-  // que las 3 queden a la misma altura aunque tengan distinto texto.
-  function signatureCell(
-    startCol: number,
-    colSpan: number,
-    title: string,
-    name: string,
-    role: string,
-    doc: string | null
-  ): TableCell {
-    const line = (t: string, opts: { bold?: boolean; size?: number; color?: string; before?: number } = {}) =>
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { line: 200, before: opts.before ?? 0, after: 0 },
-        children: [
-          new TextRun({
-            text: t,
-            bold: opts.bold ?? false,
-            size: opts.size ?? 15,
-            font: "Calibri",
-            color: opts.color ?? COLOR_TEXT_BLACK,
-          }),
-        ],
-      });
+  // Firmas como en la vista previa: fila de títulos, fila de firma (imagen de la
+  // firma digital, constancia de firma física o espacio en blanco) con nombre y
+  // cargo, y fila de «Fecha:».
+  type FirmaDerivacion = { tipo?: string; firma_data_url?: string; fecha?: string };
+  let firmasDerivacion: Record<string, FirmaDerivacion> = {};
+  try {
+    const parsed = referral.signatures_json ? JSON.parse(referral.signatures_json) : {};
+    firmasDerivacion = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    firmasDerivacion = {};
+  }
 
-    const children: Paragraph[] = [
-      line(title, { bold: true, size: 16 }),
-      // espacio para firmar a mano
-      new Paragraph({ text: "", spacing: { before: 300, after: 0, line: 200 } }),
-      line("____________________________", { color: "64748B", size: 16 }),
-      line(name || "…", { bold: true, size: 17 }),
-      line(role || "", { size: 14 }),
-    ];
-    if (doc) children.push(line(doc, { size: 14 }));
-    children.push(line("Fecha: …............................", { size: 14 }));
+  const fechaFirma = (iso?: string): string => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || "");
+    if (!m) return "…......................................................";
+    const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
+    return dt.toLocaleDateString("es-EC", { year: "numeric", month: "short", day: "2-digit", timeZone: "America/Guayaquil" });
+  };
 
+  const imagenFirma = (dataUrl?: string): { data: Buffer; type: "png" | "jpg" } | null => {
+    const m = /^data:image\/(png|jpe?g);base64,(.+)$/i.exec(dataUrl || "");
+    if (!m) return null;
+    try {
+      return { data: Buffer.from(m[2], "base64"), type: m[1].toLowerCase() === "png" ? "png" : "jpg" };
+    } catch {
+      return null;
+    }
+  };
+
+  const textoFirma = (t: string, o: { bold?: boolean; size?: number; color?: string; align?: (typeof AlignmentType)[keyof typeof AlignmentType] } = {}) =>
+    new Paragraph({
+      alignment: o.align ?? AlignmentType.CENTER,
+      spacing: { line: 220, before: 0, after: 0 },
+      children: [new TextRun({ text: t, bold: o.bold ?? false, size: o.size ?? 16, font: "Calibri", color: o.color ?? COLOR_TEXT_BLACK })],
+    });
+
+  function signatureTitleCell(startCol: number, colSpan: number, title: string): TableCell {
     return new TableCell({
       columnSpan: colSpan,
       width: { size: spanWidth(startCol, colSpan), type: WidthType.DXA },
-      margins: { top: 20, bottom: 20, left: 60, right: 60 },
-      verticalAlign: VerticalAlign.TOP,
-      children,
+      margins: { top: 20, bottom: 20, left: 80, right: 80 },
+      verticalAlign: VerticalAlign.CENTER,
+      children: [textoFirma(title, { bold: true, size: 18 })],
+    });
+  }
+
+  function signatureCell(
+    startCol: number,
+    colSpan: number,
+    firma: FirmaDerivacion | undefined,
+    name: string,
+    role: string,
+    doc: string | null,
+    lineaPunteada: boolean
+  ): TableCell {
+    const zona: Paragraph[] = [];
+    const img = imagenFirma(firma?.firma_data_url);
+    if (img) {
+      zona.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 0, after: 0 },
+          children: [new ImageRun({ data: img.data, type: img.type, transformation: { width: 140, height: 46 } })],
+        }),
+        textoFirma("Firma Digital Registrada", { size: 13, color: "047857" })
+      );
+    } else if (firma?.tipo === "fisica") {
+      zona.push(
+        new Paragraph({ spacing: { before: 520, after: 0 }, children: [] }),
+        textoFirma("- - - - - - - - - - - - - - - - - - - - - -", { size: 14, color: "94A3B8" }),
+        textoFirma("Firma Física en Archivo", { bold: true, size: 14, color: "92400E" })
+      );
+    } else {
+      zona.push(new Paragraph({ spacing: { before: 720, after: 0 }, children: [] }));
+      if (lineaPunteada) zona.push(textoFirma("..............................................................", { size: 18, color: "94A3B8" }));
+    }
+    return new TableCell({
+      columnSpan: colSpan,
+      width: { size: spanWidth(startCol, colSpan), type: WidthType.DXA },
+      margins: { top: 20, bottom: 40, left: 80, right: 80 },
+      verticalAlign: VerticalAlign.BOTTOM,
+      children: [
+        ...zona,
+        textoFirma(name || "—", { bold: true, size: 19 }),
+        textoFirma(role, { size: 16, color: "334155" }),
+        ...(doc ? [textoFirma(doc, { size: 15, color: "475569" })] : []),
+      ],
+    });
+  }
+
+  function signatureDateCell(startCol: number, colSpan: number, firma: FirmaDerivacion | undefined): TableCell {
+    return new TableCell({
+      columnSpan: colSpan,
+      width: { size: spanWidth(startCol, colSpan), type: WidthType.DXA },
+      margins: { top: 20, bottom: 20, left: 80, right: 80 },
+      children: [textoFirma(`Fecha: ${fechaFirma(firma?.fecha)}`, { bold: true, size: 17, align: AlignmentType.LEFT })],
     });
   }
 
@@ -3210,39 +3263,51 @@ export async function generateReferralDocx(opts: {
       ],
     }),
 
-    // 7. FIRMAS — un solo bloque, que Word no parte entre páginas (cantSplit),
-    //    con las 3 columnas alineadas arriba y espacio real para firmar.
+    // 7. FIRMAS — igual que la vista previa: títulos, firma con nombre y cargo, y fecha.
     new TableRow({
       cantSplit: true,
       children: [
-        signatureCell(0, 5, "FICHA ELABORADA POR:", deceName, deceRole, deceDoc),
-        signatureCell(5, 5, "RECIBIDO POR:", receivedName, "Representante legal", null),
-        signatureCell(10, 4, "AUTORIDAD INSTITUCIONAL:", authorityName, authorityRole, null),
+        signatureTitleCell(0, 5, "FICHA ELABORADA POR:"),
+        signatureTitleCell(5, 5, "RECIBIDO POR"),
+        signatureTitleCell(10, 4, "AUTORIDAD INSTITUCIONAL"),
+      ],
+    }),
+    new TableRow({
+      cantSplit: true,
+      children: [
+        signatureCell(0, 5, firmasDerivacion.dece, deceName, deceRole.toUpperCase(), deceDoc || null, false),
+        signatureCell(5, 5, firmasDerivacion.rep, receivedName, "Representante legal", null, true),
+        signatureCell(10, 4, firmasDerivacion.authority, authorityName, authorityRole.toUpperCase(), null, false),
+      ],
+    }),
+    new TableRow({
+      cantSplit: true,
+      children: [
+        signatureDateCell(0, 5, firmasDerivacion.dece),
+        signatureDateCell(5, 5, firmasDerivacion.rep),
+        signatureDateCell(10, 4, firmasDerivacion.authority),
       ],
     }),
 
-    // 8. Nota legal
+    // 8. Nota legal al final de la ficha: dos líneas, como en la vista previa.
     new TableRow({
+      cantSplit: true,
       children: [
         new TableCell({
           columnSpan: 14,
           width: { size: 14838, type: WidthType.DXA },
-          margins: { top: 10, bottom: 10, left: 80, right: 80 },
+          margins: { top: 40, bottom: 40, left: 80, right: 80 },
           children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              spacing: { line: 168, before: 0, after: 0 },
-              children: [
-                new TextRun({
-                  text: "ES RESPONSABILIDAD DEL REPRESENTANTE LEGAL AGENDAR LOS TURNOS NECESARIOS EN EL MSP 171 O IESS U OTRO PROFESIONAL EN SALUD Y/O SALUD MENTAL\nTIENE 15 DIAS A PARTIR DE LA FECHA PARA PRESENTAR EL CERTIFICADO CORRESPONDIENTE O DOCUMENTO DE RESPALDO EN EL DEPARTAMENTO DE CONSEJERÍA ESTUDIANTIL PARA SEGUIMIENTO DEL CASO",
-                  bold: true,
-                  size: 16, // 8pt
-                  font: "Calibri",
-                  color: COLOR_TEXT_BLACK,
-                }),
-              ],
-            }),
-          ],
+            "ES RESPONSABILIDAD DEL REPRESENTANTE LEGAL AGENDAR LOS TURNOS NECESARIOS EN EL MSP 171 O IESS U OTRO PROFESIONAL EN SALUD Y/O SALUD MENTAL",
+            "TIENE 15 DIAS A PARTIR DE LA FECHA PARA PRESENTAR EL CERTIFICADO CORRESPONDIENTE O DOCUMENTO DE RESPALDO EN EL DEPARTAMENTO DE CONSEJERÍA ESTUDIANTIL PARA SEGUIMIENTO DEL CASO",
+          ].map(
+            (texto) =>
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { line: 220, before: 0, after: 0 },
+                children: [new TextRun({ text: texto, bold: true, size: 16, font: "Calibri", color: COLOR_TEXT_BLACK })],
+              })
+          ),
         }),
       ],
     }),
