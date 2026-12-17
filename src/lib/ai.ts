@@ -679,88 +679,60 @@ Situación detectada: ${opts.description}`;
   };
 }
 
+/** Sugerencia de la IA para un proceso de la matriz bimensual. */
+export interface SugerenciaProcesoBimensual {
+  texto: string;
+  /** dd/mm/aaaa tomadas de los registros del periodo, o "" si no constan. */
+  inicio: string;
+  fin: string;
+}
+
 /**
- * Genera borradores sugeridos para los 8 procesos de la matriz del Informe Bimensual (Violencia Sexual).
+ * Genera borradores para los 8 procesos de la matriz del Seguimiento al Plan de
+ * Acompañamiento Institucional (informe bimensual) usando SOLO los registros del caso
+ * dentro del periodo del informe.
  */
 export async function draftBimonthlyMatrixDraft(opts: {
   context: string;
-}): Promise<{ suggestions: Record<string, string> } | { error: string }> {
-  const prompt = `Eres un profesional especialista del Departamento de Consejería Estudiantil (DECE) del Ministerio de Educación de Ecuador (MINEDUC).
-Estás redactando el "Informe Bimensual de Seguimiento al Plan de Acompañamiento Institucional" para un caso de violencia sexual.
-Contexto del caso institucional:
-${opts.context.trim() || "(sin contexto adicional disponible)"}
+}): Promise<{ suggestions: Record<string, SugerenciaProcesoBimensual> } | { error: string }> {
+  const prompt = `Eres un profesional especialista del Departamento de Consejería Estudiantil (DECE) del Ministerio de Educación de Ecuador.
+Redactas la columna «¿QUIÉNES EJECUTARÁN? (institución que brindará el servicio)» del «Seguimiento al Plan de Acompañamiento Institucional» (informe bimensual) de un caso concreto.
 
-Debes redactar la descripción institucional y técnica para el campo '¿QUIÉNES EJECUTARÁN? (institución que brindará el servicio)' de cada uno de los 8 procesos estándar de la matriz bimensual.
+INFORMACIÓN DEL CASO Y REGISTROS DEL PERIODO (única fuente de hechos):
+${opts.context.trim() || "(sin información disponible)"}
 
-REGLA OBLIGATORIA DE ESTRUCTURACIÓN POR ENTIDADES Y ACTORES:
-La redacción de cada proceso DEBE estructurarse desglosando obligatoriamente por las ENTIDADES Y ACTORES pertinentes (entidades de protección, personal de salud, DECE, docentes tutores, autoridades educativas, representante legal y estudiante), siguiendo el modelo oficial:
+REGLA PRINCIPAL — SOLO EL PERIODO:
+- Redacta EXCLUSIVAMENTE con lo que consta en los «REGISTROS DEL CASO DENTRO DEL PERIODO». No uses hechos, fechas ni actuaciones de otros periodos ni de tu conocimiento general.
+- Cada afirmación debe salir de un registro: instancia que actuó, lo que se hizo o lo que refirió cada actor, con la fecha del registro (dd/mm/aaaa).
+- Si para un proceso no hay ningún registro del periodo, su texto debe ser exactamente: «[COMPLETAR] Sin registros de este proceso en el periodo.»
+- No copies una plantilla: dos casos distintos deben producir textos distintos porque sus registros son distintos.
 
-- "proc-1" (Acompañamiento legal):
-  Se brinda el acompañamiento y seguimiento continuo desde las siguientes instancias:
-  • Fiscalía
-  • Junta Cantonal de Protección de Derechos (JCPDNA)
-  • Junta Distrital de Resolución de Conflictos
-
-- "proc-2" (Acompañamiento psicológico a la o a las víctimas):
-  Desglosar obligatoriamente por entidades y actores:
-  • Centro de Salud / MSP (o Viceministerio de la Mujer / Personal de Psicología Clínica): Seguimiento de atención terapéutica externa, asistencia periódica y novedades clínicas.
-  • DECE: Acompañamiento socioemocional, verificación de bienestar en el plantel y contención.
-  • Docente Tutor: Reporte sobre estado anímico, tranquilidad y participación en clases.
-  • Representante Legal: Reporte sobre la convivencia familiar y dinámica en el hogar.
-  • Estudiante: Manifestación personal sobre su estado de ánimo y bienestar.
-
-- "proc-3" (Apoyo psicológico a familiares de la o las víctimas):
-  • Representante Legal / Familiares: Detalle del apoyo psicológico / contención, o indicar:
-  NO APLICA
-  Representante refiere que no asiste a terapia psicológica o no se cuenta con consentimiento informado.
-
-- "proc-4" (Apoyo psicológico a la comunidad educativa):
-  • DECE (Atención psicosocial):
-  Talleres en aula (ej. Prevención de consumo de sustancias, educación integral en sexualidad, habilidades para la vida) o indicar si no hubo actividades exclusivas para el paralelo en el periodo.
-
-- "proc-5" (Acompañamiento médico a la o a las víctimas):
-  • Centro de Salud / MSP o indicar:
-  NO APLICA
-  La representante refiere que la estudiante no recibe acompañamiento médico.
-
-- "proc-6" (Acompañamiento médico a familiares de la o las víctimas):
-  NO APLICA
-  Representante refiere que no recibe acompañamiento médico.
-
-- "proc-7" (Acompañamiento pedagógico a la o a las víctimas):
-  Desglosar obligatoriamente por los actores de la comunidad educativa:
-  • DECE: Diálogo con estudiante, representante, docente tutor y vicerrector; asistencia a juntas de curso.
-  • Docente Tutor / Docentes: Reporte de desempeño académico favorable, cumplimiento de tareas y sin novedades disciplinarias.
-  • Vicerrectorado: Garantías de permanencia educativa sin reportes disciplinarios.
-  • Juntas de Curso: Aprobación satisfactoria y desempeño favorable.
-  • DAI / UDAI: NO APLICA (o adaptaciones pedagógicas si corresponde).
-  • Representante Legal: Acompañamiento constante en el hogar.
-
-- "proc-8" (Acciones preventivas a favor de la comunidad educativa):
-  • DECE:
-  - Prevención "Mi cuerpo se cuida y se respeta"
-  - Prevención de violencia escolar (Acoso escolar - Bullying)
-  - Prevención de consumo de alcohol y otras sustancias
-  - Convivencia armónica y normas de conducta
+PROCESOS (id y qué registros le corresponden):
+- "proc-1" Acompañamiento legal: Fiscalía, Junta Cantonal de Protección de Derechos, Junta Distrital de Resolución de Conflictos, Unidad Judicial, Policía/DINAPEN, denuncias y medidas de protección.
+- "proc-2" Acompañamiento psicológico a la o a las víctimas: atención psicológica externa (MSP, centro de salud, otras) y acompañamiento socioemocional del DECE a la estudiante; lo que refieren estudiante, docente tutor y representante sobre su estado.
+- "proc-3" Apoyo psicológico a familiares de la o las víctimas: atención o contención a representante y familiares.
+- "proc-4" Apoyo psicológico a la comunidad educativa: talleres, socializaciones o intervenciones grupales con el curso o docentes.
+- "proc-5" Acompañamiento médico a la o a las víctimas: atención médica de la estudiante.
+- "proc-6" Acompañamiento médico a familiares de la o las víctimas.
+- "proc-7" Acompañamiento pedagógico a la o a las víctimas: desempeño académico, docentes, tutor, vicerrectorado, juntas de curso, adaptaciones, DAI/UDAI.
+- "proc-8" Acciones preventivas a favor de la comunidad educativa: campañas y actividades preventivas registradas en el periodo.
 
 ESTILO DE REDACCIÓN (formato actualizado del Ministerio):
 ${REGLAS_REDACCION_BIMENSUAL.map((r, i) => `${i + 1}. ${r}`).join("\n")}
 
-La estructura anterior es una guía de qué actores considerar: incluye solo lo que respalde el contexto del caso y usa [COMPLETAR] donde falte información.
+FECHAS DE LA MATRIZ:
+- "inicio": fecha (dd/mm/aaaa) del primer registro del periodo que corresponde al proceso; "fin": la del último, o "En proceso" si el acompañamiento continúa según los registros. Si no hay registros del proceso, deja "" en ambas.
 
-REGLAS ESTRICTAS:
-1. Lenguaje técnico, respetuoso, oficial, con enfoque de derechos y no revictimización.
-2. Cada actor o entidad debe ir con viñeta (•) y salto de línea claro.
-3. Responde ÚNICAMENTE con un objeto JSON sin formato markdown extra, con la siguiente estructura exacta:
+RESPUESTA: ÚNICAMENTE un objeto JSON, sin markdown, con esta forma exacta:
 {
-  "proc-1": "texto...",
-  "proc-2": "texto...",
-  "proc-3": "texto...",
-  "proc-4": "texto...",
-  "proc-5": "texto...",
-  "proc-6": "texto...",
-  "proc-7": "texto...",
-  "proc-8": "texto..."
+  "proc-1": { "texto": "...", "inicio": "", "fin": "" },
+  "proc-2": { "texto": "...", "inicio": "", "fin": "" },
+  "proc-3": { "texto": "...", "inicio": "", "fin": "" },
+  "proc-4": { "texto": "...", "inicio": "", "fin": "" },
+  "proc-5": { "texto": "...", "inicio": "", "fin": "" },
+  "proc-6": { "texto": "...", "inicio": "", "fin": "" },
+  "proc-7": { "texto": "...", "inicio": "", "fin": "" },
+  "proc-8": { "texto": "...", "inicio": "", "fin": "" }
 }`;
 
   const res = await generateWithFallback({ prompt });
@@ -770,8 +742,20 @@ REGLAS ESTRICTAS:
   const jsonMatch = res.text.match(/\{[\s\S]*\}/);
   if (jsonMatch) {
     try {
-      const parsed = JSON.parse(jsonMatch[0]);
-      return { suggestions: parsed };
+      const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+      const fecha = (v: unknown) => {
+        const t = typeof v === "string" ? v.trim() : "";
+        return /^\d{2}\/\d{2}\/\d{4}$/.test(t) || /^en proceso$/i.test(t) ? t : "";
+      };
+      const suggestions: Record<string, SugerenciaProcesoBimensual> = {};
+      for (const [id, v] of Object.entries(parsed)) {
+        if (typeof v === "string") suggestions[id] = { texto: sanitizeAiText(v), inicio: "", fin: "" };
+        else if (v && typeof v === "object" && typeof (v as { texto?: unknown }).texto === "string") {
+          const o = v as { texto: string; inicio?: unknown; fin?: unknown };
+          suggestions[id] = { texto: sanitizeAiText(o.texto), inicio: fecha(o.inicio), fin: fecha(o.fin) };
+        }
+      }
+      if (Object.keys(suggestions).length > 0) return { suggestions };
     } catch {}
   }
 

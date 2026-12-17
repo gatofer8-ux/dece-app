@@ -3,6 +3,7 @@
 import { requireRole, requireInstitutionId } from "./session";
 import { runAiContextEngine, type AiContextEngineInput, type AiContextEngineResult } from "./aiContextEngine";
 import { buildCaseContext } from "./caseContext";
+import { buildBimonthlyContext } from "./bimonthlyContext";
 import { db } from "./db";
 import { isHeightenedConfidentiality } from "./aiPrivacy";
 
@@ -17,6 +18,8 @@ export interface ExecuteAiContextParams {
   relatedSections?: Record<string, string>;
   customContext?: string;
   institutionalRules?: string[];
+  /** Informe bimensual: contexto con solo los registros del caso dentro del periodo. */
+  periodoBimensual?: { meses: string; anioLectivo: string };
 }
 
 /**
@@ -39,7 +42,9 @@ export async function executeAiContextEngineAction(
 
       if (caseFile) {
         isDelicate = isHeightenedConfidentiality(caseFile.risk_type);
-        const built = buildCaseContext(params.caseId, institutionId);
+        const built = params.periodoBimensual
+          ? buildBimonthlyContext(params.caseId, institutionId, params.periodoBimensual.meses, params.periodoBimensual.anioLectivo).texto
+          : buildCaseContext(params.caseId, institutionId);
         if (built) {
           fullCaseContext = fullCaseContext ? `${fullCaseContext}\n\n${built}` : built;
         }
