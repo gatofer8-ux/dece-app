@@ -19,6 +19,7 @@ import {
 import { db } from "@/lib/db";
 import { validateFichaTemplate } from "@/lib/studentFichaTemplate";
 import { getFichaTemplateName, removeFichaTemplate, saveFichaTemplate, setFichaModel } from "@/lib/studentFichaTemplateStore";
+import { setSeguimientoFormat } from "@/lib/seguimientoInstitucional";
 
 export interface FormatState {
   error: string | null;
@@ -134,4 +135,16 @@ export async function setFichaModelAction(_prev: FormatState, formData: FormData
   logAudit({ userId: session.user.id, action: "EDITAR", entityType: "InstitutionDocumentFormat", entityId: institutionId, details: `Ficha del estudiante: formato ${model}`, institutionId });
   revalidatePath(PATH);
   return { error: null, ok: "Formato de la ficha guardado." };
+}
+
+export async function setSeguimientoFormatAction(_prev: FormatState, formData: FormData): Promise<FormatState> {
+  const session = await requireRole(["ADMIN", "DECE"]);
+  const institutionId = requireInstitutionId(session);
+  const modelo = formData.get("modelo");
+  if (modelo !== "SISTEMA" && modelo !== "INSTITUCIONAL") return { error: "Elige un formato." };
+  const lema = String(formData.get("lema") || "").trim().slice(0, 200);
+  setSeguimientoFormat(institutionId, session.user.id, { modelo, lema });
+  logAudit({ userId: session.user.id, action: "EDITAR", entityType: "InstitutionDocumentFormat", entityId: institutionId, details: `Ficha de seguimiento: formato ${modelo}`, institutionId });
+  revalidatePath(PATH);
+  return { error: null, ok: "Formato de la ficha de seguimiento guardado." };
 }

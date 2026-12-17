@@ -4,6 +4,8 @@ import { requireRole, requireInstitutionId } from "@/lib/session";
 import { getCaseDocumentDefaults } from "@/lib/caseDocumentDefaults";
 import { studentGradeLabel } from "@/lib/studentCourse";
 import { generateSeguimientoDocx } from "@/lib/seguimientoDocx";
+import { armarDatosSeguimiento, getSeguimientoFormat, profesionalDelCaso } from "@/lib/seguimientoInstitucional";
+import { generateSeguimientoInstitucionalDocx } from "@/lib/seguimientoInstitucionalDocx";
 import type { CaseFileRow, StudentRow, CaseActionRow, UserRow, InstitutionRow } from "@/lib/types";
 import { INTERVENTION_TYPE_LABELS, RISK_TYPE_LABELS } from "@/lib/types";
 import { currentSchoolYearSpaced } from "@/lib/schoolYearText";
@@ -54,6 +56,27 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   const idsParam = searchParams.get("ids");
   const selectedIds = idsParam ? new Set(idsParam.split(",").filter(Boolean)) : null;
   const actions = selectedIds ? allActions.filter((a) => selectedIds.has(a.id)) : allActions;
+
+  // Formato propio de la institución (elegido en «Formatos de documentos»): manda sobre el del distrito.
+  const formato = getSeguimientoFormat(institutionId);
+  if (formato.modelo === "INSTITUCIONAL" && req.nextUrl.searchParams.get("formato") !== "nee") {
+    const datos = armarDatosSeguimiento({
+      institution,
+      lema: formato.lema,
+      caseFile,
+      student,
+      profesional: profesionalDelCaso(caseFile, session.user.id),
+      actions,
+    });
+    const buf = await generateSeguimientoInstitucionalDocx(datos, { filasEnBlanco: blankRowsCount, hoja: folioNumber });
+    const nombre = `Seguimiento_Atencion_Psicosocial_${student.full_name.replace(/[^a-zA-Z0-9-_]/g, "_")}${folioNumber > 1 ? `_Hoja_${folioNumber}` : ""}.docx`;
+    return new NextResponse(new Uint8Array(buf), {
+      headers: {
+        "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "Content-Disposition": `attachment; filename="${nombre}"`,
+      },
+    });
+  }
 
   // Distrito 18D02: "Registro de sesión, seguimiento, individual, familiar y grupal".
   if (usaFormatos18d02(institutionId)) {

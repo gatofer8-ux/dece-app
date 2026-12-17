@@ -7,6 +7,7 @@ import type { CaseFileRow, StudentRow, CaseActionRow, UserRow, InstitutionRow } 
 import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 import SeguimientoPrintView from "./SeguimientoPrintView";
 import { usaFormatos18d02 } from "@/lib/formatos18d02";
+import { armarDatosSeguimiento, getSeguimientoFormat, profesionalDelCaso } from "@/lib/seguimientoInstitucional";
 
 export default async function ImprimirSeguimientoPage({ params }: { params: { id: string } }) {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -42,6 +43,12 @@ export default async function ImprimirSeguimientoPage({ params }: { params: { id
     relationship: "",
   };
 
+  const formato = getSeguimientoFormat(institutionId);
+  const institucional =
+    formato.modelo === "INSTITUCIONAL"
+      ? armarDatosSeguimiento({ institution, lema: formato.lema, caseFile, student, profesional: profesionalDelCaso(caseFile, session.user.id), actions })
+      : null;
+
   const studentGrade = studentGradeLabel(student) || [student.course, student.parallel].filter(Boolean).join(" ");
 
   return (
@@ -56,6 +63,7 @@ export default async function ImprimirSeguimientoPage({ params }: { params: { id
       userMap={userMap}
       representative={representative}
       formatoNee={usaFormatos18d02(institutionId)}
+      institucional={institucional}
     />
     <div className="no-print max-w-5xl mx-auto mt-4">
       <GuiaArchivoFisico documento="ficha_seguimiento" />

@@ -5,6 +5,8 @@ import { PageHeader } from "@/components/ui";
 import { getInterviewFormat } from "@/lib/entrevistaPreguntasFormat";
 import FormatoEntrevistaForm from "./FormatoEntrevistaForm";
 import FormatoFichaForm from "./FormatoFichaForm";
+import FormatoSeguimientoForm from "./FormatoSeguimientoForm";
+import { getSeguimientoFormat } from "@/lib/seguimientoInstitucional";
 import { getFichaModel, getFichaTemplateName } from "@/lib/studentFichaTemplateStore";
 import { FICHA_TEMPLATE_MARKERS } from "@/lib/studentFichaTemplate";
 import { codigoDistrito, perfilDeDistrito } from "@/lib/formatosDistrito";
@@ -20,6 +22,7 @@ export default async function FormatosDocumentosPage() {
   const cod = codigoDistrito(inst?.district, inst?.district_code);
   const distrito = cod ? distritoPorCodigo(cod) : null;
   const perfil = perfilDeDistrito(cod);
+  const seguimiento = getSeguimientoFormat(institutionId);
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -44,6 +47,7 @@ export default async function FormatosDocumentosPage() {
         {perfil && <p className="text-xs text-slate-500 mt-1">{perfil.descripcion}</p>}
       </div>
       <FormatoFichaForm templateName={getFichaTemplateName(institutionId)} markers={FICHA_TEMPLATE_MARKERS} model={getFichaModel(institutionId)} />
+      <FormatoSeguimientoForm modelo={seguimiento.modelo} lema={seguimiento.lema} />
       <h2 className="text-base font-semibold pt-2">Entrevista a estudiantes</h2>
       <FormatoEntrevistaForm
         initialLetterhead={format.letterhead}

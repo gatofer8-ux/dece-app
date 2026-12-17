@@ -6,6 +6,8 @@ import DocumentFooter from "@/components/DocumentFooter";
 import { formatDate } from "@/components/ui";
 import { INTERVENTION_TYPE_LABELS } from "@/lib/types";
 import type { CaseFileRow, StudentRow, CaseActionRow, InstitutionRow } from "@/lib/types";
+import type { DatosSeguimientoInstitucional } from "@/lib/seguimientoInstitucional";
+import SeguimientoInstitucionalHoja from "./SeguimientoInstitucionalHoja";
 
 interface ProfessionalData {
   name: string;
@@ -29,6 +31,7 @@ export default function SeguimientoPrintView({
   professional,
   userMap,
   formatoNee = false,
+  institucional = null,
 }: {
   caseFile: CaseFileRow;
   student: StudentRow;
@@ -40,6 +43,8 @@ export default function SeguimientoPrintView({
   representative: RepresentativeData;
   /** Distrito 18D02: ofrece también la «Ficha de seguimiento NEE» (E.D2.C3.DE10.). */
   formatoNee?: boolean;
+  /** Ficha de seguimiento de caso propia de la institución (Formatos de documentos). */
+  institucional?: DatosSeguimientoInstitucional | null;
 }) {
   // Opciones de visualización y optimización
   const [blankRowsCount, setBlankRowsCount] = useState<number>(0);
@@ -58,6 +63,8 @@ export default function SeguimientoPrintView({
   // inyecta/retira dinámicamente solo mientras esta página está montada, sin
   // afectar la orientación (vertical) del resto de documentos de la app.
   useEffect(() => {
+    // La ficha propia de la institución es vertical: no se fuerza la hoja horizontal.
+    if (institucional) return;
     const style = document.createElement("style");
     style.id = "seguimiento-print-landscape";
     style.innerHTML = `@media print { @page { size: landscape; margin: 8mm 10mm; } }`;
@@ -65,7 +72,7 @@ export default function SeguimientoPrintView({
     return () => {
       style.remove();
     };
-  }, []);
+  }, [institucional]);
 
   function selectAll() {
     setSelectedIds(new Set(actions.map((a) => a.id)));
@@ -95,7 +102,7 @@ export default function SeguimientoPrintView({
     const params = new URLSearchParams();
     params.set("folio", String(folioNumber));
     params.set("blank", String(blankRowsCount));
-    if (showPerRowSign) params.set("sign", "1");
+    if (showPerRowSign && !institucional) params.set("sign", "1");
     params.set("ids", displayedActions.map((a) => a.id).join(","));
     return `/api/casos/${caseFile.id}/seguimiento/export-word?${params.toString()}`;
   })();
@@ -173,6 +180,7 @@ export default function SeguimientoPrintView({
               </select>
             </div>
 
+            {!institucional && (
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -185,6 +193,7 @@ export default function SeguimientoPrintView({
                 <p className="text-[10px] text-slate-400">Añade una columna de firma para el registro físico</p>
               </div>
             </label>
+            )}
           </div>
 
           {/* Filtro rápido de acciones si hay más de 1 acción */}
@@ -228,6 +237,33 @@ export default function SeguimientoPrintView({
           hoja de estilos de reemplazo (wordExportStyles.ts) que no puede traducir
           clases como bg-[#D5DCE4] o w-[13%] — solo los estilos inline sobreviven
           intactos en ambos formatos (vista impresa y .doc exportado). */}
+      {institucional ? (
+        <div className="p-8 print:p-0">
+          {actions.length > 0 && (
+            <div className="no-print mb-3 rounded border border-slate-200 p-2 text-xs">
+              <p className="font-medium text-slate-600 mb-1">Atenciones incluidas en la ficha:</p>
+              <div className="grid sm:grid-cols-2 gap-1">
+                {actions.map((a) => (
+                  <label key={a.id} className="flex items-start gap-1.5">
+                    <input type="checkbox" checked={selectedIds.has(a.id)} onChange={() => toggleAction(a.id)} className="mt-0.5 rounded" />
+                    <span>
+                      {formatDate(a.date)} · {a.type}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          <div id="printable-content">
+            <SeguimientoInstitucionalHoja
+              datos={institucional}
+              filas={institucional.filas.filter((f) => selectedIds.has(f.id))}
+              filasEnBlanco={blankRowsCount}
+              hoja={folioNumber}
+            />
+          </div>
+        </div>
+      ) : (
       <div id="printable-content" className="p-8 print:p-0 text-sm">
         <DocumentHeader
           docKind="ficha_seguimiento"
@@ -380,6 +416,7 @@ export default function SeguimientoPrintView({
           <DocumentFooter institution={institution} />
         </div>
       </div>
+      )}
     </div>
   );
 }
