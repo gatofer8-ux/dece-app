@@ -54,3 +54,12 @@ describe("firmas de la ficha de derivación en Word", () => {
     expect(Object.keys(zip.files).some((n) => n.startsWith("word/media/"))).toBe(true);
   });
 });
+
+describe("leyenda final de la ficha de derivación", () => {
+  it("sale al final, en dos líneas", async () => {
+    const { text } = await texto(await generar({}));
+    expect(text.endsWith(
+      "ES RESPONSABILIDAD DEL REPRESENTANTE LEGAL AGENDAR LOS TURNOS NECESARIOS EN EL MSP 171 O IESS U OTRO PROFESIONAL EN SALUD Y/O SALUD MENTAL|TIENE 15 DIAS A PARTIR DE LA FECHA PARA PRESENTAR EL CERTIFICADO CORRESPONDIENTE O DOCUMENTO DE RESPALDO EN EL DEPARTAMENTO DE CONSEJERÍA ESTUDIANTIL PARA SEGUIMIENTO DEL CASO"
+    )).toBe(true);
+  });
+});

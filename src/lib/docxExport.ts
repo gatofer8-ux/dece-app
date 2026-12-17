@@ -3289,28 +3289,25 @@ export async function generateReferralDocx(opts: {
       ],
     }),
 
-    // 8. Nota legal
+    // 8. Nota legal al final de la ficha: dos líneas, como en la vista previa.
     new TableRow({
+      cantSplit: true,
       children: [
         new TableCell({
           columnSpan: 14,
           width: { size: 14838, type: WidthType.DXA },
-          margins: { top: 10, bottom: 10, left: 80, right: 80 },
+          margins: { top: 40, bottom: 40, left: 80, right: 80 },
           children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              spacing: { line: 168, before: 0, after: 0 },
-              children: [
-                new TextRun({
-                  text: "ES RESPONSABILIDAD DEL REPRESENTANTE LEGAL AGENDAR LOS TURNOS NECESARIOS EN EL MSP 171 O IESS U OTRO PROFESIONAL EN SALUD Y/O SALUD MENTAL\nTIENE 15 DIAS A PARTIR DE LA FECHA PARA PRESENTAR EL CERTIFICADO CORRESPONDIENTE O DOCUMENTO DE RESPALDO EN EL DEPARTAMENTO DE CONSEJERÍA ESTUDIANTIL PARA SEGUIMIENTO DEL CASO",
-                  bold: true,
-                  size: 16, // 8pt
-                  font: "Calibri",
-                  color: COLOR_TEXT_BLACK,
-                }),
-              ],
-            }),
-          ],
+            "ES RESPONSABILIDAD DEL REPRESENTANTE LEGAL AGENDAR LOS TURNOS NECESARIOS EN EL MSP 171 O IESS U OTRO PROFESIONAL EN SALUD Y/O SALUD MENTAL",
+            "TIENE 15 DIAS A PARTIR DE LA FECHA PARA PRESENTAR EL CERTIFICADO CORRESPONDIENTE O DOCUMENTO DE RESPALDO EN EL DEPARTAMENTO DE CONSEJERÍA ESTUDIANTIL PARA SEGUIMIENTO DEL CASO",
+          ].map(
+            (texto) =>
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { line: 220, before: 0, after: 0 },
+                children: [new TextRun({ text: texto, bold: true, size: 16, font: "Calibri", color: COLOR_TEXT_BLACK })],
+              })
+          ),
         }),
       ],
     }),
