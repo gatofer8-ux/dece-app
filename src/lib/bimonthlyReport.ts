@@ -1,4 +1,5 @@
 import type { BimonthlyProcessItem } from "./types";
+import { aFormatoAntiguo, leerDatosBimensuales } from "./bimonthlyModel";
 
 /**
  * Obtiene las iniciales de una persona separadas por puntos (ej. L.A.S.A.)
@@ -135,12 +136,13 @@ export function periodosEnOrdenDelAnio(mesInicioAnio = 9): string[] {
   );
 }
 
+/**
+ * Procesos del informe en el formato antiguo (un texto por proceso), para los consumidores previos
+ * (formatos 18D02, informe de cierre). Acepta el formato nuevo con varias intervenciones por proceso
+ * (ver bimonthlyModel.ts). Ya NO rellena con la redacción de ejemplo cuando no hay datos.
+ */
 export function parseProcessesData(json: string): BimonthlyProcessItem[] {
-  try {
-    const data = JSON.parse(json);
-    if (Array.isArray(data) && data.length > 0) return data;
-  } catch {}
-  return getDefaultBimonthlyProcesses();
+  return aFormatoAntiguo(leerDatosBimensuales(json));
 }
 
 

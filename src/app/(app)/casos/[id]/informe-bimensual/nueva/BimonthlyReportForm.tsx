@@ -8,12 +8,12 @@ import { useFormState, useFormStatus } from "react-dom";
 import { useToastOnChange } from "@/components/Toast";
 import Link from "next/link";
 import { createBimonthlyReport, updateBimonthlyReport, type ActionState } from "../../../actions";
-import { generateBimonthlyMatrixSuggestions, getBimonthlyPeriodSummary } from "../../ai-actions";
-import type { BimonthlyReportRow, BimonthlyProcessItem } from "@/lib/types";
-import { BIMONTHLY_PERIODS, getEmptyBimonthlyProcesses, parseProcessesData, REGLAS_REDACCION_BIMENSUAL } from "@/lib/bimonthlyReport";
+import { getBimonthlyPeriodSummary } from "../../ai-actions";
+import type { BimonthlyReportRow } from "@/lib/types";
+import { BIMONTHLY_PERIODS } from "@/lib/bimonthlyReport";
 import { currentSchoolYearText } from "@/lib/schoolYearText";
+import MatrizIntervenciones from "./MatrizIntervenciones";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
-import AIAssistButton from "@/components/AIAssistButton";
 import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
 const initialState: ActionState = { error: null };
@@ -118,16 +118,6 @@ export default function BimonthlyReportForm({
       ? "FISICA"
       : "DIGITAL";
 
-  const [processes, setProcesses] = useState<BimonthlyProcessItem[]>(() => {
-    if (report && report.processes_data) {
-      return parseProcessesData(report.processes_data);
-    }
-    return getEmptyBimonthlyProcesses();
-  });
-
-  const [isDraftingAll, setIsDraftingAll] = useState(false);
-  const [aiGlobalError, setAiGlobalError] = useState<string | null>(null);
-  const [aiInfo, setAiInfo] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<string>(report?.period_months || defaultPeriod || periodSummary[0]?.periodo || BIMONTHLY_PERIODS[0]);
   const [resumen, setResumen] = useState<ResumenPeriodo[]>(periodSummary);
   const opcionesPeriodo = resumen.length > 0 ? resumen.map((r) => r.periodo) : BIMONTHLY_PERIODS;
@@ -141,86 +131,16 @@ export default function BimonthlyReportForm({
   };
 
   /** Periodo y año lectivo elegidos en el formulario (la IA usa solo registros de ese periodo). */
+  const [anioLectivo, setAnioLectivo] = useState<string>(report?.school_year_text || schoolYearText || currentSchoolYearText());
   const leerPeriodo = () => ({
     meses: (document.querySelector('[name="period_months"]') as HTMLSelectElement | null)?.value || "",
     anioLectivo: (document.querySelector('[name="school_year_text"]') as HTMLInputElement | null)?.value || "",
   });
-  const dmy = (iso: string) => iso.split("-").reverse().join("/");
-
-  const updateProcess = (index: number, field: keyof BimonthlyProcessItem, value: string) => {
-    setProcesses((prev) => {
-      const next = [...prev];
-      next[index] = { ...next[index], [field]: value };
-      return next;
-    });
-  };
-
-  const handleAutoDraftAll = async () => {
-    setIsDraftingAll(true);
-    setAiGlobalError(null);
-    setAiInfo(null);
-    try {
-      const periodo = leerPeriodo();
-      const res = await generateBimonthlyMatrixSuggestions(caseId, periodo);
-      if (res.error) {
-        setAiGlobalError(res.error);
-        return;
-      }
-      const rango = res.rango ? `del ${dmy(res.rango.desde)} al ${dmy(res.rango.hasta)}` : "";
-      if (!res.registros) {
-        setAiGlobalError(
-          `No hay seguimientos, atenciones, entrevistas, derivaciones ni actas de este caso ${rango} (${periodo.meses}). Registra primero los seguimientos del periodo o redacta la matriz a mano.`
-        );
-        return;
-      }
-      const sugerencias = res.suggestions || {};
-      setProcesses((prev) =>
-        prev.map((proc, idx) => {
-          const sug = sugerencias[proc.id || `proc-${idx + 1}`] || sugerencias[`proc-${idx + 1}`];
-          if (!sug) return proc;
-          return {
-            ...proc,
-            executed_by: sug.texto || proc.executed_by,
-            start_date: sug.inicio || proc.start_date,
-            end_date: sug.fin || proc.end_date,
-          };
-        })
-      );
-      setAiInfo(`Redactado con ${res.registros} registro(s) del caso ${rango}. Revisa cada celda y completa lo marcado con [COMPLETAR].`);
-    } catch {
-      setAiGlobalError("Error al conectar con la ayuda de IA.");
-    } finally {
-      setIsDraftingAll(false);
-    }
-  };
-
-  const addRow = () => {
-    setProcesses((prev) => [
-      ...prev,
-      {
-        id: `custom-${Date.now()}`,
-        process_name: "Acción complementaria de seguimiento",
-        executed_by: "",
-        beneficiaries_count: "1",
-        start_date: "",
-        end_date: "",
-      },
-    ]);
-  };
-
-  const removeRow = (index: number) => {
-    if (processes.length <= 1) return;
-    setProcesses((prev) => prev.filter((_, i) => i !== index));
-  };
-
   return (
     <form action={formAction} className="card p-6 space-y-6 max-w-5xl">
       {state.error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{state.error}</div>
       )}
-
-      {/* Input oculto con el JSON de los procesos */}
-      <input type="hidden" name="processes_data" value={JSON.stringify(processes)} />
 
       {/* Encabezado informativo */}
       <div className="border-b border-slate-200 pb-5 space-y-4">
@@ -251,7 +171,10 @@ export default function BimonthlyReportForm({
               type="text"
               name="school_year_text"
               defaultValue={report?.school_year_text || schoolYearText || currentSchoolYearText()}
-              onBlur={(e) => refrescarResumen(e.target.value)}
+              onBlur={(e) => {
+                setAnioLectivo(e.target.value);
+                refrescarResumen(e.target.value);
+              }}
               required
               className="input text-xs"
               placeholder={currentSchoolYearText()}
@@ -328,156 +251,21 @@ export default function BimonthlyReportForm({
         </div>
       </div>
 
-      {/* Matriz de los 8 Procesos de Acompañamiento */}
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 className="text-xs font-semibold text-slate-700 uppercase tracking-wide">
-              2. Matriz de Seguimiento al Plan de Acompañamiento
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Elija el periodo y pulse <strong>Completar matriz con IA</strong>: se redacta solo con los seguimientos, atenciones, entrevistas, derivaciones y actas del caso con fecha en ese periodo. También puede usar <strong>Dictar por voz 🎤</strong> o <strong>Ayuda de IA ✨</strong> en cada celda.
-            </p>
-            {aiInfo && (
-              <p className="text-xs text-emerald-700 mt-1 font-medium bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded inline-block">
-                {aiInfo}
-              </p>
-            )}
-            {aiGlobalError && (
-              <p className="text-xs text-red-600 mt-1 font-medium bg-red-50 border border-red-200 px-2 py-0.5 rounded inline-block">
-                {aiGlobalError}
-              </p>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleAutoDraftAll}
-              disabled={isDraftingAll}
-              className="inline-flex items-center gap-1.5 text-xs rounded-lg px-3 py-1.5 font-medium border border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100 disabled:opacity-60 transition-colors shadow-sm"
-              title="Redacta los 8 procesos con IA usando solo los seguimientos del caso registrados en el periodo elegido"
-            >
-              <span aria-hidden>✨</span>
-              <span>{isDraftingAll ? "Redactando matriz con IA..." : "Completar matriz con IA"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={addRow}
-              className="btn-secondary text-xs px-2.5 py-1.5 flex items-center gap-1 hover:bg-slate-100"
-            >
-              <span>+</span> Agregar fila
-            </button>
-          </div>
+      {/* Matriz: 8 apartados con varias intervenciones cada uno */}
+      <div className="space-y-2">
+        <div>
+          <h3 className="text-xs font-semibold text-slate-700 uppercase tracking-wide">2. Matriz de Seguimiento al Plan de Acompañamiento</h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Cada apartado admite varias intervenciones con sus propias fechas, ejecutores y beneficiarios. Solo se usa la documentación con fecha de ejecución dentro del periodo elegido; las propuestas de la IA se revisan antes de incorporarse.
+          </p>
         </div>
-
-        <div className="overflow-x-auto border border-slate-200 rounded-lg shadow-sm">
-          <table className="w-full text-left text-xs border-collapse divide-y divide-slate-200">
-            <thead className="bg-slate-100 text-slate-700 font-bold uppercase">
-              <tr>
-                <th className="py-2.5 px-3 w-1/4 border-r border-slate-200">PROCESO IMPLEMENTADO</th>
-                <th className="py-2.5 px-3 w-2/5 border-r border-slate-200">
-                  ¿QUIÉNES EJECUTARÁN? (institución que brindará el servicio)
-                </th>
-                <th className="py-2.5 px-2 w-28 text-center border-r border-slate-200">N° PERSONAS</th>
-                <th className="py-2.5 px-2 w-28 text-center border-r border-slate-200">FECHA INICIO</th>
-                <th className="py-2.5 px-2 w-28 text-center border-r border-slate-200">FECHA FINAL</th>
-                <th className="py-2.5 px-1.5 w-10 text-center"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 bg-white">
-              {processes.map((p, idx) => (
-                <tr key={p.id || idx} className="hover:bg-slate-50/50 align-top">
-                  <td className="p-2 border-r border-slate-100">
-                    <div className="flex items-center justify-between gap-1 mb-1.5">
-                      <span className="text-[10px] text-slate-400 font-medium">Proceso #{idx + 1}</span>
-                      <VoiceDictationButton
-                        targetId={`bimonthly-name-${idx}`}
-                        onResult={(val) => updateProcess(idx, "process_name", val)}
-                        compact
-                      />
-                    </div>
-                    <textarea
-                      id={`bimonthly-name-${idx}`}
-                      rows={3}
-                      value={p.process_name}
-                      onChange={(e) => updateProcess(idx, "process_name", e.target.value)}
-                      className="textarea text-xs font-semibold text-slate-800 !py-1 w-full"
-                      placeholder="Nombre del proceso"
-                    />
-                  </td>
-                  <td className="p-2 border-r border-slate-100">
-                    <div className="flex items-center justify-between gap-1 mb-1.5">
-                      <span className="text-[10px] text-slate-400 font-medium">Instancias y detalle</span>
-                      <div className="flex items-center gap-1.5">
-                        <VoiceDictationButton
-                          targetId={`bimonthly-exec-${idx}`}
-                          onResult={(val) => updateProcess(idx, "executed_by", val)}
-                          compact
-                        />
-                        <AIAssistButton
-                          targetId={`bimonthly-exec-${idx}`}
-                          caseId={caseId}
-                          fieldLabel={`Informe Bimensual de Violencia Sexual - Seguimiento estructurado por actores y entidades para: ${p.process_name}`}
-                          documentType="Seguimiento al Plan de Acompañamiento Institucional (informe bimensual, formato del Ministerio)"
-                          sectionPurpose={`Columna «¿Quiénes ejecutarán?» del proceso «${p.process_name}»: instancias que ejecutan el acompañamiento y lo actuado o informado en el periodo.`}
-                          institutionalRules={REGLAS_REDACCION_BIMENSUAL}
-                          getPeriodoBimensual={leerPeriodo}
-                          onResult={(val) => updateProcess(idx, "executed_by", val)}
-                          compact
-                        />
-                      </div>
-                    </div>
-                    <textarea
-                      id={`bimonthly-exec-${idx}`}
-                      rows={4}
-                      value={p.executed_by}
-                      onChange={(e) => updateProcess(idx, "executed_by", e.target.value)}
-                      className="textarea text-xs text-slate-700 !py-1 w-full font-normal"
-                      placeholder="Pulse «Completar matriz con IA» para redactar con los registros del periodo, o escriba aquí las instancias y lo actuado."
-                    />
-                  </td>
-                  <td className="p-2 border-r border-slate-100">
-                    <input
-                      type="text"
-                      value={p.beneficiaries_count}
-                      onChange={(e) => updateProcess(idx, "beneficiaries_count", e.target.value)}
-                      className="input text-xs text-center !py-1 w-full"
-                      placeholder="1 / NO APLICA"
-                    />
-                  </td>
-                  <td className="p-2 border-r border-slate-100">
-                    <input
-                      type="text"
-                      value={p.start_date}
-                      onChange={(e) => updateProcess(idx, "start_date", e.target.value)}
-                      className="input text-xs text-center !py-1 w-full"
-                      placeholder="dd/mm/aaaa"
-                    />
-                  </td>
-                  <td className="p-2 border-r border-slate-100">
-                    <input
-                      type="text"
-                      value={p.end_date}
-                      onChange={(e) => updateProcess(idx, "end_date", e.target.value)}
-                      className="input text-xs text-center !py-1 w-full"
-                      placeholder="dd/mm/aaaa"
-                    />
-                  </td>
-                  <td className="p-2 text-center align-middle">
-                    <button
-                      type="button"
-                      onClick={() => removeRow(idx)}
-                      title="Eliminar fila"
-                      className="text-slate-300 hover:text-red-500 font-bold p-1 text-sm"
-                    >
-                      &times;
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <MatrizIntervenciones
+          caseId={caseId}
+          storageKey={`bimensual-borrador:${caseId}:${report?.id || "nuevo"}`}
+          inicial={report?.processes_data}
+          periodo={`${periodo}|${anioLectivo}`}
+          leerPeriodo={leerPeriodo}
+        />
       </div>
 
       {/* Firmas y Respaldo Dual */}

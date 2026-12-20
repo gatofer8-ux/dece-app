@@ -49,15 +49,90 @@ const fechaDmy = (iso: string) => {
 };
 
 /** Recorta un texto largo para no desbordar el contexto. */
+/** Convierte campos guardados como JSON (listas de acciones, instancias…) en texto legible. */
+export function legible(v: unknown): string {
+  const crudo = String(v ?? "").trim();
+  if (!/^[[{]/.test(crudo)) return crudo;
+  let data: unknown;
+  try {
+    data = JSON.parse(crudo);
+  } catch {
+    return crudo;
+  }
+  const valor = (x: unknown): string => {
+    if (x === null || x === undefined || x === "") return "";
+    if (typeof x === "string") return /^\d{4}-\d{2}-\d{2}/.test(x) ? x.slice(0, 10).split("-").reverse().join("/") : x;
+    if (typeof x === "number" || typeof x === "boolean") return String(x);
+    if (Array.isArray(x)) return x.map(valor).filter(Boolean).join("; ");
+    if (typeof x === "object")
+      return Object.entries(x as Record<string, unknown>)
+        .map(([k, w]) => {
+          const t = valor(w);
+          return t ? `${k.replace(/_/g, " ")}: ${t}` : "";
+        })
+        .filter(Boolean)
+        .join(", ");
+    return "";
+  };
+  return valor(data);
+}
+
 const corto = (v: unknown, max = 700): string => {
-  const s = String(v ?? "").replace(/\s+/g, " ").trim();
+  const s = legible(v).replace(/\s+/g, " ").trim();
   return s.length > max ? `${s.slice(0, max)}…` : s;
 };
 
-interface Registro {
+export interface Registro {
   fecha: string;
   fuente: string;
   texto: string;
+  /** Identificador estable «tabla:id» del registro de origen. */
+  ref?: string;
+  tabla?: string;
+  /** Ruta interna al registro o a su módulo. */
+  enlace?: string;
+  /** Profesional que registró la información, si consta. */
+  profesional?: string;
+  /** individual (del expediente) o institucional (actividad colectiva de la institución). */
+  alcance?: "individual" | "institucional";
+}
+
+/** Ruta interna del registro de origen (para el panel de evidencias). */
+export function enlaceDeRegistro(tabla: string, id: string, caseId: string, fila?: Record<string, unknown>): string {
+  const c = `/casos/${caseId}`;
+  const mapa: Record<string, string> = {
+    case_actions: `${c}/seguimiento`,
+    daily_attentions: "/atencion-diaria",
+    case_interviews: `${c}/entrevistas`,
+    referrals: `${c}/derivaciones`,
+    appointments: "/citas",
+    case_care_plans: `${c}/atencion`,
+    case_care_followups: `${c}/atencion`,
+    case_observation_sheets: `${c}/observacion`,
+    socialization_acts: `${c}/socializacion`,
+    case_corresponsibility_acts: `${c}/corresponsabilidad`,
+    case_accompaniment_reports: `${c}/acompanamiento-tecnico`,
+    authority_advisory_acts: `${c}/asesoramiento-autoridad`,
+    case_restitution_plans: `${c}/restitucion`,
+    violence_reports: `${c}/hecho-violencia`,
+    situational_reports: `${c}/informe-situacional`,
+    case_alert_notifications: `${c}/alertas`,
+    dece_esquelas: `/esquelas/${id}`,
+    restorative_circle_fichas: `${c}/circulos-restaurativos`,
+    oficios: "/oficios",
+    student_question_interviews: `${c}/entrevistas-preguntas`,
+    evidence_documents: "/evidencias",
+    teacher_alerts: "/alertas",
+    psychosocial_consents: `${c}/consentimiento`,
+    restorative_circle_consents: `${c}/circulos-restaurativos`,
+    activities: `/actividades/${id}`,
+    activity_reports: fila?.activity_id ? `/actividades/${fila.activity_id}` : "/actividades",
+    eneis_fichas: fila?.session_id ? `/eneis/${fila.session_id}` : "/eneis",
+    eneis_actas: "/eneis/actas",
+    course_board_reports: "/juntas-curso",
+    attachments: c,
+  };
+  return mapa[tabla] || c;
 }
 
 /** Mes de inicio del año lectivo de la institución (9 = septiembre, Sierra-Amazonía). */
@@ -84,9 +159,12 @@ export function registrosDelPeriodo(caseId: string, rango: RangoPeriodo): Regist
       const params: string[] = [caseId];
       for (let i = 0; i < rangos; i++) params.push(rango.desde, rango.hasta);
       const filas = db.prepare(sql).all(...params) as Record<string, unknown>[];
+      const tabla = /FROM\s+(\w+)/i.exec(sql)?.[1] || fuente;
       for (const f of filas) {
         const r = armar(f);
-        if (r && r.texto.trim()) out.push(r);
+        if (!r || !r.texto.trim()) continue;
+        const id = String(f.id ?? "");
+        out.push({ ref: `${tabla}:${id}`, tabla, enlace: enlaceDeRegistro(tabla, id, caseId, f), alcance: "individual", ...r });
       }
     } catch (e) {
       logger.warn("ai-context", `registros del periodo omitidos (${fuente})`, e);

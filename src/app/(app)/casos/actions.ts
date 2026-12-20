@@ -28,6 +28,8 @@ import {
 import { getTodayEcuador } from "@/components/ui";
 import { guardarCamposAlerta18d02 } from "@/lib/formatos18d02";
 import { stripStandardLevel } from "@/lib/documentStandards";
+import { esCasoVS } from "@/lib/bimonthlyEvidence";
+import { leerDatosBimensuales, serializarDatosBimensuales } from "@/lib/bimonthlyModel";
 
 // Valores de catálogo aceptados. Un valor fuera de rango (formulario manipulado)
 // se coacciona al valor por defecto en vez de propagarse a la base.
@@ -1919,14 +1921,19 @@ export async function createBimonthlyReport(
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
   requireOwnedCase(caseId, institutionId);
+  if (!esCasoVS(caseId, institutionId)) {
+    return { error: "El seguimiento bimensual es exclusivo de expedientes de violencia sexual (VS)." };
+  }
 
   const id = randomUUID();
   const schoolYearText = str(formData, "school_year_text") || currentSchoolYearText();
-  const periodMonths = str(formData, "period_months") || "Mayo - Junio";
+  const periodMonths = str(formData, "period_months");
+  if (!periodMonths) return { error: "Elija el periodo bimensual del informe." };
   const institutionName = str(formData, "institution_name") || "";
   const amieCode = str(formData, "amie_code") || "";
   const victimInitials = str(formData, "victim_initials") || "";
-  const processesData = str(formData, "processes_data") || "[]";
+  // Se normaliza (varias intervenciones por proceso) y nunca se rellena con texto de ejemplo.
+  const processesData = serializarDatosBimensuales(leerDatosBimensuales(str(formData, "processes_data") || "[]"));
   const elaboratedByName = str(formData, "elaborated_by_name") || session.user.name || null;
   const elaboratedByRole = str(formData, "elaborated_by_role") || "DECE institucional";
   const reviewedByName = str(formData, "reviewed_by_name") || null;
@@ -2026,11 +2033,13 @@ export async function updateBimonthlyReport(
   requireOwnedCase(caseId, institutionId);
 
   const schoolYearText = str(formData, "school_year_text") || currentSchoolYearText();
-  const periodMonths = str(formData, "period_months") || "Mayo - Junio";
+  const periodMonths = str(formData, "period_months");
+  if (!periodMonths) return { error: "Elija el periodo bimensual del informe." };
   const institutionName = str(formData, "institution_name") || "";
   const amieCode = str(formData, "amie_code") || "";
   const victimInitials = str(formData, "victim_initials") || "";
-  const processesData = str(formData, "processes_data") || "[]";
+  // Se normaliza (varias intervenciones por proceso) y nunca se rellena con texto de ejemplo.
+  const processesData = serializarDatosBimensuales(leerDatosBimensuales(str(formData, "processes_data") || "[]"));
   const elaboratedByName = str(formData, "elaborated_by_name") || session.user.name || null;
   const elaboratedByRole = str(formData, "elaborated_by_role") || "DECE institucional";
   const reviewedByName = str(formData, "reviewed_by_name") || null;

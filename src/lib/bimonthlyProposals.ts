@@ -1,0 +1,288 @@
+/**
+ * Validación DETERMINISTA de las intervenciones que propone la IA para el informe bimensual.
+ * Nada llega al formulario si no supera estas reglas, sin depender de lo que diga el prompt:
+ *  - proceso válido y permitido (al regenerar un apartado solo se aceptan los de ese apartado);
+ *  - toda intervención cita al menos una fuente que existe entre las recuperadas del periodo;
+ *  - la fecha de inicio está en el periodo o, si es anterior, hay una fuente con fecha del periodo
+ *    (continuidad documentada); nunca posterior al periodo;
+ *  - lo planificado no se incorpora como ejecutado;
+ *  - las cantidades de beneficiarios solo se aceptan si el número aparece en la fuente;
+ *  - sin duplicados (misma fuente y proceso, o ya incorporada al informe).
+ * Módulo puro: sin base de datos ni IA.
+ */
+import {
+  aDmy,
+  aIso,
+  CATEGORIAS_BENEFICIARIOS,
+  claveDuplicado,
+  ESTADOS_INTERVENCION,
+  intervencionVacia,
+  PROCESOS_BIMENSUALES,
+  type Beneficiarios,
+  type CategoriaBeneficiario,
+  type EstadoIntervencion,
+  type IntervencionBimensual,
+  type OrigenIntervencion,
+  type TipoHecho,
+  cantidadesEnTexto,
+} from "./bimonthlyModel";
+
+export interface FuenteCandidata {
+  ref: string;
+  fecha: string; // YYYY-MM-DD
+  fuente: string;
+  texto: string;
+  enlace?: string;
+  tabla?: string;
+  beneficiarios?: Beneficiarios;
+  /** "pendiente": registro con fecha ya pasada sin constancia de ejecución (p. ej. actividad sin informe). */
+  tipoHecho?: TipoHecho;
+}
+
+export interface PropuestaIA {
+  proceso?: unknown;
+  fuentes?: unknown;
+  inicio?: unknown;
+  fin?: unknown;
+  estado?: unknown;
+  ejecutor?: unknown;
+  actores?: unknown;
+  descripcion?: unknown;
+  resultado?: unknown;
+  beneficiarios?: unknown;
+  tipo_hecho?: unknown;
+  justificacion?: unknown;
+}
+
+export interface PropuestaValidada {
+  procesoId: string;
+  intervencion: IntervencionBimensual;
+  avisos: string[];
+}
+
+export interface Rechazo {
+  motivo: string;
+  descripcion: string;
+}
+
+const txt = (v: unknown, max = 2000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** Objetos JSON completos de primer nivel dentro de un texto (tolera respuestas cortadas). */
+function objetosCompletos(texto: string): unknown[] {
+  const out: unknown[] = [];
+  const inicio = texto.indexOf("[");
+  if (inicio < 0) return out;
+  let nivel = 0;
+  let desde = -1;
+  let enCadena = false;
+  let escape = false;
+  for (let i = inicio + 1; i < texto.length; i++) {
+    const ch = texto[i];
+    if (enCadena) {
+      if (escape) escape = false;
+      else if (ch === "\\") escape = true;
+      else if (ch === '"') enCadena = false;
+      continue;
+    }
+    if (ch === '"') enCadena = true;
+    else if (ch === "{") {
+      if (nivel === 0) desde = i;
+      nivel++;
+    } else if (ch === "}") {
+      nivel--;
+      if (nivel === 0 && desde >= 0) {
+        try {
+          out.push(JSON.parse(texto.slice(desde, i + 1)));
+        } catch {}
+        desde = -1;
+      }
+    } else if (ch === "]" && nivel === 0) break;
+  }
+  return out;
+}
+
+/**
+ * Interpreta la respuesta JSON de la IA. Tolera texto alrededor y respuestas cortadas: en ese caso
+ * conserva las intervenciones completas. `interpretable` es false si no se reconoce ningún JSON.
+ */
+export function leerRespuestaIAConEstado(texto: string): { propuestas: PropuestaIA[]; interpretable: boolean } {
+  const limpio = texto.replace(/```(?:json)?/gi, "");
+  const m = limpio.match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+  if (m) {
+    try {
+      const data = JSON.parse(m[0]) as unknown;
+      if (Array.isArray(data)) return { propuestas: data as PropuestaIA[], interpretable: true };
+      const lista = (data as { intervenciones?: unknown }).intervenciones;
+      if (Array.isArray(lista)) return { propuestas: lista as PropuestaIA[], interpretable: true };
+    } catch {}
+  }
+  const parciales = objetosCompletos(limpio) as PropuestaIA[];
+  return { propuestas: parciales, interpretable: parciales.length > 0 || /"intervenciones"\s*:\s*\[\s*\]/.test(limpio) };
+}
+
+export function leerRespuestaIA(texto: string): PropuestaIA[] {
+  return leerRespuestaIAConEstado(texto).propuestas;
+}
+
+export function validarPropuestas(opts: {
+  propuestas: PropuestaIA[];
+  candidatos: FuenteCandidata[];
+  rango: { desde: string; hasta: string };
+  /** Procesos admitidos (todos, o solo el apartado que se regenera). */
+  procesos?: string[];
+  /** Claves de duplicado de las intervenciones que ya están en el informe. */
+  existentes?: Set<string>;
+  /** Fuentes ya incorporadas al informe (no se vuelven a proponer). */
+  incorporadas?: Set<string>;
+  origen?: OrigenIntervencion;
+}): { aceptadas: PropuestaValidada[]; rechazadas: Rechazo[] } {
+  const porRef = new Map(opts.candidatos.map((c) => [c.ref, c]));
+  const permitidos = new Set(opts.procesos && opts.procesos.length > 0 ? opts.procesos : PROCESOS_BIMENSUALES.map((p) => p.id));
+  const vistas = new Set(opts.existentes || []);
+  const aceptadas: PropuestaValidada[] = [];
+  const rechazadas: Rechazo[] = [];
+
+  for (const p of opts.propuestas) {
+    const descripcion = txt(p.descripcion);
+    const rechazar = (motivo: string) => rechazadas.push({ motivo, descripcion: descripcion.slice(0, 160) });
+    const procesoId = txt(p.proceso, 20);
+    if (!permitidos.has(procesoId)) {
+      rechazar(`Apartado no válido o no solicitado (${procesoId || "vacío"}).`);
+      continue;
+    }
+    if (!descripcion) {
+      rechazar("Sin descripción.");
+      continue;
+    }
+    const refs = Array.isArray(p.fuentes) ? (p.fuentes as unknown[]).filter((r): r is string => typeof r === "string") : [];
+    const fuentes = refs.map((r) => porRef.get(r)).filter((c): c is FuenteCandidata => !!c);
+    if (fuentes.length === 0) {
+      rechazar("No cita ninguna fuente recuperada del periodo (posible información inventada).");
+      continue;
+    }
+    if (opts.incorporadas && fuentes.every((f) => opts.incorporadas!.has(f.ref)) && !(opts.procesos && opts.procesos.length === 1)) {
+      rechazar("Sus fuentes ya están incorporadas al informe.");
+      continue;
+    }
+    let tipoHecho = (["confirmado", "declaracion", "planificado", "pendiente"] as const).find((x) => x === p.tipo_hecho) as TipoHecho | undefined;
+    if (tipoHecho === "planificado") {
+      // Programada con fecha ya cumplida pero sin informe de ejecución: no se omite; queda por verificar.
+      if (fuentes.every((f) => f.tipoHecho === "pendiente")) tipoHecho = "pendiente";
+      else {
+        rechazar("Actividad planificada: no se incorpora como ejecutada.");
+        continue;
+      }
+    }
+    if (tipoHecho !== "pendiente" && fuentes.every((f) => f.tipoHecho === "pendiente")) tipoHecho = "pendiente";
+    const fechasFuentes = fuentes.map((f) => f.fecha.slice(0, 10)).sort();
+    const fuenteEnPeriodo = fechasFuentes.some((f) => f >= opts.rango.desde && f <= opts.rango.hasta);
+    if (!fuenteEnPeriodo) {
+      rechazar("Ninguna de sus fuentes tiene fecha dentro del periodo.");
+      continue;
+    }
+    const avisos: string[] = [];
+    // Fecha de inicio: la indicada si es válida; si no, la de la primera fuente del periodo.
+    let inicioIso = aIso(txt(p.inicio, 20));
+    if (inicioIso && inicioIso > opts.rango.hasta) {
+      rechazar("Fecha de inicio posterior al periodo.");
+      continue;
+    }
+    if (inicioIso && inicioIso < opts.rango.desde) avisos.push("Proceso iniciado antes del periodo, con actuación documentada en el bimestre.");
+    if (!inicioIso) inicioIso = fechasFuentes.find((f) => f >= opts.rango.desde) || null;
+    let fin = txt(p.fin, 20);
+    if (/^en proceso$/i.test(fin)) fin = "En proceso";
+    else {
+      const finIso = aIso(fin);
+      fin = finIso && (!inicioIso || finIso >= inicioIso) && finIso <= opts.rango.hasta ? aDmy(finIso) : "";
+    }
+    // Beneficiarios: solo cantidades que constan en la fuente.
+    const textoFuentes = fuentes.map((f) => `${f.fuente} ${f.texto}`).join(" ");
+    const cantidades = cantidadesEnTexto(textoFuentes);
+    const beneficiarios: Beneficiarios = {};
+    if (p.beneficiarios && typeof p.beneficiarios === "object") {
+      for (const k of Object.keys(CATEGORIAS_BENEFICIARIOS) as CategoriaBeneficiario[]) {
+        const n = Number((p.beneficiarios as Record<string, unknown>)[k]);
+        if (!Number.isFinite(n) || n <= 0) continue;
+        const desdeFuente = fuentes.some((f) => f.beneficiarios?.[k] === n);
+        if (desdeFuente || cantidades[k]?.has(Math.round(n))) beneficiarios[k] = Math.round(n);
+        else avisos.push(`Cantidad de ${k} (${n}) sin respaldo en la fuente: no se incorporó.`);
+      }
+    }
+    const estadoTxt = txt(p.estado, 40);
+    let estado: EstadoIntervencion = estadoTxt in ESTADOS_INTERVENCION ? (estadoTxt as EstadoIntervencion) : "PENDIENTE_VERIFICACION";
+    if (fin === "En proceso") estado = "EN_PROCESO";
+    if (tipoHecho === "pendiente") {
+      if (estado !== "EN_PROCESO") estado = "PENDIENTE_VERIFICACION";
+      avisos.push("No consta informe o constancia de ejecución: verifique que se realizó antes de mantenerla en el informe.");
+    }
+
+    const intervencion = intervencionVacia({
+      inicio: inicioIso ? aDmy(inicioIso) : "",
+      fin,
+      estado,
+      ejecutor: txt(p.ejecutor, 300),
+      actores: txt(p.actores, 300),
+      descripcion,
+      resultado: txt(p.resultado, 800),
+      beneficiarios,
+      tipoHecho: tipoHecho || "confirmado",
+      fuentes: fuentes.map((f) => ({ ref: f.ref, modulo: f.fuente, fecha: f.fecha.slice(0, 10), enlace: f.enlace })),
+      origen: opts.origen || "ia",
+      revisada: false,
+      justificacion: txt(p.justificacion, 300) || undefined,
+    });
+    const clave = claveDuplicado(procesoId, intervencion);
+    if (vistas.has(clave)) {
+      rechazar("Duplicada: ya existe una intervención con las mismas fuentes en este apartado.");
+      continue;
+    }
+    vistas.add(clave);
+    aceptadas.push({ procesoId, intervencion, avisos });
+  }
+  aceptadas.sort((a, b) => (aIso(a.intervencion.inicio) || "").localeCompare(aIso(b.intervencion.inicio) || ""));
+  return { aceptadas, rechazadas };
+}
+
+/** Intervención SIN IA a partir de una fuente (para «Incorporar» desde el panel de evidencias). */
+export function intervencionDesdeFuente(c: FuenteCandidata, procesoId: string): PropuestaValidada {
+  const fecha = c.fecha.slice(0, 10);
+  return {
+    procesoId,
+    avisos: [],
+    intervencion: intervencionVacia({
+      inicio: aDmy(fecha),
+      fin: aDmy(fecha),
+      estado: "PENDIENTE_VERIFICACION",
+      ejecutor: c.tabla && ["activities", "activity_reports", "eneis_fichas", "eneis_actas"].includes(c.tabla) ? "DECE" : "",
+      descripcion: `${c.fuente}. ${c.texto}`.replace(/\s+/g, " ").trim(),
+      beneficiarios: c.beneficiarios || {},
+      fuentes: [{ ref: c.ref, modulo: c.fuente, fecha, enlace: c.enlace }],
+      origen: "automatica",
+      tipoHecho: "confirmado",
+    }),
+  };
+}
+
+/**
+ * Fecha de un dictado: día y mes dichos, año opcional. Si falta el año se deduce del periodo solo si
+ * ese mes pertenece al bimestre; si no, se pide confirmación. Devuelve también si cae fuera del periodo.
+ */
+export function fechaDeDictado(dia: number, mes: number, anio: number | null, rango: { desde: string; hasta: string }): { iso: string | null; aviso?: string; fueraDePeriodo: boolean } {
+  if (!(dia >= 1 && dia <= 31 && mes >= 1 && mes <= 12)) return { iso: null, aviso: "Fecha no reconocida en el dictado: complétela.", fueraDePeriodo: false };
+  const dd = String(dia).padStart(2, "0");
+  const mm = String(mes).padStart(2, "0");
+  let y = anio;
+  let aviso: string | undefined;
+  if (!y) {
+    const candidatos = [Number(rango.desde.slice(0, 4)), Number(rango.hasta.slice(0, 4))].filter((v, i, a) => a.indexOf(v) === i);
+    const enPeriodo = candidatos.filter((a) => `${a}-${mm}-${dd}` >= rango.desde && `${a}-${mm}-${dd}` <= rango.hasta);
+    if (enPeriodo.length === 1) {
+      y = enPeriodo[0];
+      aviso = `Año no dictado: se asumió ${y} por el periodo del informe. Confírmelo.`;
+    } else return { iso: null, aviso: `No se dictó el año de la fecha ${dd}/${mm} y no pertenece al periodo: confírmela.`, fueraDePeriodo: true };
+  }
+  const iso = aIso(`${y}-${mm}-${dd}`);
+  if (!iso) return { iso: null, aviso: "Fecha inexistente en el dictado.", fueraDePeriodo: false };
+  const fuera = iso < rango.desde || iso > rango.hasta;
+  return { iso, aviso: fuera ? `La fecha ${aDmy(iso)} está fuera del periodo del informe: no se incorpora automáticamente.` : aviso, fueraDePeriodo: fuera };
+}
