@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { pseudonymize } from "@/lib/aiPrivacy";
+import { restorePlaceholders } from "@/lib/entrevistaPreguntas";
 import { randomUUID } from "crypto";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
@@ -336,8 +338,21 @@ export async function generateCaseRecommendationsAiAction(opts: {
 }) {
   try {
     await requireRole(["ADMIN", "DECE"]);
-    const res = await draftCourseBoardCaseRecommendations(opts);
-    return res;
+    // La IA nunca recibe el nombre del estudiante: referencia neutra y textos seudonimizados.
+    const entities = { studentName: opts.studentName };
+    const res = await draftCourseBoardCaseRecommendations({
+      ...opts,
+      studentName: "el/la estudiante",
+      problematic: pseudonymize(opts.problematic || "", entities),
+      actionsTaken: pseudonymize(opts.actionsTaken || "", entities),
+    });
+    if ("error" in res) return res;
+    return {
+      coordination: restorePlaceholders(res.coordination),
+      academic: restorePlaceholders(res.academic),
+      climate: restorePlaceholders(res.climate),
+      protocols: restorePlaceholders(res.protocols),
+    };
   } catch (err: any) {
     console.error("[generateCaseRecommendationsAiAction] Error:", err);
     return { error: err?.message || "Error al generar recomendaciones con IA." };

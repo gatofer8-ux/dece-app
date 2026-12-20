@@ -18,12 +18,9 @@ import {
   type IndicatorsData,
   type RiskProtectionData,
 } from "@/lib/accompanimentReport";
-import {
-  studentGradeLabel,
-  isBachilleratoStudent,
-  getBachilleratoSpecialty,
-} from "@/lib/studentCourse";
-import type { CaseAccompanimentReportRow } from "@/lib/types";
+import { buildAccompanimentAiContext, accompanimentTextForAi } from "@/lib/accompanimentAiContext";
+import { restorePlaceholders } from "@/lib/entrevistaPreguntas";
+import type { CaseAccompanimentReportRow, CaseFileRow, StudentRow } from "@/lib/types";
 
 const TEXT_COLUMNS = [
   "report_date", "professional_managing", "professional_signing", "signing_date",
@@ -163,54 +160,15 @@ export async function draftAccompanimentField(
   if (!label) return { error: "Campo no válido." };
 
   let context = "";
+  let caseFile: CaseFileRow | undefined;
+  let student: StudentRow | undefined;
   try {
     const cf = db
-      .prepare("SELECT risk_type, description, detection_date, detection_source, code FROM case_files WHERE id = ? AND institution_id = ?")
-      .get(caseId, institutionId) as { risk_type: string; description: string; detection_date?: string; detection_source?: string; code?: string } | undefined;
-
-    const st = db
-      .prepare(`
-        SELECT s.full_name, s.course, s.parallel, s.education_level, s.bachillerato_specialty,
-               s.document_id, s.birth_date, s.gender, s.jornada, s.nationality,
-               s.representative, s.rep_phone, s.representative_document_id, s.lives_with, s.address
-        FROM case_files cf
-        JOIN students s ON s.id = cf.student_id
-        WHERE cf.id = ?
-      `)
-      .get(caseId) as any | undefined;
-
-    let studentDetails = "";
-    if (st) {
-      const fullGrade = studentGradeLabel(st) || [st.course, st.parallel].filter(Boolean).join(" ");
-      const isBach = isBachilleratoStudent(st);
-      const specialty = isBach ? getBachilleratoSpecialty(st) : "";
-
-      let ageStr = "";
-      if (st.birth_date) {
-        const t = new Date(st.birth_date).getTime();
-        if (!Number.isNaN(t)) {
-          const age = Math.floor((Date.now() - t) / (365.25 * 24 * 3600 * 1000));
-          if (age >= 0 && age < 100) ageStr = `${age} años`;
-        }
-      }
-
-      studentDetails = [
-        `DATOS DE IDENTIFICACIÓN DEL ESTUDIANTE (Deben constar con rigor en la redacción):`,
-        `- Nombres y apellidos completos: ${st.full_name}`,
-        `- Documento de identidad (C.I.): ${st.document_id || "s/n"}`,
-        `- Edad: ${ageStr || "s/n"}${st.birth_date ? ` (Fecha de nacimiento: ${st.birth_date})` : ""}`,
-        `- Nivel Educativo: ${isBach ? "BACHILLERATO" : (st.education_level || "Educación General Básica (EGB)")}`,
-        `- Pertenece a Bachillerato: ${isBach ? "SÍ (Estudiante de nivel Bachillerato)" : "NO (Educación General Básica - EGB)"}`,
-        isBach ? `- Especialidad / Figura Profesional de Bachillerato: ${specialty}` : "",
-        `- Grado / Curso oficial: ${fullGrade}`,
-        `- Jornada: ${st.jornada || "Matutina"}`,
-        `- Representante legal: ${st.representative || "s/n"}${st.rep_phone ? ` (Teléfono: ${st.rep_phone})` : ""}`,
-        st.lives_with ? `- Convivencia familiar: vive con ${st.lives_with}` : "",
-        st.address ? `- Domicilio: ${st.address}` : "",
-      ]
-        .filter(Boolean)
-        .join("\n");
-    }
+      .prepare("SELECT * FROM case_files WHERE id = ? AND institution_id = ?")
+      .get(caseId, institutionId) as CaseFileRow | undefined;
+    if (!cf) return { error: "Caso no encontrado." };
+    caseFile = cf;
+    student = db.prepare("SELECT * FROM students WHERE id = ?").get(cf.student_id) as StudentRow | undefined;
 
     const caseActions = db
       .prepare(`
@@ -260,24 +218,14 @@ export async function draftAccompanimentField(
       }
     }
 
-    const actionsText = actionItems.length
-      ? `HISTORIAL DE ACCIONES DE ACOMPAÑAMIENTO REALIZADAS (CON FECHAS OBLIGATORIAS):\n${actionItems.join("\n")}`
-      : `HISTORIAL DE ACCIONES: Caso detectado el ${cf?.detection_date || new Date().toISOString().slice(0, 10)}.`;
-
-    context = [
-      `EXPEDIENTE DEL CASO: Código ${cf?.code || "s/n"} | Tipo de riesgo: ${cf?.risk_type || ""}`,
-      cf?.description ? `Descripción / motivo del caso: ${cf.description}` : "",
-      cf?.detection_date ? `Fecha de detección: ${cf.detection_date}` : "",
-      studentDetails,
-      actionsText,
-    ]
-      .filter(Boolean)
-      .join("\n\n");
+    context = buildAccompanimentAiContext({ caseFile: cf, student, actionItems });
   } catch {
     context = "";
   }
 
-  const result = await draftText({ fieldLabel: label, context, currentText: currentText || "" });
+  // Sin caso cargado no se envía el texto del usuario (podría contener datos identificativos).
+  const safeCurrent = caseFile ? accompanimentTextForAi(currentText || "", caseFile, student) : "";
+  const result = await draftText({ fieldLabel: label, context, currentText: safeCurrent });
   if ("error" in result) return { error: result.error };
-  return { text: result.text };
+  return { text: restorePlaceholders(result.text) };
 }
