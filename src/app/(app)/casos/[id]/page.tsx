@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { studentGradeLabel } from "@/lib/studentCourse";
+import { esCasoVS } from "@/lib/bimonthlyEvidence";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
@@ -1535,9 +1536,15 @@ export default async function CasoDetallePage({
                   Seguimiento bimensual al plan de acompañamiento institucional con los 8 procesos normativos.
                 </p>
               </div>
-              <Link href={`/casos/${caseFile.id}/informe-bimensual/nueva`} className="text-xs text-brand-700 hover:underline font-medium">
-                + Nuevo informe bimensual
-              </Link>
+              {esCasoVS(caseFile.id, institutionId) ? (
+                <Link href={`/casos/${caseFile.id}/informe-bimensual/nueva`} className="text-xs text-brand-700 hover:underline font-medium">
+                  + Nuevo informe bimensual
+                </Link>
+              ) : (
+                <span className="text-[11px] text-slate-400" title="Este seguimiento es exclusivo de expedientes de violencia sexual">
+                  Solo para casos de violencia sexual
+                </span>
+              )}
             </div>
             <div className="space-y-2">
               {bimonthlyReports.map((r) => (

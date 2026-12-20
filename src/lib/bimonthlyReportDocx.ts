@@ -26,7 +26,7 @@ import {
   WidthType,
 } from "docx";
 import type { BimonthlyReportRow } from "./types";
-import { parseProcessesData } from "./bimonthlyReport";
+import { leerDatosBimensuales, filasDeProceso } from "./bimonthlyModel";
 import { parseDocxSignatures, createDocxSignatureParagraphs, createDocxCustodyCalloutTable, type DocxSignerInfo } from "./docxCustodyHelper";
 import { injectStandardsIntoDocx } from "./docxStandards";
 
@@ -57,9 +57,10 @@ const lineas = (texto: string | null | undefined, o: { bold?: boolean; centrado?
   return (ls.length ? ls : [""]).map((l) => parrafo(l, o));
 };
 
-function celda(children: Paragraph[], o: { ancho: number; gris?: boolean; centro?: boolean }) {
+function celda(children: Paragraph[], o: { ancho: number; gris?: boolean; centro?: boolean; filas?: number }) {
   return new TableCell({
     width: { size: o.ancho, type: WidthType.DXA },
+    rowSpan: o.filas && o.filas > 1 ? o.filas : undefined,
     shading: o.gris ? { type: ShadingType.CLEAR, color: "auto", fill: GRIS } : undefined,
     verticalAlign: o.centro ? VerticalAlign.CENTER : VerticalAlign.TOP,
     margins: { top: 40, bottom: 40, left: 80, right: 80 },
@@ -83,7 +84,8 @@ const PROC = [1918, 1926, 2234, 2234, 2232];
 const FIRMAS = [2837, 3403, 3401];
 
 export async function generateBimonthlyReportDocx(report: BimonthlyReportRow): Promise<Buffer> {
-  const procesos = parseProcessesData(report.processes_data);
+  // Una fila real por intervención; la celda del proceso se combina verticalmente.
+  const procesos = leerDatosBimensuales(report.processes_data).procesos.map(filasDeProceso);
   const firmas = parseDocxSignatures(report.signatures_json);
   const buscar = (...ids: string[]) => firmas.find((s) => ids.includes(s.signer_id || "")) || null;
   const tipoFirma = (s: DocxSignerInfo | null) => (s?.tipo === "digital" ? "DIGITAL" : s?.tipo === "fisica" ? "FISICA" : report.signature_type);
@@ -128,18 +130,20 @@ export async function generateBimonthlyReportDocx(report: BimonthlyReportRow): P
           encabezado("FECHA DE FINALIZACIÓN DEL ACOMPAÑAMIENTO", "(fecha de finalización del servicio)", PROC[4]),
         ],
       }),
-      ...procesos.map(
-        (p) =>
-          new TableRow({
-            cantSplit: false,
-            children: [
-              celda(lineas(p.process_name), { ancho: PROC[0], centro: true }),
-              celda(lineas(p.executed_by), { ancho: PROC[1] }),
-              celda(lineas(p.beneficiaries_count, { centrado: true }), { ancho: PROC[2], centro: true }),
-              celda(lineas(p.start_date, { centrado: true }), { ancho: PROC[3], centro: true }),
-              celda(lineas(p.end_date, { centrado: true }), { ancho: PROC[4], centro: true }),
-            ],
-          })
+      ...procesos.flatMap((filas) =>
+        filas.map(
+          (f, i) =>
+            new TableRow({
+              cantSplit: true,
+              children: [
+                ...(i === 0 ? [celda(lineas(f.proceso), { ancho: PROC[0], centro: true, filas: filas.length })] : []),
+                celda(lineas(f.texto), { ancho: PROC[1] }),
+                celda(lineas(f.personas, { centrado: true }), { ancho: PROC[2], centro: true }),
+                celda(lineas(f.inicio, { centrado: true }), { ancho: PROC[3], centro: true }),
+                celda(lineas(f.fin, { centrado: true }), { ancho: PROC[4], centro: true }),
+              ],
+            })
+        )
       ),
     ],
   });

@@ -9,6 +9,7 @@ import { currentSchoolYearText } from "@/lib/schoolYearText";
 import { previewNextReportNumber } from "@/lib/reportNumbering";
 import BimonthlyReportForm from "./BimonthlyReportForm";
 import { resumenPeriodosBimensuales, periodoSugerido } from "@/lib/bimonthlyContext";
+import { esCasoVS } from "@/lib/bimonthlyEvidence";
 
 export default async function NuevoInformeBimensualPage({ params }: { params: { id: string } }) {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -17,6 +18,17 @@ export default async function NuevoInformeBimensualPage({ params }: { params: { 
     .prepare("SELECT * FROM case_files WHERE id = ? AND institution_id = ?")
     .get(params.id, institutionId) as CaseFileRow | undefined;
   if (!caseFile) notFound();
+  if (!esCasoVS(caseFile.id, institutionId)) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Seguimiento bimensual no disponible" description={`Caso ${caseFile.code}`} />
+        <div className="card p-5 text-sm text-slate-700">
+          El Seguimiento al Plan de Acompañamiento Institucional (informe bimensual) es exclusivo de expedientes de violencia sexual.
+          Este expediente no está identificado como caso de violencia sexual (tipo de riesgo o ficha de reporte del hecho).
+        </div>
+      </div>
+    );
+  }
   const defaults = getCaseDocumentDefaults(caseFile.id, session, institutionId);
 
   const student = db.prepare("SELECT * FROM students WHERE id = ?").get(caseFile.student_id) as StudentRow;

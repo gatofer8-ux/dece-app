@@ -30,7 +30,7 @@ beforeAll(async () => {
   db.prepare("INSERT INTO users (id, name, email, password_hash, role, institution_id) VALUES ('u-informes','Profesional Ficticio','pf@ejemplo.test','h','DECE',?)").run(INST);
   db.prepare("INSERT INTO students (id, institution_id, full_name, course) VALUES ('s-informes', ?, 'Estudiante Ficticio', '8vo')").run(INST);
   db.prepare(
-    "INSERT INTO case_files (id, institution_id, code, student_id, opened_by_id, risk_type, description) VALUES (?, ?, 'C-1', 's-informes', 'u-informes', 'SALUD_MENTAL', 'd')"
+    "INSERT INTO case_files (id, institution_id, code, student_id, opened_by_id, risk_type, description) VALUES (?, ?, 'C-1', 's-informes', 'u-informes', 'VIOLENCIA_SEXUAL', 'd')"
   ).run(CASO, INST);
 });
 
@@ -81,7 +81,9 @@ describe("creación de informes del caso", () => {
     const secAntes = secuencia().n;
     db.exec("CREATE TEMP TRIGGER falla_bimensual BEFORE INSERT ON bimonthly_reports BEGIN SELECT RAISE(ABORT, 'falla simulada'); END;");
     try {
-      const res = await acciones.createBimonthlyReport(CASO, { error: null }, new FormData());
+      const fd = new FormData();
+      fd.append("period_months", "Septiembre - Octubre");
+      const res = await acciones.createBimonthlyReport(CASO, { error: null }, fd);
       expect(res).toEqual({ error: "falla simulada" });
     } finally {
       db.exec("DROP TRIGGER falla_bimensual");

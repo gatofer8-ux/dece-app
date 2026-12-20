@@ -1,0 +1,224 @@
+import { describe, it, expect } from "vitest";
+import {
+  leerDatosBimensuales,
+  serializarDatosBimensuales,
+  filasDeProceso,
+  intervencionVacia,
+  textoBeneficiarios,
+  validarIntervencion,
+  datosVacios,
+  aIso,
+  aDmy,
+  claveDuplicado,
+} from "./bimonthlyModel";
+import { validarPropuestas, fechaDeDictado, leerRespuestaIA, intervencionDesdeFuente, type FuenteCandidata } from "./bimonthlyProposals";
+import { parseProcessesData, getDefaultBimonthlyProcesses } from "./bimonthlyReport";
+
+// Datos ficticios. Periodo Septiembre - Octubre 2026.
+const RANGO = { desde: "2026-09-01", hasta: "2026-10-31" };
+const FUENTES: FuenteCandidata[] = [
+  { ref: "case_actions:a1", fecha: "2026-09-05", fuente: "Seguimiento: reunión con docente tutor", texto: "Coordinación pedagógica con el tutor." },
+  { ref: "socialization_acts:s1", fecha: "2026-09-18", fuente: "Acta de socialización con docentes", texto: "Se socializan recomendaciones con Vicerrectorado." },
+  { ref: "case_actions:a2", fecha: "2026-10-12", fuente: "Seguimiento", texto: "Seguimiento a los acuerdos pedagógicos con docentes." },
+  { ref: "activities:t1", fecha: "2026-10-02", fuente: "Actividad institucional: Taller prevención VS", texto: "Participantes registrados: 800 estudiantes y 96 docentes", beneficiarios: { estudiantes: 800, docentes: 96 } },
+  { ref: "activities:t2", fecha: "2026-10-20", fuente: "Actividad institucional: Taller EIS", texto: "35 estudiantes y 2 docentes" },
+  { ref: "case_actions:viejo", fecha: "2026-08-31", fuente: "Seguimiento", texto: "Antes del periodo." },
+];
+const pedagogica = (ref: string, inicio: string, desc: string) => ({ proceso: "proc-7", fuentes: [ref], inicio, fin: inicio, estado: "ATENCION_CONFIRMADA", ejecutor: "DECE", descripcion: desc, tipo_hecho: "confirmado" });
+
+describe("modelo con varias intervenciones por apartado", () => {
+  it("tres intervenciones pedagógicas en fechas distintas se conservan por separado", () => {
+    const { aceptadas } = validarPropuestas({
+      propuestas: [
+        pedagogica("case_actions:a1", "05/09/2026", "Reunión de coordinación pedagógica."),
+        pedagogica("socialization_acts:s1", "18/09/2026", "Socialización de recomendaciones educativas."),
+        pedagogica("case_actions:a2", "12/10/2026", "Seguimiento a los acuerdos pedagógicos."),
+      ],
+      candidatos: FUENTES,
+      rango: RANGO,
+    });
+    expect(aceptadas).toHaveLength(3);
+    const d = datosVacios();
+    d.procesos[6].intervenciones = aceptadas.map((a) => a.intervencion);
+    const filas = filasDeProceso(d.procesos[6]);
+    expect(filas.map((f) => f.inicio)).toEqual(["05/09/2026", "18/09/2026", "12/10/2026"]);
+    // Se guarda y se vuelve a leer sin perder intervenciones ni fechas.
+    const releido = leerDatosBimensuales(serializarDatosBimensuales(d));
+    expect(releido.procesos[6].intervenciones.map((i) => i.inicio)).toEqual(["05/09/2026", "18/09/2026", "12/10/2026"]);
+  });
+
+  it("dos talleres preventivos conservan sus propios beneficiarios por categoría", () => {
+    const { aceptadas } = validarPropuestas({
+      propuestas: [
+        { proceso: "proc-8", fuentes: ["activities:t1"], inicio: "02/10/2026", ejecutor: "DECE", descripcion: "Taller de prevención de violencia sexual.", beneficiarios: { estudiantes: 800, docentes: 96 }, tipo_hecho: "confirmado" },
+        { proceso: "proc-8", fuentes: ["activities:t2"], inicio: "20/10/2026", ejecutor: "DECE", descripcion: "Taller de EIS.", beneficiarios: { estudiantes: 35, docentes: 2 }, tipo_hecho: "confirmado" },
+      ],
+      candidatos: FUENTES,
+      rango: RANGO,
+    });
+    expect(aceptadas.map((a) => textoBeneficiarios(a.intervencion.beneficiarios))).toEqual(["800 estudiantes; 96 docentes", "35 estudiantes; 2 docentes"]);
+  });
+
+  it("no acepta cantidades sin respaldo ni asume 1 beneficiario", () => {
+    const { aceptadas } = validarPropuestas({
+      propuestas: [{ proceso: "proc-7", fuentes: ["case_actions:a1"], descripcion: "Reunión.", beneficiarios: { estudiantes: 1, docentes: 30 }, tipo_hecho: "confirmado" }],
+      candidatos: FUENTES,
+      rango: RANGO,
+    });
+    expect(aceptadas[0].intervencion.beneficiarios).toEqual({});
+    expect(aceptadas[0].avisos.join(" ")).toMatch(/sin respaldo/);
+  });
+
+  it("descarta lo inventado, lo planificado, lo de otro periodo y los duplicados", () => {
+    const { aceptadas, rechazadas } = validarPropuestas({
+      propuestas: [
+        { proceso: "proc-1", fuentes: ["no:existe"], descripcion: "Denuncia en Fiscalía.", tipo_hecho: "confirmado" },
+        { proceso: "proc-8", fuentes: ["activities:t1"], descripcion: "Taller futuro.", tipo_hecho: "planificado" },
+        { proceso: "proc-2", fuentes: ["case_actions:viejo"], descripcion: "Atención de agosto.", tipo_hecho: "confirmado" },
+        pedagogica("case_actions:a1", "05/09/2026", "Reunión."),
+        pedagogica("case_actions:a1", "05/09/2026", "Reunión (repetida)."),
+        { proceso: "proc-7", fuentes: ["case_actions:a2"], inicio: "05/11/2026", descripcion: "Fecha posterior.", tipo_hecho: "confirmado" },
+      ],
+      candidatos: FUENTES,
+      rango: RANGO,
+    });
+    expect(aceptadas).toHaveLength(1);
+    expect(rechazadas.map((r) => r.motivo).join("\n")).toMatch(/inventada[\s\S]*planificada[\s\S]*dentro del periodo[\s\S]*Duplicada[\s\S]*posterior/);
+  });
+
+  it("proceso iniciado antes del periodo: solo con actuación documentada en el bimestre", () => {
+    const con = validarPropuestas({ propuestas: [{ proceso: "proc-2", fuentes: ["case_actions:a1"], inicio: "10/06/2026", fin: "En proceso", descripcion: "Acompañamiento continuo.", tipo_hecho: "confirmado" }], candidatos: FUENTES, rango: RANGO });
+    expect(con.aceptadas).toHaveLength(1);
+    expect(con.aceptadas[0].intervencion.estado).toBe("EN_PROCESO");
+    expect(con.aceptadas[0].avisos.join(" ")).toMatch(/antes del periodo/);
+    const sin = validarPropuestas({ propuestas: [{ proceso: "proc-2", fuentes: ["case_actions:viejo"], inicio: "10/06/2026", descripcion: "Sin continuidad.", tipo_hecho: "confirmado" }], candidatos: FUENTES, rango: RANGO });
+    expect(sin.aceptadas).toHaveLength(0);
+  });
+
+  it("regenerar un apartado no admite propuestas de otros apartados", () => {
+    const { aceptadas, rechazadas } = validarPropuestas({
+      propuestas: [pedagogica("case_actions:a1", "05/09/2026", "Pedagógica."), { proceso: "proc-1", fuentes: ["case_actions:a2"], descripcion: "Legal.", tipo_hecho: "confirmado" }],
+      candidatos: FUENTES,
+      rango: RANGO,
+      procesos: ["proc-7"],
+    });
+    expect(aceptadas.map((a) => a.procesoId)).toEqual(["proc-7"]);
+    expect(rechazadas[0].motivo).toMatch(/no solicitado/);
+  });
+
+  it("generar dos veces con las mismas fuentes no duplica", () => {
+    const primera = validarPropuestas({ propuestas: [pedagogica("case_actions:a1", "05/09/2026", "Reunión.")], candidatos: FUENTES, rango: RANGO });
+    const existentes = new Set(primera.aceptadas.map((a) => claveDuplicado(a.procesoId, a.intervencion)));
+    const segunda = validarPropuestas({ propuestas: [pedagogica("case_actions:a1", "05/09/2026", "Reunión.")], candidatos: FUENTES, rango: RANGO, existentes });
+    expect(segunda.aceptadas).toHaveLength(0);
+  });
+
+  it("la respuesta de la IA se interpreta aunque venga con texto alrededor", () => {
+    expect(leerRespuestaIA('Claro: {"intervenciones":[{"proceso":"proc-7"}]} fin')).toHaveLength(1);
+    expect(leerRespuestaIA("sin json")).toEqual([]);
+  });
+
+  it("incorporar una fuente sin IA conserva su fecha y su referencia", () => {
+    const p = intervencionDesdeFuente(FUENTES[3], "proc-8");
+    expect(p.intervencion.inicio).toBe("02/10/2026");
+    expect(p.intervencion.fuentes[0].ref).toBe("activities:t1");
+    expect(textoBeneficiarios(p.intervencion.beneficiarios)).toBe("800 estudiantes; 96 docentes");
+  });
+});
+
+describe("validaciones y fechas", () => {
+  it("bordes del bimestre y fechas inválidas", () => {
+    expect(aIso("01/09/2026")).toBe("2026-09-01");
+    expect(aIso("31/02/2026")).toBeNull();
+    expect(aDmy("2026-10-31")).toBe("31/10/2026");
+    const fuera = intervencionVacia({ descripcion: "x", inicio: "01/11/2026", origen: "ia" });
+    expect(validarIntervencion(fuera, RANGO).join(" ")).toMatch(/posterior al periodo/);
+    const planificada = intervencionVacia({ descripcion: "x", inicio: "05/09/2026", tipoHecho: "planificado", estado: "FINALIZADO" });
+    expect(validarIntervencion(planificada, RANGO).join(" ")).toMatch(/planificada/);
+  });
+
+  it("dictado: año deducido del periodo, varias fechas y fecha fuera del periodo", () => {
+    expect(fechaDeDictado(15, 10, null, RANGO)).toMatchObject({ iso: "2026-10-15", fueraDePeriodo: false });
+    expect(fechaDeDictado(15, 10, null, RANGO).aviso).toMatch(/Confírmelo/);
+    expect(fechaDeDictado(3, 9, 2026, RANGO)).toMatchObject({ iso: "2026-09-03", fueraDePeriodo: false });
+    expect(fechaDeDictado(20, 11, null, RANGO)).toMatchObject({ iso: null, fueraDePeriodo: true });
+    expect(fechaDeDictado(20, 11, 2026, RANGO).fueraDePeriodo).toBe(true);
+    // Periodo que cruza el cambio de año.
+    expect(fechaDeDictado(10, 1, null, { desde: "2026-12-01", hasta: "2027-01-31" }).iso).toBe("2027-01-10");
+  });
+});
+
+describe("compatibilidad y ausencia de datos de ejemplo", () => {
+  it("un informe vacío no trae ningún texto de la plantilla de ejemplo", () => {
+    const d = leerDatosBimensuales("");
+    expect(d.procesos).toHaveLength(8);
+    expect(d.procesos.every((p) => p.intervenciones.length === 0)).toBe(true);
+    const json = JSON.stringify(parseProcessesData(""));
+    expect(json).not.toMatch(/Junta Distrital|Viceministerio|Mi cuerpo se cuida|100 estudiantes/);
+  });
+
+  it("los informes guardados con el formato antiguo se leen como una intervención por proceso", () => {
+    const d = leerDatosBimensuales(JSON.stringify(getDefaultBimonthlyProcesses()));
+    expect(d.procesos[0].intervenciones).toHaveLength(1);
+    expect(d.procesos[0].intervenciones[0].origen).toBe("anterior");
+    expect(d.procesos[7].intervenciones[0].beneficiarios).toEqual({ estudiantes: 100 });
+  });
+
+  it("apartado sin intervenciones con estado confirmado sale como una fila con ese estado", () => {
+    const d = datosVacios();
+    d.procesos[5].estado = "NO_APLICA";
+    d.procesos[5].nota = "Según lo referido por la representante.";
+    expect(filasDeProceso(d.procesos[5])[0].texto).toMatch(/No aplica[\s\S]*representante/);
+  });
+});
+
+describe("respuestas de la IA cortadas", () => {
+  it("conserva las intervenciones completas de un JSON truncado y avisa si no hay JSON", async () => {
+    const { leerRespuestaIAConEstado } = await import("./bimonthlyProposals");
+    const cortado = '{"intervenciones":[{"proceso":"proc-7","descripcion":"Uno {con llaves}"},{"proceso":"proc-8","descripcion":"Dos"},{"proceso":"proc-1","descr';
+    const r = leerRespuestaIAConEstado(cortado);
+    expect(r.propuestas.map((p) => p.proceso)).toEqual(["proc-7", "proc-8"]);
+    expect(r.interpretable).toBe(true);
+    expect(leerRespuestaIAConEstado("Lo siento, no puedo.").interpretable).toBe(false);
+    expect(leerRespuestaIAConEstado('```json\n{"intervenciones":[]}\n```').interpretable).toBe(true);
+  });
+});
+
+describe("respaldo de cantidades", () => {
+  it("solo un número unido a una categoría respalda la cantidad", async () => {
+    const { cantidadesEnTexto } = await import("./bimonthlyModel");
+    const c = cantidadesEnTexto("Reunión del 18/09/2025 (caso C-1) con la estudiante; taller con 35 estudiantes y 2 docentes; luego 120 estudiantes de básica superior");
+    expect(Array.from(c.estudiantes || [])).toEqual([35, 120]);
+    expect(Array.from(c.docentes || [])).toEqual([2]);
+    const { aceptadas } = validarPropuestas({
+      propuestas: [{ proceso: "proc-2", fuentes: ["case_actions:a1"], descripcion: "Entrevista.", beneficiarios: { estudiantes: 1 }, tipo_hecho: "confirmado" }],
+      candidatos: [{ ref: "case_actions:a1", fecha: "2026-09-01", fuente: "Entrevista 1", texto: "Entrevista del 01/09/2026 a la estudiante" }],
+      rango: RANGO,
+    });
+    expect(aceptadas[0].intervencion.beneficiarios).toEqual({});
+  });
+});
+
+describe("actividades sin informe de ejecución", () => {
+  it("con fecha ya cumplida se proponen como pendientes de verificación, no se omiten", () => {
+    const fuente = { ref: "activities:x", fecha: "2026-10-02", fuente: "Actividad institucional", texto: "Población: 120 estudiantes. Sin informe de ejecución registrado", tipoHecho: "pendiente" as const };
+    const { aceptadas } = validarPropuestas({
+      propuestas: [{ proceso: "proc-8", fuentes: ["activities:x"], descripcion: "Taller programado.", estado: "FINALIZADO", tipo_hecho: "planificado", beneficiarios: { estudiantes: 120 } }],
+      candidatos: [fuente],
+      rango: RANGO,
+    });
+    expect(aceptadas).toHaveLength(1);
+    expect(aceptadas[0].intervencion.estado).toBe("PENDIENTE_VERIFICACION");
+    expect(aceptadas[0].avisos.join(" ")).toMatch(/No consta informe/);
+  });
+});
+
+describe("texto legible de las fuentes", () => {
+  it("los campos guardados como JSON no llegan crudos al informe", async () => {
+    const { legible } = await import("./bimonthlyContext");
+    expect(legible('[{"instancia":"Distrito ficticio","fecha":"2026-09-18"}]')).toBe("instancia: Distrito ficticio, fecha: 18/09/2026");
+    expect(legible('["INDIVIDUAL","FAMILIAR"]')).toBe("INDIVIDUAL; FAMILIAR");
+    expect(legible("texto normal")).toBe("texto normal");
+    expect(legible("[no json")).toBe("[no json");
+  });
+});

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import type { CaseFileRow, StudentRow, BimonthlyReportRow } from "@/lib/types";
-import { parseProcessesData } from "@/lib/bimonthlyReport";
+import { leerDatosBimensuales, filasDeProceso } from "@/lib/bimonthlyModel";
 import PrintButton from "@/components/PrintButton";
 import StandardsBlock from "@/components/StandardsBlock";
 import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
@@ -41,7 +41,8 @@ export default async function ImprimirInformeBimensualPage({
   const elaboratedSig = signatures.elaborated;
   const reviewedSig = signatures.reviewed;
   const approvedSig = signatures.approved;
-  const processes = parseProcessesData(report.processes_data);
+  // Una fila por intervención; la celda del proceso abarca todas sus filas.
+  const procesos = leerDatosBimensuales(report.processes_data).procesos.map(filasDeProceso);
 
   return (
     <div className="bg-white min-h-screen py-6 px-4 sm:px-8 text-black text-xs print:py-0 print:px-0">
@@ -182,25 +183,21 @@ export default async function ImprimirInformeBimensualPage({
             </tr>
           </thead>
           <tbody>
-            {processes.map((p, idx) => (
-              <tr key={p.id || idx} className="align-top">
-                <td className="p-2 border border-black font-semibold text-slate-900 bg-[#f9fafb]">
-                  {p.process_name}
-                </td>
-                <td className="p-2 border border-black text-slate-800 whitespace-pre-line">
-                  {p.executed_by || "—"}
-                </td>
-                <td className="p-2 border border-black text-center font-medium text-slate-900">
-                  {p.beneficiaries_count || "—"}
-                </td>
-                <td className="p-2 border border-black text-center text-slate-800">
-                  {p.start_date || "—"}
-                </td>
-                <td className="p-2 border border-black text-center text-slate-800">
-                  {p.end_date || "—"}
-                </td>
-              </tr>
-            ))}
+            {procesos.flatMap((filas, pIdx) =>
+              filas.map((f, i) => (
+                <tr key={`${pIdx}-${i}`} className="align-top break-inside-avoid">
+                  {i === 0 && (
+                    <td rowSpan={filas.length} className="p-2 border border-black font-semibold text-slate-900 bg-[#f9fafb] align-middle">
+                      {f.proceso}
+                    </td>
+                  )}
+                  <td className="p-2 border border-black text-slate-800 whitespace-pre-line">{f.texto || "—"}</td>
+                  <td className="p-2 border border-black text-center font-medium text-slate-900">{f.personas || "—"}</td>
+                  <td className="p-2 border border-black text-center text-slate-800">{f.inicio || "—"}</td>
+                  <td className="p-2 border border-black text-center text-slate-800">{f.fin || "—"}</td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
 

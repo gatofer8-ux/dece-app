@@ -67,6 +67,11 @@ export default function VoiceDictationButton({
   const restartTimerRef = useRef<any>(null);
   // Texto provisional aún no confirmado: si el navegador corta antes de confirmarlo, no se pierde.
   const lastInterimRef = useRef("");
+  // Posición de inserción: el texto dictado entra en el cursor o reemplaza la selección (no siempre al final).
+  const insertPosRef = useRef<{ start: number; end: number } | null>(null);
+  // Valor del campo antes del dictado, para «Deshacer dictado».
+  const [valorPrevio, setValorPrevio] = useState<string | null>(null);
+  const valorPrevioRef = useRef<string | null>(null);
 
   // Referencias para MediaRecorder
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -255,7 +260,16 @@ export default function VoiceDictationButton({
         target instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
       const valueSetter = Object.getOwnPropertyDescriptor(prototype, "value")?.set;
 
-      const currentValue = target.value || "";
+      const fullValue = target.value || "";
+      if (valorPrevioRef.current === null) {
+        valorPrevioRef.current = fullValue;
+        setValorPrevio(fullValue);
+      }
+      const pos = insertPosRef.current;
+      const start = pos ? Math.min(pos.start, fullValue.length) : fullValue.length;
+      const end = pos ? Math.min(Math.max(pos.end, start), fullValue.length) : fullValue.length;
+      const currentValue = fullValue.slice(0, start);
+      const after = fullValue.slice(end);
       const needsSpace = currentValue.length > 0 && !/[\s\n]$/.test(currentValue);
       const isStartOfParagraph = /[\n]$/.test(currentValue);
 
@@ -265,7 +279,9 @@ export default function VoiceDictationButton({
         textToInsert = textToInsert.charAt(0).toUpperCase() + textToInsert.slice(1);
       }
 
-      const newValue = currentValue + (needsSpace ? " " : "") + textToInsert + " ";
+      const inserted = currentValue + (needsSpace ? " " : "") + textToInsert + (after && /^\s/.test(after) ? "" : " ");
+      const newValue = inserted + after;
+      insertPosRef.current = { start: inserted.length, end: inserted.length };
 
       if (valueSetter) {
         valueSetter.call(target, newValue);
@@ -678,13 +694,36 @@ export default function VoiceDictationButton({
     return hasWebSpeech ? "webspeech" : "audio-record";
   }
 
+  function prepararInsercion() {
+    const t = getTargetElement();
+    const v = t?.value || "";
+    const a = t && typeof t.selectionStart === "number" ? t.selectionStart : v.length;
+    const b = t && typeof t.selectionEnd === "number" ? t.selectionEnd : v.length;
+    // Si el campo nunca tuvo el foco, el navegador informa 0: entonces se agrega al final.
+    insertPosRef.current = t && (a > 0 || b > 0 || v.length === 0) ? { start: a ?? v.length, end: b ?? v.length } : { start: v.length, end: v.length };
+    valorPrevioRef.current = null;
+    setValorPrevio(null);
+  }
+
+  function deshacerDictado() {
+    const t = getTargetElement();
+    if (!t || valorPrevioRef.current === null) return;
+    const proto = t instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(t, valorPrevioRef.current);
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+    t.dispatchEvent(new Event("change", { bubbles: true }));
+    if (onResult) onResult(valorPrevioRef.current);
+    valorPrevioRef.current = null;
+    setValorPrevio(null);
+  }
+
   function handleButtonClick() {
     if (state === "listening-live" || state === "recording-audio") {
       stopAll();
     } else if (state === "transcribing") {
       // Bloqueado mientras transcribe
       return;
-    } else if (resolveEngine() === "webspeech") {
+    } else if ((prepararInsercion(), resolveEngine() === "webspeech")) {
       startWebSpeech();
     } else {
       startAudioRecording();
@@ -761,6 +800,17 @@ export default function VoiceDictationButton({
           </>
         )}
       </button>
+
+      {state === "idle" && valorPrevio !== null && (
+        <button
+          type="button"
+          onClick={deshacerDictado}
+          className={`rounded-full border border-slate-300 bg-white text-slate-600 hover:bg-slate-50 ${compact ? "text-[10px] px-1.5 py-0.5" : "text-[11px] px-2 py-0.5"}`}
+          title="Quita el último texto dictado y deja el campo como estaba antes"
+        >
+          ↶ Deshacer dictado
+        </button>
+      )}
 
       {/* Selector manual de motor: solo tiene sentido si ambos están disponibles y no hay dictado en curso. */}
       {state === "idle" && hasWebSpeech && hasMediaRecorder && (
