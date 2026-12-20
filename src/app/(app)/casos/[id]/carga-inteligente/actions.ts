@@ -24,6 +24,22 @@ function requireOwnedCase(caseId: string, institutionId: string) {
 /**
  * Procesa el archivo físico subido, ejecuta OCR local y extrae los campos
  */
+/**
+ * Registra la actuación en la bitácora del caso con las columnas reales de case_actions
+ * (antes se usaban axis/title/details/created_by, que no existen, y la carga fallaba entera).
+ */
+function registrarEnBitacora(r: { actionId: string; caseId: string; authorId: string; fecha: string; tipo: string; descripcion: string; attachmentId: string | null }) {
+  db.prepare("INSERT INTO case_actions (id, case_file_id, author_id, date, type, description) VALUES (?, ?, ?, ?, ?, ?)").run(
+    r.actionId,
+    r.caseId,
+    r.authorId,
+    r.fecha,
+    r.tipo,
+    r.descripcion
+  );
+  if (r.attachmentId) db.prepare("UPDATE attachments SET case_action_id = ? WHERE id = ?").run(r.actionId, r.attachmentId);
+}
+
 export async function analyzeScannedDocumentAction(caseId: string, formData: FormData) {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
@@ -210,17 +226,16 @@ export async function confirmAndSaveOcrDocumentAction(payload: {
 
         // Registrar acción en la bitácora del caso
         const actionId = randomUUID();
-        db.prepare(`
-          INSERT INTO case_actions (id, case_file_id, date, axis, title, details, author_id, created_by)
-          VALUES (?, ?, ?, 'SEGUIMIENTO', 'Acta de Corresponsabilidad (Documento Físico Digitalizado)', ?, ?, ?)
-        `).run(
+        registrarEnBitacora({
           actionId,
-          payload.caseId,
-          d.act_date || new Date().toISOString().split("T")[0],
-          `Se procesó y digitalizó el Acta de Corresponsabilidad física entregada por ${payload.presentedByRole} (${payload.presentedByName || "N/A"}). El archivo original reposa en los adjuntos del caso.`,
-          session.user.id,
-          session.user.id
-        );
+          caseId: payload.caseId,
+          authorId: session.user.id,
+          fecha: d.act_date || new Date().toISOString().split("T")[0],
+          tipo: "Acta de Corresponsabilidad (Documento Físico Digitalizado)",
+          descripcion: `Se procesó y digitalizó el Acta de Corresponsabilidad física entregada por ${payload.presentedByRole} (${payload.presentedByName || "N/A"}). El archivo original reposa en los adjuntos del caso.`,
+          // El adjunto queda vinculado a la actuación (su fecha es la del documento).
+          attachmentId: attachmentId,
+        });
       } else if (payload.documentType === "FICHA_ALERTA") {
         db.prepare(`
           INSERT INTO case_alert_notifications (
@@ -293,31 +308,29 @@ export async function confirmAndSaveOcrDocumentAction(payload: {
 
         // Registrar acción en la bitácora del caso
         const actionId = randomUUID();
-        db.prepare(`
-          INSERT INTO case_actions (id, case_file_id, date, axis, title, details, author_id, created_by)
-          VALUES (?, ?, ?, 'PREVENCION', 'Ficha de Notificación de Alerta (Documento Físico Digitalizado)', ?, ?, ?)
-        `).run(
+        registrarEnBitacora({
           actionId,
-          payload.caseId,
-          d.fecha_entrega_dece || new Date().toISOString().split("T")[0],
-          `Ficha física de notificación de alerta procesada mediante OCR y agregada al expediente. Presentada por: ${payload.presentedByRole} (${payload.presentedByName || "N/A"}). Respaldo escaneado archivado.`,
-          session.user.id,
-          session.user.id
-        );
+          caseId: payload.caseId,
+          authorId: session.user.id,
+          fecha: d.fecha_entrega_dece || new Date().toISOString().split("T")[0],
+          tipo: "Ficha de Notificación de Alerta (Documento Físico Digitalizado)",
+          descripcion: `Ficha física de notificación de alerta procesada mediante OCR y agregada al expediente. Presentada por: ${payload.presentedByRole} (${payload.presentedByName || "N/A"}). Respaldo escaneado archivado.`,
+          // El adjunto queda vinculado a la actuación (su fecha es la del documento).
+          attachmentId: attachmentId,
+        });
       } else {
         // Documento institucional general
         const actionId = randomUUID();
-        db.prepare(`
-          INSERT INTO case_actions (id, case_file_id, date, axis, title, details, author_id, created_by)
-          VALUES (?, ?, ?, 'SEGUIMIENTO', 'Documento Físico Digitalizado (Adjunto)', ?, ?, ?)
-        `).run(
+        registrarEnBitacora({
           actionId,
-          payload.caseId,
-          new Date().toISOString().split("T")[0],
-          `Documento físico archivado con trazabilidad. Presentado por: ${payload.presentedByRole} (${payload.presentedByName || "N/A"}). Archivo: ${payload.filename}`,
-          session.user.id,
-          session.user.id
-        );
+          caseId: payload.caseId,
+          authorId: session.user.id,
+          fecha: new Date().toISOString().split("T")[0],
+          tipo: "Documento Físico Digitalizado (Adjunto)",
+          descripcion: `Documento físico archivado con trazabilidad. Presentado por: ${payload.presentedByRole} (${payload.presentedByName || "N/A"}). Archivo: ${payload.filename}`,
+          // Documento sin fecha propia: no se vincula (la fecha de carga no es fecha de intervención).
+          attachmentId: null,
+        });
       }
 
       // 4. Registrar auditoría global
