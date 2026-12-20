@@ -4,6 +4,7 @@
  * informe (seguimientos, atenciones, entrevistas, derivaciones, citas, planes, actas…),
  * en orden cronológico y seudonimizados.
  */
+import { lineaGeneroEstudiante } from "./generoEstudiante";
 import { db } from "./db";
 import { logger } from "./logger";
 import { caseEntities, RISK_TYPE_LABELS } from "./caseContext";
@@ -417,12 +418,18 @@ export function buildBimonthlyContext(caseId: string, institutionId: string, per
   const rango = rangoDelPeriodo(periodMonths, schoolYearText, mesInicioDeInstitucion(institutionId, schoolYearText));
 
   if (isHeightenedConfidentiality(caseFile.risk_type)) {
-    return { texto: minimalCaseContext({ code: caseFile.code, riskLabel, status: caseFile.status, priority: caseFile.priority }), rango, registros: 0 };
+    return {
+      texto: [minimalCaseContext({ code: caseFile.code, riskLabel, status: caseFile.status, priority: caseFile.priority }), lineaGeneroEstudiante(student?.gender)].filter(Boolean).join("\n"),
+      rango,
+      registros: 0,
+    };
   }
 
   const lineas: string[] = [
     `EXPEDIENTE: Código ${caseFile.code} | Tipo de caso: ${riskLabel}${caseFile.risk_type_other ? ` (${caseFile.risk_type_other})` : ""} | Estado: ${caseFile.status}`,
   ];
+  const genero = lineaGeneroEstudiante(student?.gender);
+  if (genero) lineas.push(genero);
   if (!rango) {
     lineas.push(`PERIODO DEL INFORME: «${periodMonths}» del año lectivo ${schoolYearText} (no se pudo determinar el rango de fechas).`);
     lineas.push("No hay registros del periodo disponibles: usa [COMPLETAR] en todo lo que dependa de lo actuado en el periodo.");
