@@ -40,6 +40,8 @@ export interface ReportConfigParts {
   numberingMode: ReportNumberingMode;
   /** Sigla de cada tipo de documento (solo se usa en EQUIPO_TIPO). */
   typeCodes: Record<string, string>;
+  /** Siglas cuyo número va sin el código de la institución (solo EQUIPO_TIPO). */
+  siglasSinInstitucion?: string[];
 }
 
 /**
@@ -194,6 +196,7 @@ export function getReportConfigParts(
   const schoolYearCode = normalizeSchoolYearCode(schoolYearText);
   const numberingMode = parseNumberingMode(institution?.report_numbering_mode);
   const typeCodes = parseReportTypeCodes(institution?.report_type_codes);
+  const siglasSinInstitucion = parseSiglasSinInstitucion(institution?.report_type_codes);
 
   return {
     mineducCode,
@@ -205,6 +208,7 @@ export function getReportConfigParts(
     schoolYearCode,
     numberingMode,
     typeCodes,
+    siglasSinInstitucion,
   };
 }
 
@@ -264,6 +268,22 @@ export function parseReportTypeCodes(raw?: string | null): Record<string, string
   return result;
 }
 
+/**
+ * Clave, dentro del mismo JSON de siglas, con las siglas cuyo número va sin el código de la
+ * institución (p. ej. una matriz que escribe «001-CZ3-18D01-DECE-IC-26/27»).
+ */
+export const SIN_INSTITUCION_KEY = "_sinInstitucion";
+
+export function parseSiglasSinInstitucion(raw?: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const lista = JSON.parse(raw)?.[SIN_INSTITUCION_KEY];
+    return Array.isArray(lista) ? Array.from(new Set(lista.map((x: unknown) => cleanTypeCode(typeof x === "string" ? x : "")).filter(Boolean))) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Sigla del tipo de documento; para un tipo no catalogado usa el propio tipo. */
 export function reportTypeCode(reportType: string, typeCodes: Record<string, string>): string {
   return typeCodes[reportType] || cleanTypeCode(reportType) || "DOC";
@@ -284,8 +304,11 @@ export function buildTeamReportNumberString(parts: {
   typeCode: string;
   schoolYear: string;
   sequence: number;
+  /** Sin el código de la institución (según la sigla). */
+  omitInstitution?: boolean;
 }): string {
-  return `${formatSequenceNumber(parts.sequence)}-${parts.zone}-${parts.district}-${parts.institution}-${parts.dece}-${parts.typeCode}-${shortSchoolYearCode(parts.schoolYear)}`;
+  const inst = parts.omitInstitution ? [] : [parts.institution];
+  return [formatSequenceNumber(parts.sequence), parts.zone, parts.district, ...inst, parts.dece, parts.typeCode, shortSchoolYearCode(parts.schoolYear)].join("-");
 }
 
 /** Clave del año en dece_issued_reports para el modo EQUIPO_TIPO (cada sigla lleva su propio contador). */
@@ -296,14 +319,16 @@ export function teamIssuedYearKey(schoolYearCode: string, typeCode: string): str
 /** Arma el número de informe según el modo de numeración de la institución. */
 export function composeReportNumber(config: ReportConfigParts, reportType: string, sequence: number): string {
   if (config.numberingMode === "EQUIPO_TIPO") {
+    const typeCode = reportTypeCode(reportType, config.typeCodes);
     return buildTeamReportNumberString({
       zone: config.zoneCode,
       district: config.districtCode,
       institution: config.institutionCode,
       dece: config.deceCode,
-      typeCode: reportTypeCode(reportType, config.typeCodes),
+      typeCode,
       schoolYear: config.schoolYearCode,
       sequence,
+      omitInstitution: (config.siglasSinInstitucion || []).includes(typeCode),
     });
   }
   return buildReportNumberString({

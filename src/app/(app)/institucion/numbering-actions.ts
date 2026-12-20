@@ -10,6 +10,7 @@ import {
   parseNumberingMode,
   normalizeSchoolYearCode,
   teamIssuedYearKey,
+  SIN_INSTITUCION_KEY,
 } from "@/lib/reportNumberingShared";
 
 export type NumberingActionState = { error: string | null; savedMessage?: string };
@@ -41,6 +42,11 @@ export async function saveReportNumberingAction(
   for (const t of NUMBERED_REPORT_TYPES) {
     codes[t.type] = cleanTypeCode(String(formData.get(`code_${t.type}`) || "")) || t.defaultCode;
   }
+
+  // Siglas cuyo número va sin el código de la institución (si dos tipos comparten sigla, basta uno).
+  const sinInstitucion = Array.from(
+    new Set(NUMBERED_REPORT_TYPES.filter((t) => formData.get(`noinst_${t.type}`) === "on").map((t) => codes[t.type]))
+  ).sort();
 
   // Último número emitido por sigla (si dos tipos comparten sigla, comparten contador).
   const lastByCode = new Map<string, number>();
@@ -75,7 +81,7 @@ export async function saveReportNumberingAction(
   const tx = db.transaction(() => {
     db.prepare(
       "UPDATE institutions SET report_numbering_mode = ?, report_type_codes = ?, updated_at = datetime('now') WHERE id = ?"
-    ).run(mode, JSON.stringify(codes), institutionId);
+    ).run(mode, JSON.stringify({ ...codes, [SIN_INSTITUCION_KEY]: sinInstitucion }), institutionId);
 
     if (mode === "EQUIPO_TIPO") {
       const upsert = db.prepare(

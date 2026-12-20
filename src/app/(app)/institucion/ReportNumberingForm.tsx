@@ -27,6 +27,7 @@ export default function ReportNumberingForm({
   mode: initialMode,
   codes: initialCodes,
   lastNumbers,
+  siglasSinInstitucion = [],
   parts,
 }: {
   mode: ReportNumberingMode;
@@ -34,6 +35,8 @@ export default function ReportNumberingForm({
   codes: Record<string, string>;
   /** Último número emitido por sigla en el año lectivo activo. */
   lastNumbers: Record<string, number>;
+  /** Siglas cuyo número va sin el código de la institución. */
+  siglasSinInstitucion?: string[];
   parts: { mineduc: string; zone: string; district: string; institution: string; dece: string; schoolYear: string };
 }) {
   const [state, formAction] = useFormState(saveReportNumberingAction, initialState);
@@ -41,6 +44,9 @@ export default function ReportNumberingForm({
   const [codes, setCodes] = useState<Record<string, string>>(initialCodes);
   const [lasts, setLasts] = useState<Record<string, string>>(() =>
     Object.fromEntries(NUMBERED_REPORT_TYPES.map((t) => [t.type, String(lastNumbers[initialCodes[t.type]] ?? 0)]))
+  );
+  const [sinInst, setSinInst] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(NUMBERED_REPORT_TYPES.map((t) => [t.type, siglasSinInstitucion.includes(initialCodes[t.type])]))
   );
   useToastOnChange(state.error, "error");
   useToastOnChange(state.savedMessage, "success");
@@ -108,6 +114,9 @@ export default function ReportNumberingForm({
                   <th className="py-1 pr-2 font-medium">Tipo de documento</th>
                   <th className="py-1 pr-2 font-medium">Sigla</th>
                   <th className="py-1 pr-2 font-medium">Último número emitido</th>
+                  <th className="py-1 pr-2 font-medium" title="Para siglas que en la matriz de la institución se escriben sin el código de la institución">
+                    Sin «{parts.institution}»
+                  </th>
                   <th className="py-1 font-medium">Siguiente número</th>
                 </tr>
               </thead>
@@ -140,6 +149,15 @@ export default function ReportNumberingForm({
                           aria-label={`Último número emitido de ${t.label}`}
                         />
                       </td>
+                      <td className="py-1.5 pr-2 text-center">
+                        <input
+                          type="checkbox"
+                          name={`noinst_${t.type}`}
+                          checked={!!sinInst[t.type]}
+                          onChange={(e) => setSinInst((m) => ({ ...m, [t.type]: e.target.checked }))}
+                          aria-label={`Número de ${t.label} sin el código de la institución`}
+                        />
+                      </td>
                       <td className="py-1.5 font-mono text-[11px] whitespace-nowrap">
                         {buildTeamReportNumberString({
                           zone: parts.zone,
@@ -149,6 +167,7 @@ export default function ReportNumberingForm({
                           typeCode: code,
                           schoolYear: parts.schoolYear,
                           sequence: next,
+                          omitInstitution: !!sinInst[t.type],
                         })}
                       </td>
                     </tr>
@@ -162,7 +181,10 @@ export default function ReportNumberingForm({
 
       {mode === "PROFESIONAL" &&
         NUMBERED_REPORT_TYPES.map((t) => (
-          <input key={t.type} type="hidden" name={`code_${t.type}`} value={codes[t.type] || ""} />
+          <span key={t.type}>
+            <input type="hidden" name={`code_${t.type}`} value={codes[t.type] || ""} />
+            {sinInst[t.type] && <input type="hidden" name={`noinst_${t.type}`} value="on" />}
+          </span>
         ))}
 
       <div className="flex justify-end">
