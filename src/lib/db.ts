@@ -435,6 +435,11 @@ function createConnection(): Database.Database {
   // Temática de prevención (ronda 21) — catálogo oficial del Acuerdo
   // MINEDEC-MINEDEC-2026-00044-A, para actividades con eje "Prevención".
   safeAddColumn("activities", "prevention_theme TEXT");
+  // Actividades cargadas desde la plantilla Excel o desde un informe (profesionales sin cuenta en SADEX):
+  // nombre del responsable externo, origen de la carga y documento de respaldo.
+  safeAddColumn("activities", "responsible_name TEXT");
+  safeAddColumn("activities", "import_source TEXT");
+  safeAddColumn("activities", "evidence_attachment_id TEXT");
 
   // Archivos adjuntos
   safeAddColumn("attachments", "institution_id TEXT REFERENCES institutions(id)");

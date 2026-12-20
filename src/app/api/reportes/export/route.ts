@@ -181,11 +181,13 @@ export async function GET(req: NextRequest) {
     { header: "Dirigido a", key: "target_audience", width: 24 },
     { header: "Cursos", key: "courses", width: 20 },
     { header: "Participantes", key: "participants_count", width: 14 },
+    { header: "Responsable", key: "responsable", width: 28 },
   ];
   activitiesSheet.getRow(1).font = { bold: true };
   const activities = db
     .prepare(`SELECT * FROM activities WHERE institution_id = ? AND date(date) BETWEEN date(?) AND date(?) ORDER BY date DESC`)
     .all(institutionId, start, end) as any[];
+  const nombreUsuario = db.prepare("SELECT name FROM users WHERE id = ?");
   for (const a of activities) {
     activitiesSheet.addRow({
       title: a.title,
@@ -194,6 +196,7 @@ export async function GET(req: NextRequest) {
       target_audience: a.target_audience || "",
       courses: a.courses || "",
       participants_count: a.participants_count ?? "",
+      responsable: a.responsible_name || (nombreUsuario.get(a.responsible_id) as { name: string } | undefined)?.name || "",
     });
   }
 

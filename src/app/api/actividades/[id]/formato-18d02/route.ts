@@ -36,9 +36,11 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   const doc = req.nextUrl.searchParams.get("doc") || "agenda";
   if (doc === "agenda") {
     if (!tipo.agenda) return NextResponse.json({ error: "Este estándar no tiene formato de agenda en el distrito." }, { status: 400 });
-    const responsable = db.prepare("SELECT name, job_title FROM users WHERE id = ?").get(activity.responsible_id) as
-      | { name: string; job_title: string | null }
-      | undefined;
+    const responsable = activity.responsible_name
+      ? { name: activity.responsible_name, job_title: null }
+      : (db.prepare("SELECT name, job_title FROM users WHERE id = ?").get(activity.responsible_id) as
+          | { name: string; job_title: string | null }
+          | undefined);
     const buf = rellenar18d02(tipo.agenda, datosAgenda18d02({ activity, responsable: responsable ?? null }));
     return respuestaDocx18d02(buf, nombreArchivo("Agenda", activity.title, activity.date));
   }
