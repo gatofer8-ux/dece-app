@@ -94,7 +94,8 @@ export interface Registro {
   /** Profesional que registró la información, si consta. */
   profesional?: string;
   /** individual (del expediente) o institucional (actividad colectiva de la institución). */
-  alcance?: "individual" | "institucional";
+  /** individual: expediente; curso: actividad exclusiva del curso de la estudiante; institucional: el resto. */
+  alcance?: "individual" | "curso" | "institucional";
 }
 
 /** Ruta interna del registro de origen (para el panel de evidencias). */

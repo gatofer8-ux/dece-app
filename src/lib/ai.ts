@@ -2837,6 +2837,7 @@ PROCEDIMIENTO:
 4. Conserva separadas las actuaciones de fechas o actores distintos: NO las fusiones en una sola.
 5. Tipo de hecho: "confirmado" (actuación ejecutada y registrada), "declaracion" (lo que alguien refiere o manifiesta), "pendiente" (solicitada o en espera de respuesta), "planificado" (aún no ejecutado).
 6. Actividades institucionales (talleres, campañas, EIS): son acciones colectivas; NO afirmes que la estudiante participó salvo que la fuente lo diga.
+6b. "proc-4" (Apoyo psicológico a la comunidad educativa) admite SOLO talleres o actividades de prevención y apoyo realizados EXCLUSIVAMENTE en el curso de la estudiante: fuentes marcadas «ACTIVIDAD EXCLUSIVA DEL CURSO DE LA ESTUDIANTE» o registros del expediente sobre intervenciones con su propio curso. Las fuentes «ACTIVIDAD INSTITUCIONAL (no exclusiva del curso)» van SIEMPRE en "proc-8", nunca en "proc-4".
 7. Distingue lo realizado por el DECE de lo realizado por entidades externas; una solicitud u oficio enviado no es una diligencia realizada por la entidad.
 
 REGLAS ESTRICTAS:
@@ -2849,7 +2850,7 @@ REGLAS ESTRICTAS:
 - "justificacion": una frase breve que explique la clasificación según la evidencia.
 ${opts.instruccion ? `\nINSTRUCCIÓN DEL PROFESIONAL (aplícala sin romper las reglas): ${opts.instruccion.slice(0, 500)}\n` : ""}
 RESPUESTA: ÚNICAMENTE JSON, sin markdown:
-{"intervenciones":[{"proceso":"proc-7","fuentes":["tabla:id"],"inicio":"dd/mm/aaaa","fin":"dd/mm/aaaa","estado":"ATENCION_CONFIRMADA","ejecutor":"DECE y docente tutor","actores":"docente tutor","descripcion":"...","resultado":"","beneficiarios":{"estudiantes":1},"tipo_hecho":"confirmado","justificacion":"..."}]}
+{"intervenciones":[{"proceso":"proc-7","fuentes":["tabla:id"],"inicio":"dd/mm/aaaa","fin":"dd/mm/aaaa","estado":"ATENCION_CONFIRMADA","ejecutor":"DECE y docente tutor","actores":"docente tutor","descripcion":"...","resultado":"","beneficiarios":{},"tipo_hecho":"confirmado","justificacion":"..."}]}
 Si no hay actuaciones para los apartados pedidos: {"intervenciones":[]}`;
   return generateWithFallback({ prompt, temperature: 0.1, maxOutputTokens: 12000 });
 }

@@ -222,3 +222,54 @@ describe("texto legible de las fuentes", () => {
     expect(legible("[no json")).toBe("[no json");
   });
 });
+
+describe("actividades exclusivas del curso de la estudiante (apartado 4)", () => {
+  it("interpreta cursos escritos de distintas formas", async () => {
+    const { leerCurso } = await import("./bimonthlyModel");
+    expect(leerCurso("10.° EGB", "A")).toEqual({ grado: 10, nivel: "EGB", paralelo: "A" });
+    expect(leerCurso("8vo B")).toEqual({ grado: 8, nivel: "EGB", paralelo: "B" });
+    expect(leerCurso("Primero de Bachillerato C")).toEqual({ grado: 1, nivel: "BGU", paralelo: "C" });
+    expect(leerCurso("Décimo año de EGB paralelo D")).toEqual({ grado: 10, nivel: "EGB", paralelo: "D" });
+    expect(leerCurso("sin curso")).toBeNull();
+  });
+
+  it("solo es exclusiva si es únicamente su grado, nivel y paralelo", async () => {
+    const { esCursoExclusivo } = await import("./bimonthlyModel");
+    const ok = (t: string) => esCursoExclusivo(t, "9.° EGB", "A");
+    expect(ok("9no A")).toBe(true);
+    expect(ok("Noveno EGB paralelo A")).toBe(true);
+    expect(ok("9no A, 9no B")).toBe(false);
+    expect(ok("9no A y 10mo A")).toBe(false);
+    expect(ok("9no B")).toBe(false);
+    expect(ok("9no")).toBe(false); // todo el grado, no solo su paralelo
+    expect(ok("de 8vo a 10mo")).toBe(false);
+    expect(ok("Todos los cursos")).toBe(false);
+    expect(ok("")).toBe(false);
+    expect(esCursoExclusivo("1ro A", "1.° BGU", "A")).toBe(false); // nivel ambiguo (EGB o BGU)
+    expect(esCursoExclusivo("1ro BGU A", "1.° BGU", "A")).toBe(true);
+    expect(esCursoExclusivo("9no A", "9.° EGB", null)).toBe(false); // paralelo de la estudiante desconocido
+  });
+
+  it("la IA no puede poner actividades institucionales generales en el apartado 4", () => {
+    const fuentes = [
+      { ref: "activities:gen", fecha: "2026-10-02", fuente: "Actividad institucional", texto: "Taller para toda la institución", alcance: "institucional" as const },
+      { ref: "activities:cur", fecha: "2026-10-05", fuente: "Actividad del curso de la estudiante", texto: "Taller en 9no A", alcance: "curso" as const },
+    ];
+    const propuestas = [
+      { proceso: "proc-4", fuentes: ["activities:gen"], descripcion: "Taller general.", tipo_hecho: "confirmado" },
+      { proceso: "proc-4", fuentes: ["activities:cur"], descripcion: "Taller en el curso.", tipo_hecho: "confirmado" },
+    ];
+    const todos = validarPropuestas({ propuestas, candidatos: fuentes, rango: RANGO });
+    expect(todos.aceptadas.map((a) => a.procesoId).sort()).toEqual(["proc-4", "proc-8"]);
+    expect(todos.aceptadas.find((a) => a.procesoId === "proc-8")!.avisos.join(" ")).toMatch(/trasladada/);
+    const soloCuatro = validarPropuestas({ propuestas, candidatos: fuentes, rango: RANGO, procesos: ["proc-4"] });
+    expect(soloCuatro.aceptadas.map((a) => a.intervencion.fuentes[0].ref)).toEqual(["activities:cur"]);
+    expect(soloCuatro.rechazadas[0].motivo).toMatch(/no es exclusiva del curso/);
+  });
+
+  it("avisa si se traslada a mano una actividad institucional al apartado 4", () => {
+    const i = intervencionVacia({ descripcion: "Taller", inicio: "02/10/2026", fuentes: [{ ref: "activities:gen", modulo: "x", fecha: "2026-10-02", alcance: "institucional" }] });
+    expect(validarIntervencion(i, RANGO, "proc-4").join(" ")).toMatch(/no es exclusiva del curso/);
+    expect(validarIntervencion(i, RANGO, "proc-8").join(" ")).not.toMatch(/no es exclusiva/);
+  });
+});

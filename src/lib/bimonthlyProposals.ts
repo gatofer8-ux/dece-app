@@ -25,6 +25,8 @@ import {
   type OrigenIntervencion,
   type TipoHecho,
   cantidadesEnTexto,
+  PROCESO_CURSO,
+  AVISO_NO_EXCLUSIVA,
 } from "./bimonthlyModel";
 
 export interface FuenteCandidata {
@@ -37,6 +39,7 @@ export interface FuenteCandidata {
   beneficiarios?: Beneficiarios;
   /** "pendiente": registro con fecha ya pasada sin constancia de ejecución (p. ej. actividad sin informe). */
   tipoHecho?: TipoHecho;
+  alcance?: "individual" | "curso" | "institucional";
 }
 
 export interface PropuestaIA {
@@ -145,7 +148,7 @@ export function validarPropuestas(opts: {
   for (const p of opts.propuestas) {
     const descripcion = txt(p.descripcion);
     const rechazar = (motivo: string) => rechazadas.push({ motivo, descripcion: descripcion.slice(0, 160) });
-    const procesoId = txt(p.proceso, 20);
+    let procesoId = txt(p.proceso, 20);
     if (!permitidos.has(procesoId)) {
       rechazar(`Apartado no válido o no solicitado (${procesoId || "vacío"}).`);
       continue;
@@ -159,6 +162,18 @@ export function validarPropuestas(opts: {
     if (fuentes.length === 0) {
       rechazar("No cita ninguna fuente recuperada del periodo (posible información inventada).");
       continue;
+    }
+    // «Apoyo psicológico a la comunidad educativa» solo admite actividades exclusivas del curso de la
+    // estudiante: las institucionales generales pasan a «Acciones preventivas» (si se está generando).
+    let trasladada = false;
+    if (procesoId === PROCESO_CURSO && fuentes.some((f) => f.alcance === "institucional")) {
+      if (permitidos.has("proc-8")) {
+        procesoId = "proc-8";
+        trasladada = true;
+      } else {
+        rechazar(AVISO_NO_EXCLUSIVA);
+        continue;
+      }
     }
     if (opts.incorporadas && fuentes.every((f) => opts.incorporadas!.has(f.ref)) && !(opts.procesos && opts.procesos.length === 1)) {
       rechazar("Sus fuentes ya están incorporadas al informe.");
@@ -181,6 +196,7 @@ export function validarPropuestas(opts: {
       continue;
     }
     const avisos: string[] = [];
+    if (trasladada) avisos.push("Propuesta para «Apoyo psicológico a la comunidad educativa», trasladada a «Acciones preventivas» porque la actividad no fue exclusiva del curso de la estudiante.");
     // Fecha de inicio: la indicada si es válida; si no, la de la primera fuente del periodo.
     let inicioIso = aIso(txt(p.inicio, 20));
     if (inicioIso && inicioIso > opts.rango.hasta) {
@@ -226,7 +242,7 @@ export function validarPropuestas(opts: {
       resultado: txt(p.resultado, 800),
       beneficiarios,
       tipoHecho: tipoHecho || "confirmado",
-      fuentes: fuentes.map((f) => ({ ref: f.ref, modulo: f.fuente, fecha: f.fecha.slice(0, 10), enlace: f.enlace })),
+      fuentes: fuentes.map((f) => ({ ref: f.ref, modulo: f.fuente, fecha: f.fecha.slice(0, 10), enlace: f.enlace, alcance: f.alcance })),
       origen: opts.origen || "ia",
       revisada: false,
       justificacion: txt(p.justificacion, 300) || undefined,
@@ -256,7 +272,7 @@ export function intervencionDesdeFuente(c: FuenteCandidata, procesoId: string): 
       ejecutor: c.tabla && ["activities", "activity_reports", "eneis_fichas", "eneis_actas"].includes(c.tabla) ? "DECE" : "",
       descripcion: `${c.fuente}. ${c.texto}`.replace(/\s+/g, " ").trim(),
       beneficiarios: c.beneficiarios || {},
-      fuentes: [{ ref: c.ref, modulo: c.fuente, fecha, enlace: c.enlace }],
+      fuentes: [{ ref: c.ref, modulo: c.fuente, fecha, enlace: c.enlace, alcance: c.alcance }],
       origen: "automatica",
       tipoHecho: "confirmado",
     }),

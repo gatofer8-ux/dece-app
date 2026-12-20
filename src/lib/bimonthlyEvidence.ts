@@ -12,18 +12,18 @@
  * cobertura. Nada se omite en silencio: cada fuente que falla queda en `avisos`.
  */
 import fs from "fs";
-import JSZip from "jszip";
 import { db } from "./db";
 import { logger } from "./logger";
 import { registrosDelPeriodo, rangoDelPeriodo, mesInicioDeInstitucion, enlaceDeRegistro, type Registro, type RangoPeriodo } from "./bimonthlyContext";
 import { resolveAttachmentPath } from "./uploads";
-import { leerBeneficiarios, type Beneficiarios, type TipoHecho } from "./bimonthlyModel";
+import { extractEvidenceText } from "./evidence/extractText";
+import { leerBeneficiarios, esCursoExclusivo, type Beneficiarios, type TipoHecho } from "./bimonthlyModel";
 
 export interface Candidato extends Registro {
   ref: string;
   tabla: string;
   enlace: string;
-  alcance: "individual" | "institucional";
+  alcance: "individual" | "curso" | "institucional";
   /** Proceso sugerido por el tipo de registro (orientativo; la clasificación final es por contenido). */
   procesoSugerido?: string;
   tipoHecho: TipoHecho;
@@ -36,6 +36,8 @@ export interface Descartado {
   fecha: string;
   motivo: string;
   enlace?: string;
+  /** Escaneado o imagen pendiente de OCR: se puede leer con «Leer documentos escaneados». */
+  ocrPendiente?: boolean;
 }
 
 export interface AnalisisPeriodo {
@@ -109,15 +111,42 @@ function procesoPorTabla(tabla: string, texto: string): string | undefined {
 }
 
 /** Actividades colectivas del DECE de la institución con fecha en el periodo. */
+/** Curso y paralelo de la estudiante del expediente (para reconocer las actividades de su curso). */
+function cursoDelCaso(caseId: string): { course: string | null; parallel: string | null } | null {
+  try {
+    return (
+      (db.prepare("SELECT s.course, s.parallel FROM case_files c JOIN students s ON s.id = c.student_id WHERE c.id = ?").get(caseId) as
+        | { course: string | null; parallel: string | null }
+        | undefined) || null
+    );
+  } catch {
+    return null;
+  }
+}
+
 function actividadesInstitucionales(institutionId: string, caseId: string, rango: RangoPeriodo, hoy: string, avisos: string[], planificadas: Descartado[]): Candidato[] {
   const out: Candidato[] = [];
-  const agregar = (c: Omit<Candidato, "alcance" | "procesoSugerido" | "tipoHecho"> & { tipoHecho?: TipoHecho }) => {
-    const fechaIso = c.fecha.slice(0, 10);
+  const curso = cursoDelCaso(caseId);
+  /**
+   * `cursos`: a quién se dirigió la actividad. Solo si es exclusivamente el curso de la estudiante se
+   * marca «curso» (apartado 4); todo lo demás es institucional (apartado 8).
+   */
+  const agregar = (c: Omit<Candidato, "alcance" | "procesoSugerido" | "tipoHecho"> & { tipoHecho?: TipoHecho; cursos?: unknown }) => {
+    const { cursos, ...cand } = c;
+    const fechaIso = cand.fecha.slice(0, 10);
     if (fechaIso > hoy) {
-      planificadas.push({ ref: c.ref, fuente: c.fuente, fecha: fechaIso, motivo: "Actividad con fecha futura: planificada, no ejecutada.", enlace: c.enlace });
+      planificadas.push({ ref: cand.ref, fuente: cand.fuente, fecha: fechaIso, motivo: "Actividad con fecha futura: planificada, no ejecutada.", enlace: cand.enlace });
       return;
     }
-    out.push({ ...c, alcance: "institucional", procesoSugerido: procesoPorTabla(c.tabla, `${c.fuente} ${c.texto}`), tipoHecho: c.tipoHecho || "confirmado" });
+    const delCurso = !!curso && esCursoExclusivo(typeof cursos === "string" ? cursos : "", curso.course, curso.parallel);
+    const sugerido = procesoPorTabla(cand.tabla, `${cand.fuente} ${cand.texto}`);
+    out.push({
+      ...cand,
+      fuente: delCurso ? cand.fuente.replace(/^([^:]+?)(?: institucional)?:/, "$1 del curso de la estudiante:") : cand.fuente,
+      alcance: delCurso ? "curso" : "institucional",
+      procesoSugerido: delCurso ? "proc-4" : sugerido === "proc-4" ? "proc-8" : sugerido,
+      tipoHecho: cand.tipoHecho || "confirmado",
+    });
   };
   const consulta = (nombre: string, fn: () => void) => {
     try {
@@ -156,12 +185,16 @@ function actividadesInstitucionales(institutionId: string, caseId: string, rango
         ),
         beneficiarios: ben,
         tipoHecho: Number(r.informes) > 0 || r.evidence_notes ? "confirmado" : "pendiente",
+        cursos: r.courses,
       });
     }
   });
   consulta("informes de actividad", () => {
     const filas = db
-      .prepare("SELECT * FROM activity_reports WHERE institution_id = ? AND substr(COALESCE(activity_date, report_date),1,10) BETWEEN ? AND ?")
+      .prepare(
+        `SELECT r.*, a.courses AS cursos_actividad FROM activity_reports r LEFT JOIN activities a ON a.id = r.activity_id
+         WHERE r.institution_id = ? AND substr(COALESCE(r.activity_date, r.report_date),1,10) BETWEEN ? AND ?`
+      )
       .all(institutionId, rango.desde, rango.hasta) as Record<string, unknown>[];
     for (const r of filas) {
       agregar({
@@ -180,6 +213,7 @@ function actividadesInstitucionales(institutionId: string, caseId: string, rango
         ),
         beneficiarios: leerBeneficiarios(`${r.activity_beneficiaries ?? ""} ${r.participants_count ?? ""}`),
         tipoHecho: "confirmado",
+        cursos: r.cursos_actividad,
       });
     }
   });
@@ -203,6 +237,7 @@ function actividadesInstitucionales(institutionId: string, caseId: string, rango
         ),
         beneficiarios: n > 0 ? { estudiantes: n } : {},
         tipoHecho: "confirmado",
+        cursos: r.curso ? `${r.curso} ${r.paralelo || ""}`.trim() : "",
       });
     }
   });
@@ -261,29 +296,107 @@ function juntasDeCurso(institutionId: string, caseId: string, rango: RangoPeriod
   return out;
 }
 
-/** Texto de un .docx (sin dependencias nuevas: JSZip + XML). */
-async function textoDocx(ruta: string): Promise<string> {
-  const zip = await JSZip.loadAsync(fs.readFileSync(ruta));
-  const xml = await zip.file("word/document.xml")?.async("string");
-  if (!xml) return "";
-  return xml
-    .replace(/<\/w:p>/g, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/[ \t]+/g, " ")
-    .trim();
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const MIME_POR_EXTENSION: Record<string, string> = {
+  pdf: "application/pdf",
+  docx: DOCX,
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  txt: "text/plain",
+};
+/** Tamaño de cada parte de un documento extenso que se entrega a la IA. */
+const PARTE = 1500;
+/** Partes máximas por documento (≈ 30 000 caracteres); si hay más, se avisa. */
+const MAX_PARTES = 20;
+/** Texto máximo que se guarda por adjunto. */
+const MAX_GUARDADO = 300_000;
+/** Tiempo máximo de lectura de adjuntos nuevos durante un análisis (lo demás queda pendiente). */
+const PRESUPUESTO_ANALISIS_MS = 30_000;
+
+interface TextoAdjunto {
+  texto: string;
+  metodo: string;
+  confianza: number | null;
+  aviso: string | null;
+  necesitaOcr: boolean;
+}
+
+function mimeDeAdjunto(a: Record<string, unknown>): string {
+  const ext = String(a.filename || a.path || "").toLowerCase().split(".").pop() || "";
+  return MIME_POR_EXTENSION[ext] || String(a.mime_type || "").toLowerCase();
+}
+
+/**
+ * Texto de un adjunto. Usa el texto ya guardado; si no lo hay, lo extrae (Word, Excel, PDF con texto,
+ * y con `conOcr` también PDF escaneados e imágenes) y lo guarda para no repetir el trabajo.
+ * El contenido nunca se registra en los logs.
+ */
+async function textoDeAdjunto(a: Record<string, unknown>, conOcr: boolean): Promise<TextoAdjunto> {
+  const metodoGuardado = String(a.extracted_text_method || "");
+  const reintentar = conOcr && (metodoGuardado === "PENDIENTE_OCR" || metodoGuardado === "NINGUNO");
+  if (a.extracted_text_at && !reintentar) {
+    return {
+      texto: String(a.extracted_text || ""),
+      metodo: metodoGuardado,
+      confianza: typeof a.extracted_text_confidence === "number" ? a.extracted_text_confidence : null,
+      aviso: a.extracted_text_warning ? String(a.extracted_text_warning) : null,
+      necesitaOcr: metodoGuardado === "PENDIENTE_OCR",
+    };
+  }
+  const ruta = resolveAttachmentPath(String(a.path || ""));
+  if (!ruta || !fs.existsSync(ruta)) throw new Error("archivo no encontrado");
+  const buffer = fs.readFileSync(ruta);
+  const mime = mimeDeAdjunto(a);
+  let r: TextoAdjunto;
+  if (mime.startsWith("text/")) {
+    r = { texto: buffer.toString("utf8"), metodo: "TEXTO_DIGITAL", confianza: null, aviso: null, necesitaOcr: false };
+  } else {
+    const x = await extractEvidenceText(buffer, mime, String(a.filename || "documento"), { ocr: conOcr });
+    r = {
+      texto: x.text,
+      metodo: x.necesitaOcr ? "PENDIENTE_OCR" : x.method,
+      confianza: x.confidence,
+      aviso: x.warning || null,
+      necesitaOcr: !!x.necesitaOcr,
+    };
+  }
+  try {
+    db.prepare(
+      `UPDATE attachments SET extracted_text = ?, extracted_text_method = ?, extracted_text_confidence = ?,
+         extracted_text_warning = ?, extracted_text_at = datetime('now') WHERE id = ?`
+    ).run(r.texto.slice(0, MAX_GUARDADO), r.metodo, r.confianza, r.aviso, String(a.id));
+  } catch (e) {
+    logger.warn("bimensual", "no se guardó el texto extraído de un adjunto", e instanceof Error ? e.message : e);
+  }
+  return r;
+}
+
+/** Divide un texto largo en partes por párrafos, sin cortar palabras cuando es posible. */
+export function partesDeTexto(texto: string, tam = PARTE): string[] {
+  const limpio = texto.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+  if (!limpio) return [];
+  const partes: string[] = [];
+  let resto = limpio;
+  while (resto.length > tam) {
+    let corte = resto.lastIndexOf("\n", tam);
+    if (corte < tam * 0.5) corte = resto.lastIndexOf(" ", tam);
+    if (corte < tam * 0.5) corte = tam;
+    partes.push(resto.slice(0, corte).trim());
+    resto = resto.slice(corte).trim();
+  }
+  if (resto) partes.push(resto);
+  return partes;
 }
 
 /**
  * Adjuntos del expediente. La fecha válida es la del registro al que pertenecen (seguimiento o
  * derivación); la fecha de carga NO sirve como fecha de intervención, así que los adjuntos sueltos
- * quedan para revisión profesional.
+ * quedan para revisión profesional. Los documentos extensos se entregan en partes.
  */
-async function adjuntos(caseId: string, rango: RangoPeriodo, avisos: string[], ambiguas: Descartado[], noProcesados: Descartado[]): Promise<Candidato[]> {
+async function adjuntos(caseId: string, rango: RangoPeriodo, avisos: string[], ambiguas: Descartado[], noProcesados: Descartado[], conOcr = false): Promise<Candidato[]> {
   const out: Candidato[] = [];
   let filas: Record<string, unknown>[] = [];
   try {
@@ -293,7 +406,8 @@ async function adjuntos(caseId: string, rango: RangoPeriodo, avisos: string[], a
          FROM attachments a
          LEFT JOIN case_actions ca ON ca.id = a.case_action_id
          LEFT JOIN referrals rf ON rf.id = a.referral_id
-         WHERE a.case_file_id = ?`
+         WHERE a.case_file_id = ?
+         ORDER BY COALESCE(ca.date, rf.referral_date, a.uploaded_at)`
       )
       .all(caseId) as Record<string, unknown>[];
   } catch (e) {
@@ -301,48 +415,104 @@ async function adjuntos(caseId: string, rango: RangoPeriodo, avisos: string[], a
     logger.warn("bimensual", "adjuntos omitidos", e);
     return out;
   }
+  const inicio = Date.now();
   for (const a of filas) {
     const ref = `attachments:${a.id}`;
     const nombre = String(a.caption || a.document_type || a.filename || "Documento adjunto");
+    // La descarga valida la institución del adjunto; los antiguos sin institución se abren desde el caso.
+    const enlace = a.institution_id ? `/api/attachments/${a.id}` : `/casos/${caseId}`;
     const fecha = String(a.fecha_accion || a.fecha_derivacion || "").slice(0, 10);
     if (!fecha) {
-      ambiguas.push({ ref, fuente: `Adjunto: ${nombre}`, fecha: String(a.uploaded_at || "").slice(0, 10), motivo: "Solo tiene fecha de carga, no fecha de intervención: requiere revisión profesional.", enlace: `/casos/${caseId}` });
+      ambiguas.push({ ref, fuente: `Adjunto: ${nombre}`, fecha: String(a.uploaded_at || "").slice(0, 10), motivo: "Solo tiene fecha de carga, no fecha de intervención: requiere revisión profesional.", enlace });
       continue;
     }
     if (!enRango(fecha, rango)) continue;
-    const mime = String(a.mime_type || "").toLowerCase();
-    const archivo = String(a.filename || "").toLowerCase();
-    let texto = "";
+    if (!a.extracted_text_at && !conOcr && Date.now() - inicio > PRESUPUESTO_ANALISIS_MS) {
+      noProcesados.push({ ref, fuente: `Adjunto: ${nombre}`, fecha, motivo: "Pendiente de lectura (hay muchos documentos nuevos): use «Leer documentos pendientes».", enlace, ocrPendiente: true });
+      continue;
+    }
+    let t: TextoAdjunto;
     try {
-      const ruta = resolveAttachmentPath(String(a.path || ""));
-      if (!ruta || !fs.existsSync(ruta)) throw new Error("archivo no encontrado");
-      if (archivo.endsWith(".docx") || mime.includes("wordprocessingml")) texto = await textoDocx(ruta);
-      else if (archivo.endsWith(".txt") || mime.startsWith("text/")) texto = fs.readFileSync(ruta, "utf8");
-      else {
-        noProcesados.push({ ref, fuente: `Adjunto: ${nombre}`, fecha, motivo: archivo.endsWith(".pdf") || mime.includes("pdf") ? "PDF: su texto no se extrae automáticamente; revíselo y registre lo pertinente." : "Imagen o formato sin extracción de texto: revíselo manualmente.", enlace: `/casos/${caseId}` });
-        continue;
-      }
+      t = await textoDeAdjunto(a, conOcr);
     } catch {
-      noProcesados.push({ ref, fuente: `Adjunto: ${nombre}`, fecha, motivo: "No se pudo leer el archivo.", enlace: `/casos/${caseId}` });
+      noProcesados.push({ ref, fuente: `Adjunto: ${nombre}`, fecha, motivo: "No se pudo leer el archivo (no se encontró o está dañado).", enlace });
       continue;
     }
-    if (!texto.trim()) {
-      noProcesados.push({ ref, fuente: `Adjunto: ${nombre}`, fecha, motivo: "El documento no tiene texto legible.", enlace: `/casos/${caseId}` });
+    if (t.necesitaOcr) {
+      noProcesados.push({ ref, fuente: `Adjunto: ${nombre}`, fecha, motivo: "Documento escaneado o imagen: falta reconocer su texto (OCR). Use «Leer documentos pendientes».", enlace, ocrPendiente: true });
       continue;
     }
-    out.push({
-      ref,
-      tabla: "attachments",
-      enlace: `/casos/${caseId}`,
-      fecha,
-      fuente: `Documento adjunto: ${nombre}`,
-      texto: corto(texto, 1500),
-      alcance: "individual",
-      procesoSugerido: procesoPorTabla("attachments", texto),
-      tipoHecho: "confirmado",
+    if (!t.texto.trim()) {
+      noProcesados.push({ ref, fuente: `Adjunto: ${nombre}`, fecha, motivo: t.aviso || "El documento no tiene texto legible.", enlace });
+      continue;
+    }
+    const esOcr = t.metodo === "OCR_LOCAL";
+    const nota = esOcr ? `[Texto reconocido por OCR${t.confianza !== null ? `, confianza ${t.confianza} %` : ""}; puede contener errores] ` : "";
+    const partes = partesDeTexto(t.texto);
+    if (partes.length > MAX_PARTES) avisos.push(`El adjunto «${nombre}» es extenso: se analizaron sus primeras ${MAX_PARTES * PARTE} letras; revise el resto manualmente.`);
+    const usadas = partes.slice(0, MAX_PARTES);
+    usadas.forEach((p, i) => {
+      out.push({
+        ref: usadas.length > 1 ? `${ref}#${i + 1}` : ref,
+        tabla: "attachments",
+        enlace,
+        fecha,
+        fuente: `Documento adjunto${esOcr ? " (OCR)" : ""}: ${nombre}${usadas.length > 1 ? ` (parte ${i + 1} de ${usadas.length})` : ""}`,
+        texto: nota + p,
+        alcance: "individual",
+        procesoSugerido: procesoPorTabla("attachments", p),
+        tipoHecho: "confirmado",
+      });
     });
   }
   return out;
+}
+
+/**
+ * Lee (con OCR) los adjuntos del periodo que quedaron pendientes y guarda su texto.
+ * Se detiene al agotar el tiempo y devuelve cuántos quedan.
+ */
+export async function leerAdjuntosPendientes(
+  caseId: string,
+  institutionId: string,
+  periodMonths: string,
+  schoolYearText: string,
+  presupuestoMs = 240_000
+): Promise<{ leidos: number; sinTexto: number; pendientes: number }> {
+  const owned = db.prepare("SELECT 1 FROM case_files WHERE id = ? AND institution_id = ?").get(caseId, institutionId);
+  const rango = owned ? rangoDelPeriodo(periodMonths, schoolYearText, mesInicioDeInstitucion(institutionId, schoolYearText)) : null;
+  if (!rango) return { leidos: 0, sinTexto: 0, pendientes: 0 };
+  const filas = db
+    .prepare(
+      `SELECT a.*, COALESCE(ca.date, rf.referral_date) AS fecha
+       FROM attachments a
+       LEFT JOIN case_actions ca ON ca.id = a.case_action_id
+       LEFT JOIN referrals rf ON rf.id = a.referral_id
+       WHERE a.case_file_id = ? AND (a.extracted_text_at IS NULL OR a.extracted_text_method IN ('PENDIENTE_OCR', 'NINGUNO'))`
+    )
+    .all(caseId) as Record<string, unknown>[];
+  const delPeriodo = filas.filter((a) => {
+    const f = String(a.fecha || "").slice(0, 10);
+    return f && enRango(f, rango);
+  });
+  const inicio = Date.now();
+  let leidos = 0;
+  let sinTexto = 0;
+  let pendientes = 0;
+  for (const a of delPeriodo) {
+    if (Date.now() - inicio > presupuestoMs) {
+      pendientes++;
+      continue;
+    }
+    try {
+      const t = await textoDeAdjunto(a, true);
+      if (t.texto.trim()) leidos++;
+      else sinTexto++;
+    } catch {
+      sinTexto++;
+    }
+  }
+  return { leidos, sinTexto, pendientes };
 }
 
 const PLANIFICADO = /\b(se (realizar[áa]|programar[áa]|planifica|tiene previsto)|est[áa] (programad|previst|planificad)|pr[óo]xim[ao] (semana|mes|sesi[óo]n))/i;

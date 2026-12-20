@@ -17,7 +17,7 @@ export const PROCESOS_BIMENSUALES: { id: string; nombre: string; ayuda: string }
   { id: "proc-1", nombre: "Acompañamiento legal", ayuda: "Fiscalía, Junta Cantonal de Protección de Derechos, unidades judiciales, medidas de protección, oficios y respuestas." },
   { id: "proc-2", nombre: "Acompañamiento psicológico a la o a las víctimas", ayuda: "Atención psicológica externa, acompañamiento psicosocial del DECE, entrevistas y derivaciones psicológicas." },
   { id: "proc-3", nombre: "Apoyo psicológico a familiares de la o las víctimas", ayuda: "Entrevistas, orientación y contención a representantes y familiares; derivaciones para la familia." },
-  { id: "proc-4", nombre: "Apoyo psicológico a la comunidad educativa", ayuda: "Talleres de salud mental, contención grupal y apoyo socioemocional colectivo." },
+  { id: "proc-4", nombre: "Apoyo psicológico a la comunidad educativa", ayuda: "Solo talleres o actividades de prevención y apoyo realizados EXCLUSIVAMENTE en el curso de la estudiante (su grado y paralelo). Las actividades de toda la institución o de varios cursos van en «Acciones preventivas»." },
   { id: "proc-5", nombre: "Acompañamiento médico a la o a las víctimas", ayuda: "Atenciones y controles médicos, derivaciones médicas y coordinación con establecimientos de salud." },
   { id: "proc-6", nombre: "Acompañamiento médico a familiares de la o las víctimas", ayuda: "Solo actuaciones médicas de familiares pertinentes al caso." },
   { id: "proc-7", nombre: "Acompañamiento pedagógico a la o a las víctimas", ayuda: "Docentes, tutor, juntas de curso, ajustes razonables, Vicerrectorado, Inspección, seguimiento académico." },
@@ -58,7 +58,14 @@ export interface FuenteIntervencion {
   modulo: string;
   fecha: string; // YYYY-MM-DD
   enlace?: string;
+  /** individual (expediente), curso (exclusiva del curso de la estudiante) o institucional. */
+  alcance?: "individual" | "curso" | "institucional";
 }
+
+/** Apartado que solo admite actividades exclusivas del curso de la estudiante (o del expediente). */
+export const PROCESO_CURSO = "proc-4";
+export const AVISO_NO_EXCLUSIVA =
+  "Incluye una actividad institucional que no es exclusiva del curso de la estudiante: corresponde a «Acciones preventivas a favor de la comunidad educativa».";
 
 export interface IntervencionBimensual {
   id: string;
@@ -387,8 +394,9 @@ export function serializarDatosBimensuales(d: DatosBimensuales): string {
 }
 
 /** Problemas deterministas de una intervención respecto del periodo del informe. */
-export function validarIntervencion(i: IntervencionBimensual, rango: { desde: string; hasta: string } | null): string[] {
+export function validarIntervencion(i: IntervencionBimensual, rango: { desde: string; hasta: string } | null, procesoId?: string): string[] {
   const avisos: string[] = [];
+  if (procesoId === PROCESO_CURSO && i.fuentes.some((f) => f.alcance === "institucional")) avisos.push(AVISO_NO_EXCLUSIVA);
   const ini = aIso(i.inicio);
   const fin = aIso(i.fin);
   if (!i.descripcion.trim() && !i.ejecutor.trim()) avisos.push("Falta la descripción o el ejecutor.");
@@ -423,4 +431,68 @@ export function fuentesIncorporadas(d: DatosBimensuales): Set<string> {
   const s = new Set<string>();
   for (const p of d.procesos) for (const i of p.intervenciones) for (const f of i.fuentes) s.add(f.ref);
   return s;
+}
+
+// ── Curso de la estudiante ───────────────────────────────────────────────────────────────────────
+export interface CursoLeido {
+  grado: number;
+  nivel: "EGB" | "BGU" | null;
+  paralelo: string | null;
+}
+
+const ORDINALES: Record<string, number> = {
+  primer: 1, primero: 1, segundo: 2, tercer: 3, tercero: 3, cuarto: 4, quinto: 5,
+  sexto: 6, septimo: 7, setimo: 7, octavo: 8, noveno: 9, decimo: 10,
+};
+const PALABRAS_CURSO = new Set([
+  "egb", "bgu", "basica", "basico", "bachillerato", "general", "unificado", "educacion", "de", "del", "la", "el",
+  "paralelo", "curso", "grado", "ano", "anio", "superior", "media", "elemental", "inicial", "preparatoria", "nivel",
+]);
+const sinTildes = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+/** Interpreta un curso escrito a mano: «10.° EGB A», «8vo B», «Primero de Bachillerato C». */
+export function leerCurso(texto: string | null | undefined, paralelo?: string | null): CursoLeido | null {
+  const t = sinTildes(String(texto ?? ""));
+  const tokens = t.split(/[^a-z0-9]+/).filter(Boolean);
+  let grado: number | null = null;
+  const resto: string[] = [];
+  for (const tok of tokens) {
+    const num = /^(\d{1,2})[a-z]{0,3}$/.exec(tok);
+    if (num && grado === null && Number(num[1]) >= 1 && Number(num[1]) <= 10) {
+      grado = Number(num[1]);
+      continue;
+    }
+    if (num) {
+      resto.push("#");
+      continue;
+    }
+    if (ORDINALES[tok] !== undefined) {
+      if (grado === null) grado = ORDINALES[tok];
+      else resto.push("#");
+      continue;
+    }
+    if (!PALABRAS_CURSO.has(tok)) resto.push(tok);
+  }
+  if (grado === null) return null;
+  const nivel = /bgu|bachiller/.test(t) ? "BGU" : /egb|basic/.test(t) ? "EGB" : grado >= 4 ? "EGB" : null;
+  const letras = resto.filter((x) => /^[a-z]$/.test(x));
+  const p = String(paralelo ?? "").trim();
+  return { grado, nivel, paralelo: p ? p.toUpperCase() : letras.length === 1 ? letras[0].toUpperCase() : null };
+}
+
+/**
+ * ¿La actividad es EXCLUSIVA del curso de la estudiante? Solo si menciona un único curso, del mismo
+ * grado y nivel, y del mismo paralelo. Varios cursos, rangos («de 8vo a 10mo»), «todos» o un grado
+ * sin paralelo (todos sus paralelos) no son exclusivos.
+ */
+export function esCursoExclusivo(cursosActividad: string | null | undefined, cursoEstudiante: string | null | undefined, paraleloEstudiante?: string | null): boolean {
+  const est = leerCurso(cursoEstudiante, paraleloEstudiante);
+  if (!est || !est.nivel || !est.paralelo) return false;
+  const texto = sinTildes(String(cursosActividad ?? "")).trim();
+  if (!texto || /\b(todos|todas|toda|general|institucion|institucional|paralelos|cursos)\b/.test(texto)) return false;
+  const segmentos = texto.split(/[,;/\n&+]|\s(?:y|e)\s/).map((x) => x.trim()).filter(Boolean);
+  if (segmentos.length !== 1) return false;
+  const act = leerCurso(segmentos[0]);
+  if (!act || (segmentos[0].match(/\d{1,2}|primer|segund|tercer|cuart|quint|sext|septim|octav|noven|decim/g) || []).length > 1) return false;
+  return act.grado === est.grado && act.nivel === est.nivel && act.paralelo === est.paralelo;
 }

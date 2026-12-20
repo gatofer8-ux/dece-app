@@ -66,6 +66,13 @@ function createConnection(): Database.Database {
   safeAddColumn("attachments", "presented_by_name TEXT");
   safeAddColumn("attachments", "document_type TEXT");
   safeAddColumn("attachments", "ocr_extracted_at TEXT");
+  // Texto leído de los adjuntos (Word, PDF, OCR) para el seguimiento bimensual. Columnas opcionales:
+  // no alteran registros existentes y el resto del sistema las ignora.
+  safeAddColumn("attachments", "extracted_text TEXT");
+  safeAddColumn("attachments", "extracted_text_method TEXT");
+  safeAddColumn("attachments", "extracted_text_confidence INTEGER");
+  safeAddColumn("attachments", "extracted_text_warning TEXT");
+  safeAddColumn("attachments", "extracted_text_at TEXT");
 
   try {
     db.exec(`
