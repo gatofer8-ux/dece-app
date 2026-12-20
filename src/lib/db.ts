@@ -39,6 +39,14 @@ function createConnection(): Database.Database {
   const schemaPath = path.join(process.cwd(), "db", "schema.sql");
   const schema = fs.readFileSync(schemaPath, "utf-8");
   db.exec(schema);
+  // Números de informe ya anotados por el profesional en la matriz de numeración externa
+  // de la institución (p. ej. una hoja del Drive). Tabla aparte: dece_issued_reports es inmutable.
+  db.exec(`CREATE TABLE IF NOT EXISTS matriz_numeracion_registros (
+    issued_report_id TEXT PRIMARY KEY,
+    institution_id   TEXT NOT NULL,
+    registered_by    TEXT,
+    registered_at    TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
 
   // Migraciones ligeras: columnas nuevas agregadas a tablas ya existentes en
   // instalaciones anteriores (CREATE TABLE IF NOT EXISTS no las agrega solo).
