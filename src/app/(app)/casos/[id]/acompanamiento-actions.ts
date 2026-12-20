@@ -1,5 +1,6 @@
 "use server";
 
+import { lineaGeneroEstudiante } from "@/lib/generoEstudiante";
 import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -198,6 +199,7 @@ export async function draftAccompanimentField(
         `DATOS DE IDENTIFICACIÓN DEL ESTUDIANTE (Deben constar con rigor en la redacción):`,
         `- Nombres y apellidos completos: ${st.full_name}`,
         `- Documento de identidad (C.I.): ${st.document_id || "s/n"}`,
+        lineaGeneroEstudiante(st.gender),
         `- Edad: ${ageStr || "s/n"}${st.birth_date ? ` (Fecha de nacimiento: ${st.birth_date})` : ""}`,
         `- Nivel Educativo: ${isBach ? "BACHILLERATO" : (st.education_level || "Educación General Básica (EGB)")}`,
         `- Pertenece a Bachillerato: ${isBach ? "SÍ (Estudiante de nivel Bachillerato)" : "NO (Educación General Básica - EGB)"}`,

@@ -1,5 +1,6 @@
 "use server";
 
+import { generoDe } from "@/lib/generoEstudiante";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { requireOwnedCase } from "@/lib/scopedDb";
@@ -14,7 +15,11 @@ import { studentGradeLabel } from "@/lib/studentCourse";
 import { buildCaseContext, RISK_TYPE_LABELS, caseEntities } from "@/lib/caseContext";
 
 /** Referencia neutra al estudiante para las llamadas a la IA (nunca el nombre real). */
-const STUDENT_REF = "el/la estudiante";
+/** Referencia al estudiante según el género de la ficha (el nombre no se envía a la IA). */
+function refEstudiante(gender: string | null | undefined): string {
+  const g = generoDe(gender);
+  return g === "F" ? "la estudiante" : g === "M" ? "el estudiante" : "el/la estudiante";
+}
 
 /**
  * Texto de un caso listo para enviar a la IA: vacío si el caso es de
@@ -151,7 +156,8 @@ export async function generateObservationCommentAi(params: {
   );
 
   const res = await draftObservationComment({
-    studentName: STUDENT_REF,
+    studentName: refEstudiante(student?.gender),
+    studentGender: student?.gender,
     course: `${student.course || ""} ${student.parallel || ""}`.trim(),
     riskType: RISK_TYPE_LABELS[caseFile.risk_type] || caseFile.risk_type,
     caseDescription: caseTextForAi(caseFile.description, caseFile, student),
@@ -191,7 +197,8 @@ export async function generateObservationGlobalAnalysisAi(params: {
   const student = db.prepare("SELECT * FROM students WHERE id = ?").get(caseFile.student_id) as StudentRow;
 
   return await draftObservationGlobalAnalysis({
-    studentName: STUDENT_REF,
+    studentName: refEstudiante(student?.gender),
+    studentGender: student?.gender,
     course: `${student.course || ""} ${student.parallel || ""}`.trim(),
     riskType: RISK_TYPE_LABELS[caseFile.risk_type] || caseFile.risk_type,
     caseDescription: caseTextForAi(caseFile.description, caseFile, student),
@@ -240,7 +247,8 @@ export async function generateCorresponsibilityDifficultyAi(params: {
     }
 
     return await draftCorresponsibilityDifficulty({
-      studentName: STUDENT_REF,
+      studentName: refEstudiante(student?.gender),
+    studentGender: student?.gender,
       studentGrade: `${student.course || ""} ${student.parallel || ""}`.trim(),
       conflictType: params.conflictType,
       detectedNotes: params.detectedNotes,
@@ -284,7 +292,8 @@ export async function generateCorresponsibilityLegalFrameworkAi(params: {
     return await draftCorresponsibilityLegalFramework({
       conflictType: params.conflictType,
       difficultySummary: params.difficultySummary,
-      studentName: STUDENT_REF,
+      studentName: refEstudiante(student?.gender),
+    studentGender: student?.gender,
     });
   } catch (err: any) {
     console.error("[generateCorresponsibilityLegalFrameworkAi]", err);
@@ -317,7 +326,8 @@ export async function generateCorresponsibilityCommitmentsAi(params: {
     if (!student) return { error: "Estudiante no encontrado." };
 
     return await draftCorresponsibilityCommitments({
-      studentName: STUDENT_REF,
+      studentName: refEstudiante(student?.gender),
+    studentGender: student?.gender,
       conflictType: params.conflictType,
       detectedDifficulty: params.detectedDifficulty,
     });

@@ -1,5 +1,6 @@
 "use server";
 
+import { lineaGeneroEstudiante } from "@/lib/generoEstudiante";
 import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -168,6 +169,8 @@ RELATO DE LA ENTREVISTA:
 """
 ${safeNarrative}
 """
+
+${lineaGeneroEstudiante(student?.gender)}
 
 PREGUNTAS (identificador: pregunta):
 ${list}
