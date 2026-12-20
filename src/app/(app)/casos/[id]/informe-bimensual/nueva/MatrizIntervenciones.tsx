@@ -24,6 +24,8 @@ import {
   serializarDatosBimensuales,
   textoBeneficiarios,
   validarIntervencion,
+  PROCESO_CURSO,
+  AVISO_NO_EXCLUSIVA,
   type CategoriaBeneficiario,
   type DatosBimensuales,
   type EstadoIntervencion,
@@ -31,7 +33,7 @@ import {
 } from "@/lib/bimonthlyModel";
 import { intervencionDesdeFuente, type PropuestaValidada, type Rechazo } from "@/lib/bimonthlyProposals";
 import { REGLAS_REDACCION_BIMENSUAL } from "@/lib/bimonthlyReport";
-import { analizarBimestre, proponerIntervenciones, dictadoAIntervenciones, type AnalisisVista, type CandidatoVista, type PeriodoElegido } from "../bimensual-actions";
+import { analizarBimestre, proponerIntervenciones, dictadoAIntervenciones, leerDocumentosPendientes, type AnalisisVista, type CandidatoVista, type PeriodoElegido } from "../bimensual-actions";
 
 type Propuesta = PropuestaValidada & { fueraDePeriodo?: boolean; elegida: boolean };
 
@@ -137,6 +139,24 @@ export default function MatrizIntervenciones({
     void analizar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodo]);
+
+  const leerPendientes = async () => {
+    setCargando("Leyendo documentos escaneados e imágenes (OCR en el servidor). Puede tardar varios minutos…");
+    setError(null);
+    try {
+      const r = await leerDocumentosPendientes(caseId, leerPeriodo());
+      if (r.error) setError(r.error);
+      else
+        setInfo(
+          `Documentos leídos: ${r.leidos}. Sin texto reconocible: ${r.sinTexto}.` + (r.pendientes ? ` Quedan ${r.pendientes} por leer: vuelva a pulsar el botón.` : "")
+        );
+    } catch {
+      setError("No se pudieron leer los documentos pendientes.");
+    } finally {
+      setCargando(null);
+    }
+    await analizar();
+  };
 
   const existentes = () => {
     const s: string[] = [];
@@ -249,7 +269,7 @@ export default function MatrizIntervenciones({
   const excluir = (ref: string, si: boolean) =>
     cambiar((d) => ({ ...d, excluidas: si ? Array.from(new Set([...d.excluidas, ref])) : d.excluidas.filter((x) => x !== ref) }));
   const incorporarFuente = (c: CandidatoVista, procesoId: string) => {
-    const p = intervencionDesdeFuente({ ref: c.ref, fecha: c.fecha, fuente: c.fuente, texto: c.texto, enlace: c.enlace, tabla: c.ref.split(":")[0] }, procesoId);
+    const p = intervencionDesdeFuente({ ref: c.ref, fecha: c.fecha, fuente: c.fuente, texto: c.texto, enlace: c.enlace, tabla: c.ref.split(":")[0], beneficiarios: c.beneficiarios, alcance: c.alcance }, procesoId);
     agregar(procesoId, p.intervencion);
   };
 
@@ -260,10 +280,11 @@ export default function MatrizIntervenciones({
     const duplicados = claves.length - new Set(claves).size;
     const candidatos = analisis?.candidatos || [];
     const omitidos = candidatos.filter((c) => !incorporadas.has(c.ref) && !excluidas.has(c.ref));
-    const avisos = ints.reduce((n, { i }) => n + validarIntervencion(i, rango).length, 0);
+    const avisos = ints.reduce((n, { p, i }) => n + validarIntervencion(i, rango, p).length, 0);
     return {
       encontrados: candidatos.length,
       individuales: candidatos.filter((c) => c.alcance === "individual").length,
+      delCurso: candidatos.filter((c) => c.alcance === "curso").length,
       preventivas: candidatos.filter((c) => c.alcance === "institucional").length,
       incorporadas: candidatos.filter((c) => incorporadas.has(c.ref)).length,
       omitidos,
@@ -350,6 +371,7 @@ export default function MatrizIntervenciones({
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-x-3 gap-y-1 tabular-nums">
           <span>Registros encontrados: <b>{cobertura.encontrados}</b></span>
           <span>Del expediente: <b>{cobertura.individuales}</b></span>
+          <span>Actividades del curso de la estudiante: <b>{cobertura.delCurso}</b></span>
           <span>Actividades institucionales: <b>{cobertura.preventivas}</b></span>
           <span>Fuentes incorporadas: <b>{cobertura.incorporadas}</b></span>
           <span className={cobertura.omitidos.length ? "text-amber-700" : ""}>Sin incorporar: <b>{cobertura.omitidos.length}</b></span>
@@ -364,6 +386,11 @@ export default function MatrizIntervenciones({
           <span className={analisis?.noProcesados.length ? "text-red-700" : ""}>Documentos no procesados: <b>{analisis?.noProcesados.length ?? 0}</b></span>
           <span className={cobertura.sinEvidencia ? "text-amber-700" : ""}>Apartados sin evidencia: <b>{cobertura.sinEvidencia}</b></span>
         </div>
+        {(analisis?.noProcesados.some((d) => d.ocrPendiente) ?? false) && (
+          <button type="button" onClick={leerPendientes} disabled={!!cargando} className="mt-1.5 btn-secondary text-xs px-2.5 py-1">
+            📄 Leer documentos pendientes ({analisis!.noProcesados.filter((d) => d.ocrPendiente).length})
+          </button>
+        )}
         {(analisis?.avisos.length || 0) > 0 && <p className="mt-1 text-red-700">⚠ {analisis!.avisos.join(" ")} La revisión no está completa.</p>}
         {(analisis?.noProcesados.length || analisis?.fechasAmbiguas.length || analisis?.planificadas.length) ? (
           <details className="mt-1.5">
@@ -603,7 +630,7 @@ export default function MatrizIntervenciones({
                       i={i}
                       n={idx + 1}
                       total={p.intervenciones.length}
-                      avisos={validarIntervencion(i, rango)}
+                      avisos={validarIntervencion(i, rango, p.id)}
                       leerPeriodo={leerPeriodo}
                       onCambio={(c) => actualizar(p.id, i.id, c)}
                       onQuitar={() => quitar(p.id, i.id)}
@@ -661,7 +688,9 @@ function FilaFuente({
   onExcluir: () => void;
   excluida?: boolean;
 }) {
-  const [destino, setDestino] = useState(procesoInicial);
+  const [destino, setDestino] = useState(c.alcance === "institucional" && procesoInicial === PROCESO_CURSO ? "proc-8" : procesoInicial);
+  // «Apoyo psicológico a la comunidad educativa» solo admite actividades exclusivas del curso.
+  const noAdmitida = destino === PROCESO_CURSO && c.alcance === "institucional";
   return (
     <div className={`rounded border p-1.5 ${excluida ? "opacity-60 border-slate-200" : "border-slate-200 bg-white"}`}>
       <div className="flex flex-wrap items-center gap-2">
@@ -669,8 +698,8 @@ function FilaFuente({
         <a href={c.enlace} target="_blank" rel="noreferrer" className="underline font-medium">
           {c.fuente}
         </a>
-        <span className={`rounded-full px-1.5 text-[10px] ${c.alcance === "institucional" ? "bg-teal-100 text-teal-800" : "bg-slate-100"}`}>
-          {c.alcance === "institucional" ? "Institucional (no implica participación de la estudiante)" : "Expediente"}
+        <span className={`rounded-full px-1.5 text-[10px] ${c.alcance === "institucional" ? "bg-teal-100 text-teal-800" : c.alcance === "curso" ? "bg-indigo-100 text-indigo-800" : "bg-slate-100"}`}>
+          {c.alcance === "institucional" ? "Institucional (no implica participación de la estudiante)" : c.alcance === "curso" ? "Curso de la estudiante" : "Expediente"}
         </span>
         {c.tipoHecho !== "confirmado" && <span className="rounded-full bg-amber-100 text-amber-800 px-1.5 text-[10px]">{c.tipoHecho === "pendiente" ? "ejecución por verificar" : c.tipoHecho}</span>}
         <span className="text-[10px] text-slate-500">{estado}</span>
@@ -684,12 +713,19 @@ function FilaFuente({
             </option>
           ))}
         </select>
-        <button type="button" className="btn-secondary text-[11px] px-2 py-0.5" disabled={excluida} onClick={() => onIncorporar(c, destino)}>
+        <button
+          type="button"
+          className="btn-secondary text-[11px] px-2 py-0.5"
+          disabled={excluida || noAdmitida}
+          title={noAdmitida ? AVISO_NO_EXCLUSIVA : undefined}
+          onClick={() => onIncorporar(c, destino)}
+        >
           Incorporar
         </button>
         <button type="button" className="text-[11px] underline" onClick={onExcluir}>
           {excluida ? "Restaurar" : "Excluir (no pertinente)"}
         </button>
+        {noAdmitida && <span className="text-[10px] text-amber-700">No es exclusiva del curso de la estudiante: va en «Acciones preventivas».</span>}
       </div>
     </div>
   );

@@ -7,8 +7,8 @@ import { logger } from "@/lib/logger";
 import { isAiConfigured, draftBimonthlyInterventions, structureBimonthlyDictation } from "@/lib/ai";
 import { pseudonymize, isHeightenedConfidentiality } from "@/lib/aiPrivacy";
 import { caseEntities } from "@/lib/caseContext";
-import { analizarPeriodoBimensual, esCasoVS, type Candidato, type Descartado } from "@/lib/bimonthlyEvidence";
-import { PROCESOS_BIMENSUALES, intervencionVacia, aDmy, SIN_REGISTROS, type IntervencionBimensual } from "@/lib/bimonthlyModel";
+import { analizarPeriodoBimensual, leerAdjuntosPendientes, esCasoVS, type Candidato, type Descartado } from "@/lib/bimonthlyEvidence";
+import { PROCESOS_BIMENSUALES, intervencionVacia, aDmy, SIN_REGISTROS, type IntervencionBimensual, type Beneficiarios } from "@/lib/bimonthlyModel";
 import { validarPropuestas, leerRespuestaIA, leerRespuestaIAConEstado, fechaDeDictado, type PropuestaValidada, type Rechazo } from "@/lib/bimonthlyProposals";
 import type { CaseFileRow, StudentRow } from "@/lib/types";
 
@@ -23,10 +23,11 @@ export interface CandidatoVista {
   fuente: string;
   texto: string;
   enlace: string;
-  alcance: "individual" | "institucional";
+  alcance: "individual" | "curso" | "institucional";
   procesoSugerido?: string;
   tipoHecho: string;
   profesional?: string;
+  beneficiarios?: Beneficiarios;
 }
 
 export interface AnalisisVista {
@@ -57,6 +58,7 @@ const vista = (c: Candidato): CandidatoVista => ({
   alcance: c.alcance,
   procesoSugerido: c.procesoSugerido,
   tipoHecho: c.tipoHecho,
+  beneficiarios: c.beneficiarios,
 });
 
 /** Recupera todas las fuentes del periodo (expediente, institución y adjuntos) con lo descartado. */
@@ -69,6 +71,19 @@ export async function analizarBimestre(caseId: string, periodo: PeriodoElegido):
     return { ...a, candidatos: a.candidatos.map(vista) };
   } catch (e) {
     return { ...vacio, error: e instanceof Error ? e.message : "No se pudo analizar el periodo." };
+  }
+}
+
+/**
+ * Lee con OCR los documentos escaneados e imágenes del periodo que quedaron pendientes y guarda su
+ * texto (todo en el servidor; el contenido no sale a servicios externos ni a los logs).
+ */
+export async function leerDocumentosPendientes(caseId: string, periodo: PeriodoElegido): Promise<{ leidos: number; sinTexto: number; pendientes: number; error?: string }> {
+  try {
+    const { institutionId } = await contexto(caseId);
+    return await leerAdjuntosPendientes(caseId, institutionId, periodo.meses, periodo.anioLectivo);
+  } catch (e) {
+    return { leidos: 0, sinTexto: 0, pendientes: 0, error: e instanceof Error ? e.message : "No se pudieron leer los documentos." };
   }
 }
 
@@ -107,7 +122,7 @@ export async function proponerIntervenciones(
   const student = db.prepare("SELECT * FROM students WHERE id = ?").get(caseFile.student_id) as StudentRow | undefined;
   const entidades = caseEntities(caseFile, student);
   const linea = (c: Candidato) =>
-    pseudonymize(`[${c.ref}] ${aDmy(c.fecha.slice(0, 10))} · ${c.alcance === "institucional" ? "ACTIVIDAD INSTITUCIONAL" : "EXPEDIENTE"} · ${c.fuente}: ${c.texto}`, entidades);
+    pseudonymize(`[${c.ref}] ${aDmy(c.fecha.slice(0, 10))} · ${c.alcance === "institucional" ? "ACTIVIDAD INSTITUCIONAL (no exclusiva del curso)" : c.alcance === "curso" ? "ACTIVIDAD EXCLUSIVA DEL CURSO DE LA ESTUDIANTE" : "EXPEDIENTE"} · ${c.fuente}: ${c.texto}`, entidades);
 
   // Bloques: ninguna fuente se pierde por el límite de contexto.
   const bloques: string[][] = [];
@@ -142,7 +157,7 @@ export async function proponerIntervenciones(
   }
   const { aceptadas, rechazadas } = validarPropuestas({
     propuestas,
-    candidatos: a.candidatos.map((c) => ({ ref: c.ref, fecha: c.fecha, fuente: c.fuente, texto: c.texto, enlace: c.enlace, tabla: c.tabla, beneficiarios: c.beneficiarios, tipoHecho: c.tipoHecho })),
+    candidatos: a.candidatos.map((c) => ({ ref: c.ref, fecha: c.fecha, fuente: c.fuente, texto: c.texto, enlace: c.enlace, tabla: c.tabla, beneficiarios: c.beneficiarios, tipoHecho: c.tipoHecho, alcance: c.alcance })),
     rango: a.rango,
     procesos: procesos.map((p) => p.id),
     existentes: new Set(opts.existentes || []),

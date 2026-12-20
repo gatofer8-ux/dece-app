@@ -19,7 +19,23 @@ export interface ExtractedText {
   pageCount: number | null;
   /** Motivo cuando no se pudo leer texto (se guarda el archivo igual). */
   warning?: string;
+  /** El archivo es una imagen o un PDF escaneado y se pidió no hacer OCR en esta pasada. */
+  necesitaOcr?: boolean;
 }
+
+export interface ExtractOptions {
+  /** false: no hace OCR (lento); devuelve necesitaOcr para hacerlo después. Por defecto true. */
+  ocr?: boolean;
+}
+
+const SIN_OCR: ExtractedText = {
+  method: "NINGUNO",
+  text: "",
+  confidence: null,
+  pageCount: null,
+  necesitaOcr: true,
+  warning: "Documento escaneado o imagen: requiere reconocimiento de texto (OCR).",
+};
 
 const OCR_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -229,7 +245,8 @@ async function ocr(buffer: Buffer, mime: string, filename: string): Promise<Extr
  * - Fotos y PDF escaneados: OCR local en español (Tesseract).
  * Nunca lanza: si algo falla, devuelve método NINGUNO con un aviso.
  */
-export async function extractEvidenceText(buffer: Buffer, mime: string, filename: string): Promise<ExtractedText> {
+export async function extractEvidenceText(buffer: Buffer, mime: string, filename: string, opts: ExtractOptions = {}): Promise<ExtractedText> {
+  const conOcr = opts.ocr !== false;
   try {
     if (mime === DOCX) return { method: "TEXTO_DIGITAL", text: await docxText(buffer), confidence: null, pageCount: null };
     if (mime === XLSX) return { method: "TEXTO_DIGITAL", text: await xlsxText(buffer), confidence: null, pageCount: null };
@@ -243,9 +260,10 @@ export async function extractEvidenceText(buffer: Buffer, mime: string, filename
       if (own && own.text.replace(/\s+/g, "").length >= MIN_CHARS_PER_PAGE * Math.max(1, own.pages) * 0.5) {
         return { method: "TEXTO_DIGITAL", text: own.text, confidence: null, pageCount: own.pages };
       }
+      if (!conOcr) return { ...SIN_OCR, pageCount: own?.pages ?? null };
       return await ocr(buffer, mime, filename);
     }
-    if (OCR_IMAGE_TYPES.has(mime)) return await ocr(buffer, mime, filename);
+    if (OCR_IMAGE_TYPES.has(mime)) return conOcr ? await ocr(buffer, mime, filename) : { ...SIN_OCR };
     return {
       method: "NINGUNO",
       text: "",
