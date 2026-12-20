@@ -231,6 +231,7 @@ export const NUMBERED_REPORT_TYPES: ReadonlyArray<{ type: string; label: string;
   { type: "VIOLENCIA", label: "Reporte de hecho de violencia", defaultCode: "RHV" },
   { type: "INFORME_TALLER", label: "Informe de actividad / taller", defaultCode: "IA" },
   { type: "GESTION_ANUAL", label: "Informe de gestión anual", defaultCode: "IGA" },
+  { type: "INFORME_CASO", label: "Informe de caso al docente tutor", defaultCode: "IC" },
 ];
 
 /** Normaliza una sigla de documento: mayúsculas, solo letras y números, máx. 6. */

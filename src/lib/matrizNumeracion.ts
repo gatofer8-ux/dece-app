@@ -64,6 +64,9 @@ export interface FilaMatriz {
   profesional: string;
   /** Informe de actividad o taller: la matriz usa la columna TEMA en vez de NOMBRES Y ASUNTO. */
   esActividad: boolean;
+  /** Informe de caso al docente tutor: la matriz («conocimiento de caso») lleva además la columna CURSO. */
+  esCaso: boolean;
+  curso: string;
   registrada: boolean;
   professionalId: string | null;
   creadoEn: string;
@@ -104,7 +107,9 @@ export function filasMatriz(institutionId: string, o: Opciones): FilaMatriz[] {
   const filas = db
     .prepare(
       `SELECT r.id, r.school_year_code, r.report_number, r.report_type, r.professional_id, r.created_at,
-              s.full_name AS estudiante, c.risk_type, u.name AS profesional,
+              s.full_name AS estudiante, s.course, s.parallel, c.risk_type, u.name AS profesional,
+              (SELECT json_extract(tr.content_json, '$.asunto') FROM case_tutor_reports tr
+                WHERE tr.id = r.record_id AND tr.institution_id = r.institution_id) AS asunto_caso,
               (SELECT COALESCE(NULLIF(TRIM(ar.tema), ''), ar.activity_name) FROM activity_reports ar
                 WHERE ar.institution_id = r.institution_id AND ar.report_number = r.report_number LIMIT 1) AS tema,
               m.issued_report_id IS NOT NULL AS registrada
@@ -125,6 +130,9 @@ export function filasMatriz(institutionId: string, o: Opciones): FilaMatriz[] {
     professional_id: string | null;
     created_at: string;
     estudiante: string | null;
+    course: string | null;
+    parallel: string | null;
+    asunto_caso: string | null;
     risk_type: string | null;
     profesional: string | null;
     tema: string | null;
@@ -134,6 +142,7 @@ export function filasMatriz(institutionId: string, o: Opciones): FilaMatriz[] {
   return filas.map((f) => {
     const enClave = f.school_year_code.includes(":") ? f.school_year_code.split(":").pop() || "" : "";
     const esActividad = f.report_type === "INFORME_TALLER";
+    const esCaso = f.report_type === "INFORME_CASO";
     const etiqueta = (ETIQUETA_TIPO[f.report_type] || f.report_type).toUpperCase();
     const riesgo = f.risk_type ? RISK_TYPE_LABELS[f.risk_type as RiskType] : "";
     return {
@@ -142,9 +151,11 @@ export function filasMatriz(institutionId: string, o: Opciones): FilaMatriz[] {
       codigo: f.report_number,
       fecha: fechaEcuador(f.created_at),
       nombres: (esActividad ? f.tema : f.estudiante) || "",
-      asunto: riesgo ? `${etiqueta} (${riesgo.toUpperCase()})` : etiqueta,
+      asunto: esCaso && f.asunto_caso?.trim() ? f.asunto_caso.trim() : riesgo ? `${etiqueta} (${riesgo.toUpperCase()})` : etiqueta,
       profesional: f.profesional || "",
       esActividad,
+      esCaso,
+      curso: [f.course, f.parallel].filter(Boolean).join(" "),
       registrada: Boolean(f.registrada),
       professionalId: f.professional_id,
       creadoEn: f.created_at,
@@ -156,12 +167,17 @@ const limpia = (s: string) => s.replace(/[\t\r\n]+/g, " ").trim();
 
 /** Fila separada por tabuladores: al pegarla en Google Sheets o Excel cada dato cae en su columna. */
 export function textoFila(f: FilaMatriz): string {
-  const celdas = f.esActividad ? [f.codigo, f.fecha, f.nombres, f.profesional] : [f.codigo, f.fecha, f.nombres, f.asunto, f.profesional];
+  const celdas = f.esActividad
+    ? [f.codigo, f.fecha, f.nombres, f.profesional]
+    : f.esCaso
+      ? [f.codigo, f.fecha, f.curso, f.nombres, f.asunto, f.profesional]
+      : [f.codigo, f.fecha, f.nombres, f.asunto, f.profesional];
   return celdas.map(limpia).join("\t");
 }
 
 export const ENCABEZADO_GENERAL = ["CODIGO", "FECHA", "NOMBRES Y APELLIDOS", "ASUNTO", "PROFESIONAL A CARGO"];
 export const ENCABEZADO_ACTIVIDADES = ["CODIGO", "FECHA", "TEMA", "PROFESIONAL A CARGO"];
+export const ENCABEZADO_CASO = ["CODIGO", "FECHA", "CURSO", "NOMBRES Y APELLIDOS", "ASUNTO", "PROFESIONAL A CARGO"];
 
 /** Excel con una hoja por sigla, en orden ascendente de número, con las columnas de la matriz. */
 export async function generarMatrizXlsx(filas: FilaMatriz[]): Promise<Buffer> {
@@ -174,14 +190,21 @@ export async function generarMatrizXlsx(filas: FilaMatriz[]): Promise<Buffer> {
   for (const sigla of siglas) {
     const lista = (porSigla.get(sigla) || []).slice().sort((a, b) => a.codigo.localeCompare(b.codigo, "es", { numeric: true }));
     const actividades = lista.every((f) => f.esActividad);
+    const casos = !actividades && lista.every((f) => f.esCaso);
     const hoja = wb.addWorksheet(sigla.replace(/[[\]:*?/\\]/g, "").slice(0, 31) || "DOC");
-    const encabezado = hoja.addRow(actividades ? ENCABEZADO_ACTIVIDADES : ENCABEZADO_GENERAL);
+    const encabezado = hoja.addRow(actividades ? ENCABEZADO_ACTIVIDADES : casos ? ENCABEZADO_CASO : ENCABEZADO_GENERAL);
     encabezado.font = { bold: true };
     for (const f of lista) {
-      hoja.addRow(actividades ? [f.codigo, f.fecha, f.nombres, f.profesional] : [f.codigo, f.fecha, f.nombres, f.asunto, f.profesional]);
+      hoja.addRow(
+        actividades
+          ? [f.codigo, f.fecha, f.nombres, f.profesional]
+          : casos
+            ? [f.codigo, f.fecha, f.curso, f.nombres, f.asunto, f.profesional]
+            : [f.codigo, f.fecha, f.nombres, f.asunto, f.profesional]
+      );
     }
     hoja.columns.forEach((c, i) => {
-      c.width = [34, 12, 38, 40, 28][i] ?? 20;
+      c.width = (casos ? [34, 12, 16, 38, 30, 28] : [34, 12, 38, 40, 28])[i] ?? 20;
     });
     hoja.views = [{ state: "frozen", ySplit: 1 }];
   }

@@ -155,8 +155,8 @@ function filaRegistro(fila: FilaSeguimiento | null) {
   });
 }
 
-export async function generateSeguimientoInstitucionalDocx(datos: DatosSeguimientoInstitucional, opciones: OpcionesSeguimientoDocx): Promise<Buffer> {
-  const { institucion: inst, estudiante: e, representante: r, profesional: p } = datos;
+/** Membrete institucional (franja del Gobierno, sello, nombre, lema, DECE y año lectivo) y pie del Ministerio. */
+export function membreteDocx(inst: { nombre: string; lema: string; anioLectivo: string; sello: string | null }): { encabezado: Header; piePagina: Footer } {
   const banda = imagenPublica("membrete_gobierno_header.png");
   const pie = imagenPublica("membrete_gobierno_footer.png");
   const sello = imagenDeDataUrl(inst.sello) || (() => {
@@ -232,6 +232,12 @@ export async function generateSeguimientoInstitucionalDocx(datos: DatosSeguimien
       }),
     ],
   });
+  return { encabezado, piePagina };
+}
+
+export async function generateSeguimientoInstitucionalDocx(datos: DatosSeguimientoInstitucional, opciones: OpcionesSeguimientoDocx): Promise<Buffer> {
+  const { institucion: inst, estudiante: e, representante: r, profesional: p } = datos;
+  const { encabezado, piePagina } = membreteDocx(inst);
 
   const seccion = (texto: string) =>
     new Paragraph({ numbering: { reference: "secciones", level: 0 }, spacing: { before: 120, after: 80 }, children: [t(texto, { bold: true })] });
