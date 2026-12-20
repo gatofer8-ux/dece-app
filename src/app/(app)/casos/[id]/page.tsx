@@ -92,6 +92,8 @@ import { createReferral, updateReferralStatus, deleteReferral } from "../../deri
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
 import DeleteButton from "@/components/DeleteButton";
+import { informeCasoActivo, leerContenido, type InformeCasoRow } from "@/lib/informeCasoTutor";
+import { borrarInformeCaso } from "./informe-caso/actions";
 import { suggestChecklistCategory, checklistRoleKey } from "@/lib/checklists";
 import { SUBNIVEL_LABELS, RISK_LEVEL_LABELS } from "@/lib/observationSheet";
 import { careFollowupTypeLabel } from "@/lib/carePlan";
@@ -246,6 +248,10 @@ export default async function CasoDetallePage({
   const situationalReports = db
     .prepare("SELECT * FROM situational_reports WHERE case_file_id = ? ORDER BY report_date DESC, created_at DESC")
     .all(caseFile.id) as SituationalReportRow[];
+  const informesCaso = db
+    .prepare("SELECT * FROM case_tutor_reports WHERE case_file_id = ? AND institution_id = ? ORDER BY report_date DESC, created_at DESC")
+    .all(caseFile.id, institutionId) as InformeCasoRow[];
+  const informeCasoHabilitado = informesCaso.length > 0 || informeCasoActivo(institutionId);
   const corresponsibilityActs = db
     .prepare("SELECT * FROM case_corresponsibility_acts WHERE case_file_id = ? ORDER BY act_date DESC, created_at DESC")
     .all(caseFile.id) as CaseCorresponsibilityActRow[];
@@ -1480,6 +1486,58 @@ export default async function CasoDetallePage({
               )}
             </div>
           </section>
+
+          {/* Informe de caso al docente tutor (formato institucional) */}
+          {informeCasoHabilitado && (
+            <section className="card p-5">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-700">Informes de caso al docente tutor</h2>
+                  <p className="text-xs text-slate-500">Para los docentes del curso, antes de solicitar una junta extraordinaria. Incluye el acta de socialización.</p>
+                </div>
+                <Link href={`/casos/${caseFile.id}/informe-caso/nuevo`} className="text-xs text-brand-700 hover:underline whitespace-nowrap">
+                  + Nuevo informe
+                </Link>
+              </div>
+              <div className="space-y-2">
+                {informesCaso.map((r) => {
+                  const c = leerContenido(r.content_json);
+                  return (
+                    <div key={r.id} className="text-sm border-b border-slate-100 pb-2 flex justify-between items-center gap-3">
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
+                            {r.report_number || "Sin codificar"}
+                          </span>
+                          <span className="text-xs text-slate-500">• {formatDate(r.report_date)}</span>
+                        </div>
+                        <div className="font-medium truncate max-w-md text-slate-700">{c.asunto || "Informe de caso"}</div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <Link href={`/casos/${caseFile.id}/informe-caso/${r.id}/editar`} className="text-xs text-blue-600 hover:underline whitespace-nowrap">
+                          [Editar]
+                        </Link>
+                        <Link href={`/casos/${caseFile.id}/informe-caso/${r.id}/imprimir`} className="text-xs text-brand-700 hover:underline whitespace-nowrap">
+                          🖨 Imprimir
+                        </Link>
+                        <a href={`/api/casos/${caseFile.id}/informe-caso/${r.id}/word`} className="text-xs text-green-600 hover:underline whitespace-nowrap">
+                          📥 Word
+                        </a>
+                        <DeleteButton
+                          onDelete={async () => {
+                            "use server";
+                            await borrarInformeCaso(caseFile.id, r.id);
+                          }}
+                          confirmMessage="¿Borrar este informe de caso? Su número no se reutiliza. Esta acción no se puede deshacer."
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+                {informesCaso.length === 0 && <p className="text-sm text-slate-400">Sin informes registrados.</p>}
+              </div>
+            </section>
+          )}
 
           {/* Informes técnicos situacionales */}
           <section className="card p-5">

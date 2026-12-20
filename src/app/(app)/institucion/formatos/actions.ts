@@ -20,6 +20,7 @@ import { db } from "@/lib/db";
 import { validateFichaTemplate } from "@/lib/studentFichaTemplate";
 import { getFichaTemplateName, removeFichaTemplate, saveFichaTemplate, setFichaModel } from "@/lib/studentFichaTemplateStore";
 import { setSeguimientoFormat } from "@/lib/seguimientoInstitucional";
+import { setInformeCasoActivo } from "@/lib/informeCasoTutor";
 
 export interface FormatState {
   error: string | null;
@@ -147,4 +148,14 @@ export async function setSeguimientoFormatAction(_prev: FormatState, formData: F
   logAudit({ userId: session.user.id, action: "EDITAR", entityType: "InstitutionDocumentFormat", entityId: institutionId, details: `Ficha de seguimiento: formato ${modelo}`, institutionId });
   revalidatePath(PATH);
   return { error: null, ok: "Formato de la ficha de seguimiento guardado." };
+}
+
+export async function setInformeCasoActivoAction(_prev: FormatState, formData: FormData): Promise<FormatState> {
+  const session = await requireRole(["ADMIN", "DECE"]);
+  const institutionId = requireInstitutionId(session);
+  const activo = formData.get("activo") === "on";
+  setInformeCasoActivo(institutionId, session.user.id, activo);
+  logAudit({ userId: session.user.id, action: "EDITAR", entityType: "InstitutionDocumentFormat", entityId: institutionId, details: `Informe de caso al docente tutor: ${activo ? "activado" : "desactivado"}`, institutionId });
+  revalidatePath(PATH);
+  return { error: null, ok: activo ? "Informe de caso al docente tutor activado." : "Informe de caso al docente tutor desactivado." };
 }

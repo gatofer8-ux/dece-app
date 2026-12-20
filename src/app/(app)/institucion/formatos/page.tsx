@@ -6,6 +6,8 @@ import { getInterviewFormat } from "@/lib/entrevistaPreguntasFormat";
 import FormatoEntrevistaForm from "./FormatoEntrevistaForm";
 import FormatoFichaForm from "./FormatoFichaForm";
 import FormatoSeguimientoForm from "./FormatoSeguimientoForm";
+import FormatoInformeCasoForm from "./FormatoInformeCasoForm";
+import { informeCasoActivo } from "@/lib/informeCasoTutor";
 import { getSeguimientoFormat } from "@/lib/seguimientoInstitucional";
 import { getFichaModel, getFichaTemplateName } from "@/lib/studentFichaTemplateStore";
 import { FICHA_TEMPLATE_MARKERS } from "@/lib/studentFichaTemplate";
@@ -48,6 +50,7 @@ export default async function FormatosDocumentosPage() {
       </div>
       <FormatoFichaForm templateName={getFichaTemplateName(institutionId)} markers={FICHA_TEMPLATE_MARKERS} model={getFichaModel(institutionId)} />
       <FormatoSeguimientoForm modelo={seguimiento.modelo} lema={seguimiento.lema} />
+      <FormatoInformeCasoForm activo={informeCasoActivo(institutionId)} />
       <h2 className="text-base font-semibold pt-2">Entrevista a estudiantes</h2>
       <FormatoEntrevistaForm
         initialLetterhead={format.letterhead}

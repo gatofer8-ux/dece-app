@@ -69,6 +69,19 @@ function createConnection(): Database.Database {
   safeAddColumn("case_restitution_plans", "prepared_by_role TEXT");
   safeAddColumn("case_interviews", "updated_at TEXT");
   safeAddColumn("users", "deleted_at TEXT");
+  // «Informe de caso» al docente tutor (formato institucional). Contenido en JSON; tabla aditiva.
+  db.exec(`CREATE TABLE IF NOT EXISTS case_tutor_reports (
+    id             TEXT PRIMARY KEY,
+    institution_id TEXT NOT NULL,
+    case_file_id   TEXT NOT NULL REFERENCES case_files(id) ON DELETE CASCADE,
+    report_number  TEXT,
+    report_date    TEXT NOT NULL,
+    content_json   TEXT NOT NULL,
+    created_by     TEXT,
+    created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at     TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  db.exec("CREATE INDEX IF NOT EXISTS idx_case_tutor_reports_case ON case_tutor_reports(case_file_id)");
   safeAddColumn("institutions", "deleted_at TEXT");
   safeAddColumn("attachments", "presented_by_role TEXT");
   safeAddColumn("attachments", "presented_by_name TEXT");
