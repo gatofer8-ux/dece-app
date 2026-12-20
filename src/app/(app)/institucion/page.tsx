@@ -44,6 +44,16 @@ export default async function MiInstitucionPage() {
         </div>
       </section>
 
+      <section className="card p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold">Registro de numeración</h2>
+          <p className="text-xs text-slate-500">
+            Números emitidos en SADEX con la fila lista para la matriz de numeración de la institución (por ejemplo, la del Drive) y descarga en Excel.
+          </p>
+        </div>
+        <Link href="/institucion/numeracion" className="btn-secondary text-xs">📒 Registro y matriz de numeración</Link>
+      </section>
+
       <ReportNumberingForm
         mode={numbering.numberingMode}
         codes={numbering.typeCodes}

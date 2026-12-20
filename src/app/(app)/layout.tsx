@@ -18,6 +18,8 @@ import { enterDemoModeAction } from "@/app/(app)/actions/demoMode";
 import { listSchoolYears, getSelectedSchoolYear } from "@/lib/schoolYear";
 import { ROLE_LABELS, type InstitutionRow } from "@/lib/types";
 import SadexLogo from "@/components/SadexLogo";
+import MatrizNumeracionAviso from "@/components/MatrizNumeracionAviso";
+import { getMatrizConfig } from "@/lib/matrizNumeracion";
 
 import { redirect } from "next/navigation";
 
@@ -38,6 +40,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         | Pick<InstitutionRow, "name" | "seal_image">
         | undefined)
     : undefined;
+
+  const matrizActiva =
+    !isDemoMode && !!effectiveInstitutionId && (user.role === "ADMIN" || user.role === "DECE") && getMatrizConfig(effectiveInstitutionId).activa;
 
   const schoolYears = effectiveInstitutionId ? listSchoolYears(effectiveInstitutionId) : [];
   const selectedYear = effectiveInstitutionId ? await getSelectedSchoolYear(effectiveInstitutionId) : null;
@@ -113,6 +118,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <LogoutButton />
           </div>
         </header>
+        {matrizActiva && <MatrizNumeracionAviso />}
         <main className="flex-1 p-4 md:p-6 bg-transparent pb-24 md:pb-6">{children}</main>
         <BottomNav role={user.role} />
       </div>
