@@ -60,6 +60,9 @@ export default async function ActividadesPage({
                   📁 Proyectos por eje
                 </Link>
               )}
+              <Link href="/actividades/cargar" className="btn-secondary">
+                ⇪ Cargar actividades del equipo
+              </Link>
               <Link href="/actividades/informe-taller/nuevo" className="btn-secondary">
                 + Informe de taller
               </Link>
@@ -100,7 +103,21 @@ export default async function ActividadesPage({
                 {a.target_audience && <div>Dirigido a: {a.target_audience}</div>}
                 {a.courses && <div>Cursos: {a.courses}</div>}
                 {a.participants_count != null && <div>Participantes: {a.participants_count}</div>}
-                <div>Responsable: {userMap.get(a.responsible_id) || "—"}</div>
+                <div>Responsable: {a.responsible_name || userMap.get(a.responsible_id) || "—"}</div>
+                {a.import_source && (
+                  <div>
+                    Cargada {a.import_source === "EXCEL" ? "desde la plantilla Excel" : "desde su informe"}
+                    {a.responsible_name ? ` por ${userMap.get(a.responsible_id) || "el DECE"}` : ""}
+                    {a.evidence_attachment_id && (
+                      <>
+                        {" · "}
+                        <a href={`/api/attachments/${a.evidence_attachment_id}`} className="text-emerald-700 hover:underline">
+                          Documento de respaldo
+                        </a>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
               {canManage && (
                 <div className="mt-3 pt-2 border-t border-slate-100 flex flex-wrap gap-x-4 gap-y-1">

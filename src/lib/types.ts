@@ -815,6 +815,10 @@ export interface ActivityRow {
   start_time?: string | null;
   place?: string | null;
   agenda_json?: string | null;
+  /** Carga externa: responsable sin cuenta en SADEX, origen (EXCEL | DOCUMENTO) y documento de respaldo. */
+  responsible_name?: string | null;
+  import_source?: string | null;
+  evidence_attachment_id?: string | null;
   created_at: string;
   updated_at: string;
 }
