@@ -6,6 +6,7 @@ import {
   parseReportTypeCodes,
   cleanTypeCode,
   formatInstitutionAcronym,
+  parseSiglasSinInstitucion,
 } from "./reportNumberingShared";
 import { previewNextReportNumber, assignNextReportNumber } from "./reportNumbering";
 import { recodifyExistingReports } from "./recodifyReports";
@@ -85,6 +86,27 @@ describe("Numeración por equipo y tipo de documento — base de datos", () => {
       .prepare("INSERT INTO institutions (id, name, zona, district) VALUES (?, ?, ?, ?)")
       .run(otherInst, "Unidad Educativa Santa Rosa", "Zona 3", "18D02");
     testDb.prepare("INSERT INTO users (id, institution_id, name, role) VALUES ('u1', ?, 'Marlon Jácome', 'DECE')").run(inst);
+  });
+
+  it("una sigla marcada va sin el código de la institución; las demás no cambian", () => {
+    testDb
+      .prepare("UPDATE institutions SET report_type_codes = ? WHERE id = ?")
+      .run(JSON.stringify({ SITUACIONAL: "IT", _sinInstitucion: ["IC", "ic", 5] }), inst);
+    testDb
+      .prepare("INSERT INTO report_type_sequences (institution_id, school_year_code, type_code, last_number) VALUES (?, '2026/2027', 'IC', 33)")
+      .run(inst);
+    const ic = assignNextReportNumber({ institutionId: inst, userId: "u1", schoolYearText: "2026-2027", reportType: "INFORME_CASO" }, testDb);
+    expect(ic.reportNumber).toBe("034-CZ3-18D01-DECE-IC-26/27");
+    const it_ = assignNextReportNumber({ institutionId: inst, userId: "u1", schoolYearText: "2026-2027", reportType: "SITUACIONAL" }, testDb);
+    expect(it_.reportNumber).toBe("001-CZ3-18D01-UER-DECE-IT-26/27");
+  });
+
+  it("lee las siglas sin institución sin romper con datos raros", () => {
+    expect(parseSiglasSinInstitucion(JSON.stringify({ _sinInstitucion: ["IC", "ic", " ia "] }))).toEqual(["IC", "IA"]);
+    expect(parseSiglasSinInstitucion("no es json")).toEqual([]);
+    expect(parseSiglasSinInstitucion(JSON.stringify({ IT: "IT" }))).toEqual([]);
+    expect(parseReportTypeCodes(JSON.stringify({ SITUACIONAL: "IT", _sinInstitucion: ["IC"] })).SITUACIONAL).toBe("IT");
+    expect(buildTeamReportNumberString({ zone: "CZ3", district: "18D01", institution: "UER", dece: "DECE", typeCode: "IC", schoolYear: "2026/2027", sequence: 1, omitInstitution: true })).toBe("001-CZ3-18D01-DECE-IC-26/27");
   });
 
   it("continúa desde el último número emitido por el equipo, por sigla", () => {

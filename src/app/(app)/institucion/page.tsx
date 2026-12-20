@@ -58,6 +58,7 @@ export default async function MiInstitucionPage() {
         mode={numbering.numberingMode}
         codes={numbering.typeCodes}
         lastNumbers={lastNumbers}
+        siglasSinInstitucion={numbering.siglasSinInstitucion}
         parts={{
           mineduc: numbering.mineducCode,
           zone: numbering.zoneCode,
