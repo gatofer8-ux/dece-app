@@ -568,30 +568,24 @@ describe("fila solo con «NO APLICA»", () => {
 
 describe("«Acciones preventivas» en un solo recuadro", () => {
   const prev = PROCESOS_BIMENSUALES.find((p) => p.id === "proc-8")!;
-  it("una fila: «• DECE», una línea por acción, personas una vez y una fecha por acción", () => {
+  it("una fila por acción, unidas, con sus personas y fechas a su altura", () => {
     const p = {
       ...prev,
       intervenciones: [
-        intervencionVacia({ ejecutor: "DECE", descripcion: "Minuto Cívico: Día internacional de la no Violencia", beneficiarios: { estudiantes: 800, docentes: 96 }, inicio: "05/10/2026", fin: "05/10/2026" }),
-        intervencionVacia({ ejecutor: "DECE", descripcion: "Minuto Cívico Día de la Salud mental", beneficiarios: { estudiantes: 800, docentes: 96 }, inicio: "12/10/2026", fin: "12/10/2026" }),
+        intervencionVacia({ ejecutor: "DECE", descripcion: "-Taller «Relaciones sanas»", beneficiarios: { estudiantes: 107 }, inicio: "08/12/2026", fin: "10/12/2026" }),
+        intervencionVacia({ ejecutor: "DECE", descripcion: "- Minuto Cívico: Día de los derechos humanos", beneficiarios: { estudiantes: 914, representantes: 766 }, inicio: "16/12/2026", fin: "16/12/2026" }),
+        intervencionVacia({ ejecutor: "ENEIS", descripcion: "Difusión «No eres mi propiedad»", inicio: "26/11/2026", fin: "26/11/2026" }),
       ],
     };
     const f = filasDeProceso(p);
-    expect(f).toHaveLength(1);
-    expect(f[0].texto).toBe("• DECE\n- Minuto Cívico: Día internacional de la no Violencia\n- Minuto Cívico Día de la Salud mental");
-    expect(f[0].personas).toBe("800 estudiantes\n96 docentes");
-    expect(f[0].inicio).toBe("05/10/2026\n12/10/2026");
-    expect(f[0].fin).toBe("05/10/2026\n12/10/2026");
-  });
-  it("si las personas difieren, una línea por acción", () => {
-    const p = {
-      ...prev,
-      intervenciones: [
-        intervencionVacia({ ejecutor: "DECE", descripcion: "Taller A", beneficiarios: { estudiantes: 35 }, inicio: "05/10/2026", fin: "05/10/2026" }),
-        intervencionVacia({ ejecutor: "DECE", descripcion: "Taller B", beneficiarios: { estudiantes: 70 }, inicio: "12/10/2026", fin: "12/10/2026" }),
-      ],
-    };
-    expect(filasDeProceso(p)[0].personas).toBe("35 estudiantes\n70 estudiantes");
+    expect(f.map((x) => x.texto)).toEqual(["• DECE\n- Taller «Relaciones sanas»", "- Minuto Cívico: Día de los derechos humanos", "• ENEIS\n- Difusión «No eres mi propiedad»"]);
+    expect(f.map((x) => x.continua)).toEqual([undefined, true, true]);
+    expect(f[1].personas).toBe("914 estudiantes\n766 representantes legales");
+    // Bajo «• Ejecutor» los datos bajan una línea, frente a su actividad.
+    expect(f.map((x) => x.inicio)).toEqual(["\n08/12/2026", "16/12/2026", "\n26/11/2026"]);
+    expect(f[0].fin).toBe("\n10/12/2026");
+    expect(f[0].personas).toBe("\n107 estudiantes");
+    expect(f[2].personas).toBe("");
   });
 });
 

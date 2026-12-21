@@ -57,8 +57,11 @@ const lineas = (texto: string | null | undefined, o: { bold?: boolean; centrado?
   return (ls.length ? ls : [""]).map((l) => parrafo(l, o));
 };
 
-function celda(children: Paragraph[], o: { ancho: number; gris?: boolean; centro?: boolean; filas?: number }) {
+const sinBorde = { style: BorderStyle.NIL, size: 0, color: "FFFFFF" };
+
+function celda(children: Paragraph[], o: { ancho: number; gris?: boolean; centro?: boolean; filas?: number; sinArriba?: boolean; sinAbajo?: boolean }) {
   return new TableCell({
+    borders: o.sinArriba || o.sinAbajo ? { top: o.sinArriba ? sinBorde : linea, bottom: o.sinAbajo ? sinBorde : linea, left: linea, right: linea } : undefined,
     width: { size: o.ancho, type: WidthType.DXA },
     rowSpan: o.filas && o.filas > 1 ? o.filas : undefined,
     shading: o.gris ? { type: ShadingType.CLEAR, color: "auto", fill: GRIS } : undefined,
@@ -137,10 +140,14 @@ export async function generateBimonthlyReportDocx(report: BimonthlyReportRow): P
               cantSplit: true,
               children: [
                 ...(i === 0 ? [celda(lineas(f.proceso), { ancho: PROC[0], centro: true, filas: filas.length })] : []),
-                celda(lineas(f.texto), { ancho: PROC[1] }),
-                celda(lineas(f.personas, { centrado: true }), { ancho: PROC[2], centro: true }),
-                celda(lineas(f.inicio, { centrado: true }), { ancho: PROC[3], centro: true }),
-                celda(lineas(f.fin, { centrado: true }), { ancho: PROC[4], centro: true }),
+                // Acciones preventivas: una fila por acción en el mismo recuadro (sin línea entre ellas),
+                // con sus personas y fechas a la altura de su actividad.
+                ...((o) => [
+                  celda(lineas(f.texto), { ancho: PROC[1], ...o }),
+                  celda(lineas(f.personas, { centrado: true }), { ancho: PROC[2], centro: !o.seguida, ...o }),
+                  celda(lineas(f.inicio, { centrado: true }), { ancho: PROC[3], centro: !o.seguida, ...o }),
+                  celda(lineas(f.fin, { centrado: true }), { ancho: PROC[4], centro: !o.seguida, ...o }),
+                ])({ sinArriba: !!f.continua, sinAbajo: !!filas[i + 1]?.continua, seguida: !!(f.continua || filas[i + 1]?.continua) }),
               ],
             })
         )
