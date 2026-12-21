@@ -37,6 +37,7 @@ import {
 import { intervencionDesdeFuente, avisoPropuestasSinIncorporar, type PropuestaValidada, type Rechazo } from "@/lib/bimonthlyProposals";
 import { REGLAS_REDACCION_BIMENSUAL } from "@/lib/bimonthlyReport";
 import FormatoEditable from "./FormatoEditable";
+import { corregirGeneroEstudiante } from "@/lib/generoEstudiante";
 import { analizarBimestre, proponerIntervenciones, fechasDelAcompanamientoLegal, dictadoAIntervenciones, leerDocumentosPendientes, type AnalisisVista, type CandidatoVista, type PeriodoElegido } from "../bimensual-actions";
 
 type Propuesta = PropuestaValidada & { fueraDePeriodo?: boolean; elegida: boolean };
@@ -50,6 +51,7 @@ export default function MatrizIntervenciones({
   inicial,
   periodo,
   leerPeriodo,
+  genero = null,
 }: {
   caseId: string;
   /** Clave del borrador local (por expediente e informe). */
@@ -58,7 +60,10 @@ export default function MatrizIntervenciones({
   /** Cambia cuando el profesional cambia el periodo o el año lectivo. */
   periodo: string;
   leerPeriodo: () => PeriodoElegido;
+  /** Género de la ficha: los textos fijos dicen «el estudiante» o «la estudiante». */
+  genero?: "F" | "M" | null;
 }) {
+  const g = (t: string) => corregirGeneroEstudiante(t, genero);
   const [datos, setDatos] = useState<DatosBimensuales>(() => leerDatosBimensuales(inicial || "[]"));
   const [analisis, setAnalisis] = useState<AnalisisVista | null>(null);
   const [cargando, setCargando] = useState<string | null>(null);
@@ -447,7 +452,7 @@ export default function MatrizIntervenciones({
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-x-3 gap-y-1 tabular-nums">
           <span>Registros encontrados: <b>{cobertura.encontrados}</b></span>
           <span>Del expediente: <b>{cobertura.individuales}</b></span>
-          <span>Actividades del curso de la estudiante: <b>{cobertura.delCurso}</b></span>
+          <span>{g("Actividades del curso de la estudiante")}: <b>{cobertura.delCurso}</b></span>
           <span>Actividades institucionales: <b>{cobertura.preventivas}</b></span>
           <span>Fuentes incorporadas: <b>{cobertura.incorporadas}</b></span>
           <span className={cobertura.omitidos.length ? "text-amber-700" : ""}>Sin incorporar: <b>{cobertura.omitidos.length}</b></span>
@@ -496,7 +501,7 @@ export default function MatrizIntervenciones({
           </div>
           {cobertura.omitidos.length === 0 && <p>No hay fuentes del periodo pendientes de incorporar.</p>}
           {cobertura.omitidos.map((c) => (
-            <FilaFuente key={c.ref} c={c} estado="Disponible" procesoInicial={c.procesoSugerido || "proc-2"} onIncorporar={incorporarFuente} onExcluir={() => excluir(c.ref, true)} />
+            <FilaFuente g={g} key={c.ref} c={c} estado="Disponible" procesoInicial={c.procesoSugerido || "proc-2"} onIncorporar={incorporarFuente} onExcluir={() => excluir(c.ref, true)} />
           ))}
         </div>
       )}
@@ -656,13 +661,13 @@ export default function MatrizIntervenciones({
 
               {abierto && (
                 <div className="p-3 space-y-2.5">
-                  <p className="text-[11px] text-slate-500">{def?.ayuda}</p>
+                  <p className="text-[11px] text-slate-500">{g(def?.ayuda || "")}</p>
                   {DIRECTRICES_LLENADO[p.id] && (
                     <div className="rounded border border-sky-200 bg-sky-50 px-2 py-1.5 text-[11px] text-sky-900 space-y-0.5">
                       <p className="font-semibold">Cómo se llena</p>
-                      <p><b>Actores:</b> {DIRECTRICES_LLENADO[p.id].actores}</p>
-                      <p><b>Describir:</b> {DIRECTRICES_LLENADO[p.id].describir}</p>
-                      <p><b>Fechas:</b> {DIRECTRICES_LLENADO[p.id].fechas}</p>
+                      <p><b>Actores:</b> {g(DIRECTRICES_LLENADO[p.id].actores)}</p>
+                      <p><b>Describir:</b> {g(DIRECTRICES_LLENADO[p.id].describir)}</p>
+                      <p><b>Fechas:</b> {g(DIRECTRICES_LLENADO[p.id].fechas)}</p>
                     </div>
                   )}
                   {p.id === "proc-1" && (
@@ -688,6 +693,7 @@ export default function MatrizIntervenciones({
                         const estado = excluidas.has(c.ref) ? "Excluida" : en ? `Incorporada en «${en.nombre}»` : "Disponible";
                         return (
                           <FilaFuente
+                            g={g}
                             key={c.ref}
                             c={c}
                             estado={estado}
@@ -703,7 +709,7 @@ export default function MatrizIntervenciones({
 
                   {p.intervenciones.length === 0 && (
                     <div className="rounded border border-dashed border-slate-300 p-2 text-xs space-y-1.5">
-                      <p className="text-slate-600">{SIN_REGISTROS}. La ausencia de documentación no significa que la estudiante no requiera atención.</p>
+                      <p className="text-slate-600">{SIN_REGISTROS}. {g("La ausencia de documentación no significa que la estudiante no requiera atención.")}</p>
                       <div className="flex flex-wrap gap-2 items-center">
                         <label className="text-[11px]">Estado del apartado:</label>
                         <select
@@ -785,7 +791,9 @@ function FilaFuente({
   onIncorporar,
   onExcluir,
   excluida,
+  g = (t) => t,
 }: {
+  g?: (t: string) => string;
   c: CandidatoVista;
   estado: string;
   procesoInicial: string;
@@ -804,7 +812,7 @@ function FilaFuente({
           {c.fuente}
         </a>
         <span className={`rounded-full px-1.5 text-[10px] ${c.alcance === "institucional" ? "bg-teal-100 text-teal-800" : c.alcance === "curso" ? "bg-indigo-100 text-indigo-800" : "bg-slate-100"}`}>
-          {c.alcance === "institucional" ? "Institucional (no implica participación de la estudiante)" : c.alcance === "curso" ? "Curso de la estudiante" : "Expediente"}
+          {g(c.alcance === "institucional" ? "Institucional (no implica participación de la estudiante)" : c.alcance === "curso" ? "Curso de la estudiante" : "Expediente")}
         </span>
         {c.tipoHecho !== "confirmado" && <span className="rounded-full bg-amber-100 text-amber-800 px-1.5 text-[10px]">{c.tipoHecho === "pendiente" ? "ejecución por verificar" : c.tipoHecho}</span>}
         <span className="text-[10px] text-slate-500">{estado}</span>
@@ -830,7 +838,7 @@ function FilaFuente({
         <button type="button" className="text-[11px] underline" onClick={onExcluir}>
           {excluida ? "Restaurar" : "Excluir (no pertinente)"}
         </button>
-        {noAdmitida && <span className="text-[10px] text-amber-700">No es exclusiva del curso de la estudiante: va en «Acciones preventivas».</span>}
+        {noAdmitida && <span className="text-[10px] text-amber-700">{g("No es exclusiva del curso de la estudiante")}: va en «Acciones preventivas».</span>}
       </div>
     </div>
   );

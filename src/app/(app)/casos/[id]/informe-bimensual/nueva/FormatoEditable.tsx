@@ -6,13 +6,14 @@
  * por intervención, que se escribe directamente en la celda. El detalle (fuentes, estado,
  * observaciones) sigue en «Editar por apartados».
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   INTRO_ACOMPANAMIENTO_LEGAL,
   INSTANCIAS_LEGALES_HABITUALES,
   NO_APLICA,
   ESTADOS_INTERVENCION,
   aIso,
+  aDmy,
   filasDeProceso,
   intervencionVacia,
   leerBeneficiarios,
@@ -68,6 +69,68 @@ function CampoAlSalir({ valor, onGuardar, placeholder, className }: { valor: str
       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
       className={className}
     />
+  );
+}
+
+/**
+ * Celda de fecha: se escribe «dd/mm/aaaa» (o «En proceso» si se permite) y se guarda al salir,
+ * para que una fecha a medio escribir no se descarte; el botón 📅 abre el calendario.
+ */
+function CampoFecha({ valor, onGuardar, enProceso = false }: { valor: string; onGuardar: (v: string) => void; enProceso?: boolean }) {
+  const [v, setV] = useState(valor);
+  const calendario = useRef<HTMLInputElement>(null);
+  useEffect(() => setV(valor), [valor]);
+  const valida = !v.trim() || !!aIso(v) || (enProceso && /^en proceso$/i.test(v.trim()));
+  const guardar = (x: string) => {
+    const t = enProceso && /^en proceso$/i.test(x.trim()) ? "En proceso" : x.trim();
+    if (t !== valor) onGuardar(t);
+  };
+  return (
+    <div className="space-y-0.5">
+      <div className="relative flex items-center">
+        <input
+          value={v}
+          placeholder="dd/mm/aaaa"
+          onChange={(e) => setV(e.target.value)}
+          onBlur={() => guardar(v)}
+          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+          className={`${campo} text-center pr-5 ${valida ? "" : "text-red-700"}`}
+          title={valida ? "" : "Use dd/mm/aaaa"}
+        />
+        <button
+          type="button"
+          className="absolute right-0 px-0.5 text-[11px] print:hidden"
+          title="Elegir en el calendario"
+          onClick={() => {
+            const c = calendario.current;
+            if (!c) return;
+            c.value = aIso(v) || "";
+            if (typeof c.showPicker === "function") c.showPicker();
+            else c.focus();
+          }}
+        >
+          📅
+        </button>
+        <input
+          ref={calendario}
+          type="date"
+          tabIndex={-1}
+          aria-hidden
+          className="absolute right-0 bottom-0 h-0 w-0 opacity-0"
+          onChange={(e) => {
+            const d = aDmy(e.target.value);
+            if (!d) return;
+            setV(d);
+            guardar(d);
+          }}
+        />
+      </div>
+      {enProceso && !/^en proceso$/i.test(v.trim()) && (
+        <button type="button" onClick={() => { setV("En proceso"); guardar("En proceso"); }} className="text-[10px] text-sky-700 underline print:hidden">
+          En proceso
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -201,11 +264,27 @@ function Proceso({ p, rango, actualizar, agregar, quitar, cambiar, editarApartad
         </td>
         {(() => {
           const f = filasDeProceso(p)[0];
+          if (p.estado)
+            return (
+              <>
+                <td className={`${celda} text-center`}>{f.personas || "—"}</td>
+                <td className={`${celda} text-center`}>{f.inicio || "—"}</td>
+                <td className={`${celda} text-center`}>{f.fin || "—"}</td>
+              </>
+            );
+          // Escribir aquí crea la primera fila del apartado con ese dato.
+          const crear = (c: Partial<IntervencionBimensual>) => agregar(p.id, intervencionVacia({ revisada: true, ...c }));
           return (
             <>
-              <td className={`${celda} text-center`}>{f.personas || "—"}</td>
-              <td className={`${celda} text-center`}>{f.inicio || "—"}</td>
-              <td className={`${celda} text-center`}>{f.fin || "—"}</td>
+              <td className={`${celda} text-center`}>
+                <CampoAlSalir valor="" onGuardar={(v) => v.trim() && crear({ beneficiarios: personasATexto(p.id, v) })} className={`${campo} text-center`} placeholder="N.°" />
+              </td>
+              <td className={`${celda} text-center`}>
+                <CampoFecha valor="" onGuardar={(v) => v && crear({ inicio: v })} />
+              </td>
+              <td className={`${celda} text-center`}>
+                <CampoFecha valor="" enProceso onGuardar={(v) => v && crear({ fin: v, estado: v === "En proceso" ? "EN_PROCESO" : "PENDIENTE_VERIFICACION" })} />
+              </td>
             </>
           );
         })()}
@@ -259,14 +338,13 @@ function Proceso({ p, rango, actualizar, agregar, quitar, cambiar, editarApartad
           <CampoAlSalir valor={f.personas} onGuardar={(v) => aTodas({ beneficiarios: personasATexto(p.id, v) })} className={`${campo} text-center`} placeholder="1" />
         </td>
         <td className={`${celda} text-center`}>
-          <input value={f.inicio} onChange={(e) => aTodas({ inicio: e.target.value })} className={`${campo} text-center`} placeholder="dd/mm/aaaa" />
+          <CampoFecha valor={f.inicio} onGuardar={(v) => aTodas({ inicio: v })} />
         </td>
         <td className={`${celda} text-center`}>
-          <input
-            value={f.fin}
-            onChange={(e) => aTodas({ fin: e.target.value, estado: /^en proceso$/i.test(e.target.value.trim()) ? "EN_PROCESO" : instancias[0].estado === "EN_PROCESO" ? "ATENCION_CONFIRMADA" : instancias[0].estado })}
-            className={`${campo} text-center`}
-            placeholder="En proceso"
+          <CampoFecha
+            valor={f.fin}
+            enProceso
+            onGuardar={(v) => aTodas({ fin: v, estado: v === "En proceso" ? "EN_PROCESO" : instancias[0].estado === "EN_PROCESO" ? "ATENCION_CONFIRMADA" : instancias[0].estado })}
           />
         </td>
       </tr>
@@ -319,19 +397,13 @@ function Proceso({ p, rango, actualizar, agregar, quitar, cambiar, editarApartad
           )}
         </td>
         <td className={`${celda} text-center`}>
-          <input
-            value={i.inicio}
-            onChange={(e) => actualizar(p.id, i.id, declaracion && (!i.fin || i.fin === i.inicio) ? { inicio: e.target.value, fin: e.target.value } : { inicio: e.target.value })}
-            className={`${campo} text-center ${i.inicio && !aIso(i.inicio) ? "text-red-700" : ""}`}
-            placeholder="dd/mm/aaaa"
-          />
+          <CampoFecha valor={i.inicio} onGuardar={(v) => actualizar(p.id, i.id, declaracion && (!i.fin || i.fin === i.inicio) ? { inicio: v, fin: v } : { inicio: v })} />
         </td>
         <td className={`${celda} text-center`}>
-          <input
-            value={i.fin || (declaracion ? i.inicio : "")}
-            onChange={(e) => actualizar(p.id, i.id, { fin: e.target.value })}
-            className={`${campo} text-center`}
-            placeholder={declaracion ? "dd/mm/aaaa" : "dd/mm/aaaa o En proceso"}
+          <CampoFecha
+            valor={i.fin || (declaracion ? i.inicio : "")}
+            enProceso={!declaracion}
+            onGuardar={(v) => actualizar(p.id, i.id, v === "En proceso" ? { fin: v, estado: "EN_PROCESO" } : { fin: v, estado: i.estado === "EN_PROCESO" ? "PENDIENTE_VERIFICACION" : i.estado })}
           />
         </td>
       </tr>

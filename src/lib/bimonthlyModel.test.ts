@@ -519,3 +519,22 @@ describe("personas como en el formato", () => {
     expect(personasDe("proc-8", { estudiantes: 35, docentes: 2 })).toMatch(/35 estudiantes/);
   });
 });
+
+describe("lo académico no va en los apartados psicológicos", () => {
+  it("se traslada a «Acompañamiento pedagógico»; lo psicológico se queda", async () => {
+    const { esAcademico } = await import("./bimonthlyProposals");
+    expect(esAcademico("La docente refiere que cumple con sus tareas y mejoró sus calificaciones.")).toBe(true);
+    expect(esAcademico("Refiere que asiste a terapia psicológica una vez al mes.")).toBe(false);
+    const C = [{ ref: "case_actions:a1", fecha: "2026-09-10", fuente: "Entrevista", texto: "Entrevista del 10/09/2026" }];
+    const { aceptadas } = validarPropuestas({
+      propuestas: [
+        { proceso: "proc-2", fuentes: ["case_actions:a1"], ejecutor: "Docente tutor/a", descripcion: "La docente tutora refiere que el estudiante cumple con sus tareas.", tipo_hecho: "declaracion" },
+        { proceso: "proc-2", fuentes: ["case_actions:a1"], ejecutor: "Centro de Salud N.º 1", descripcion: "El estudiante refiere que asiste a terapia psicológica.", tipo_hecho: "declaracion" },
+      ],
+      candidatos: C,
+      rango: RANGO,
+    });
+    expect(aceptadas.map((a) => a.procesoId).sort()).toEqual(["proc-2", "proc-7"]);
+    expect(aceptadas.find((a) => a.procesoId === "proc-7")!.avisos.join(" ")).toMatch(/información académica/);
+  });
+});

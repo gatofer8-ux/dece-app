@@ -41,6 +41,7 @@ export default function BimonthlyReportForm({
   periodSummary = [],
   defaultPeriod,
   arrastre,
+  genero = null,
 }: {
   caseId: string;
   studentName: string;
@@ -58,6 +59,8 @@ export default function BimonthlyReportForm({
   defaultPeriod?: string;
   /** Declaraciones de que no hay acompañamiento traídas del informe anterior (solo informe nuevo). */
   arrastre?: { datos: string; total: number };
+  /** Género de la ficha (F/M): los textos fijos de la pantalla concuerdan con él. */
+  genero?: "F" | "M" | null;
 }) {
   const isEditing = Boolean(report);
   const actionFn = report
@@ -274,6 +277,7 @@ export default function BimonthlyReportForm({
           inicial={report?.processes_data ?? arrastre?.datos}
           periodo={`${periodo}|${anioLectivo}`}
           leerPeriodo={leerPeriodo}
+          genero={genero}
         />
       </div>
 
