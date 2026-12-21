@@ -29,6 +29,14 @@ function caseTextForAi(
   return pseudonymize(text ?? "", caseEntities(caseFile, student));
 }
 
+/** Texto que ya escribió el usuario, seudonimizado con las entidades del caso antes de ir a la IA. */
+function currentTextForAi(caseId: string, text: string | null | undefined): string {
+  const caseFile = db.prepare("SELECT * FROM case_files WHERE id = ?").get(caseId) as CaseFileRow | undefined;
+  if (!caseFile) return "";
+  const student = db.prepare("SELECT * FROM students WHERE id = ?").get(caseFile.student_id) as StudentRow | undefined;
+  return caseTextForAi(text, caseFile, student);
+}
+
 export async function generateAiDraft(
   caseId: string,
   fieldLabel: string,
@@ -52,7 +60,7 @@ export async function generateAiDraft(
     | undefined;
 
   const context = buildCaseContext(caseId, institutionId);
-  const result = await draftText({ fieldLabel, context, currentText: currentText || "" });
+  const result = await draftText({ fieldLabel, context, currentText: currentTextForAi(caseId, currentText) });
   if ("error" in result) return { error: result.error };
 
   let text = result.text;
@@ -360,7 +368,7 @@ export async function generateClosureReportAiDraft(params: {
     const result = await draftText({
       fieldLabel: fieldLabels[params.field] || params.field,
       context: caseContext,
-      currentText: params.currentText || "",
+      currentText: currentTextForAi(params.caseId, params.currentText),
     });
 
     if ("error" in result) return { error: result.error };
@@ -412,7 +420,7 @@ export async function generateAlertInterventionAi(params: {
     const result = await draftText({
       fieldLabel: questionLabels[params.questionKey] || params.questionKey,
       context: caseContext,
-      currentText: params.currentText || "",
+      currentText: currentTextForAi(params.caseId, params.currentText),
     });
 
     if ("error" in result) return { error: result.error };
