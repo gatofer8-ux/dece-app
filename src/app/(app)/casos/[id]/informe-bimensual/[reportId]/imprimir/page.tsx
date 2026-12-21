@@ -161,7 +161,8 @@ export default async function ImprimirInformeBimensualPage({
 
         {/* 2. Matriz de los Procesos Implementados */}
         <table className="w-full border-collapse border border-black text-[11px] leading-snug">
-          <thead>
+          {/* Títulos de columna una sola vez al imprimir (el navegador repite <thead> en cada hoja). */}
+          <thead className="[display:table-row-group]">
             <tr className="bg-[#d1d5db] text-slate-900 font-bold text-center uppercase">
               <th className="p-2 border border-black w-[22%] align-middle">PROCESO IMPLEMENTADO</th>
               <th className="p-2 border border-black w-[36%] align-middle">

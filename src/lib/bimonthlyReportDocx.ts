@@ -123,8 +123,8 @@ export async function generateBimonthlyReportDocx(report: BimonthlyReportRow): P
     columnWidths: PROC,
     borders: bordes,
     rows: [
+      // Títulos de columna una sola vez, como en el formato (no se repiten en cada hoja).
       new TableRow({
-        tableHeader: true,
         children: [
           encabezado("PROCESO IMPLEMENTADO", null, PROC[0]),
           encabezado("¿QUIÉNES EJECUTARÁN?", "(institución que brindará el servicio)", PROC[1]),
