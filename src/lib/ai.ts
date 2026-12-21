@@ -2858,11 +2858,14 @@ ${opts.procesos.map((p) => `- ${p.id} — ${p.nombre}: ${p.ayuda}`).join("\n")}
 PROCEDIMIENTO:
 1. Extrae cada actuación: qué ocurrió, cuándo (fecha de ejecución), quién la ejecutó, a quién se dirigió, qué institución intervino, qué resultado consta y qué fuente la respalda.
 2. Clasifica cada actuación por su PROPÓSITO (no por palabras sueltas): una entrevista con la madre puede ser psicológica, médica, pedagógica o legal según su contenido; una reunión con docentes para ajustes razonables es pedagógica; un taller de prevención es preventivo; una contención grupal es apoyo a la comunidad.
+2b. PERTINENCIA: incluye una actuación en un apartado SOLO si su contenido corresponde exactamente a la definición de ese apartado. Si una actuación no corresponde claramente a ninguno de los apartados pedidos, OMÍTELA; nunca la fuerces en el apartado más parecido ni la repitas en varios para llenarlos. Un apartado sin actuaciones pertinentes queda vacío.
 3. Si una fuente contiene hechos de varios apartados, genera una intervención por apartado citando la misma fuente; no dupliques beneficiarios.
 4. Conserva separadas las actuaciones de fechas o actores distintos: NO las fusiones en una sola.
 5. Tipo de hecho: "confirmado" (actuación ejecutada y registrada), "declaracion" (lo que alguien refiere o manifiesta), "pendiente" (solicitada o en espera de respuesta), "planificado" (aún no ejecutado).
 6. Actividades institucionales (talleres, campañas, EIS): son acciones colectivas; NO afirmes que la estudiante participó salvo que la fuente lo diga.
-6b. "proc-4" (Apoyo psicológico a la comunidad educativa) admite SOLO talleres o actividades de prevención y apoyo realizados EXCLUSIVAMENTE en el curso de la estudiante: fuentes marcadas «ACTIVIDAD EXCLUSIVA DEL CURSO DE LA ESTUDIANTE» o registros del expediente sobre intervenciones con su propio curso. Las fuentes «ACTIVIDAD INSTITUCIONAL (no exclusiva del curso)» van SIEMPRE en "proc-8", nunca en "proc-4".
+6b. "proc-4" (Apoyo psicológico a la comunidad educativa) admite SOLO acciones de prevención y apoyo realizadas EXCLUSIVAMENTE en el curso de la estudiante (su grado y paralelo): fuentes marcadas «ACTIVIDAD EXCLUSIVA DEL CURSO DE LA ESTUDIANTE» o registros del expediente sobre intervenciones con su propio curso.
+6c. "proc-8" (Acciones preventivas a favor de la comunidad educativa) recoge TODOS los demás talleres, campañas y actividades preventivas: las fuentes «ACTIVIDAD INSTITUCIONAL (no exclusiva del curso)» van SIEMPRE en "proc-8", nunca en "proc-4" ni en apartados individuales.
+6d. Las actividades colectivas (talleres, campañas, EIS) NUNCA van en los apartados individuales (proc-1, proc-2, proc-3, proc-5, proc-6, proc-7), y los registros individuales del expediente (entrevistas, atenciones, derivaciones o reuniones sobre la estudiante o su familia) NUNCA van en "proc-8".
 7. Distingue lo realizado por el DECE de lo realizado por entidades externas; una solicitud u oficio enviado no es una diligencia realizada por la entidad.
 
 REGLAS ESTRICTAS:
@@ -2870,7 +2873,7 @@ REGLAS ESTRICTAS:
 - "inicio" y "fin" en dd/mm/aaaa tomadas de las fuentes; actividad de un día: inicio = fin; proceso continuo documentado: fin = "En proceso"; si no consta, "".
 - "beneficiarios": solo números que aparezcan en la fuente, por categoría (estudiantes, docentes, representantes, familiares, autoridades, administrativos, comunidad, otros). Si no consta, {}. Nunca asumas 1.
 - "estado": uno de PENDIENTE_VERIFICACION, SERVICIO_NO_RECIBIDO, DERIVACION_REALIZADA, ATENCION_CONFIRMADA, EN_PROCESO, FINALIZADO.
-- "descripcion": redacción técnica, objetiva, en tercera persona y no revictimizante (${REGLAS_REDACCION_BIMENSUAL.slice(3, 7).join(" ")}). Usa «la representante refiere…» solo si la fuente es una declaración suya.
+- "descripcion": de 1 a 3 oraciones completas con redacción técnica del Modelo de Gestión DECE: qué se hizo, quién lo ejecutó, con quién y con qué propósito, y el resultado SOLO si consta en la fuente. Empieza con la acción («Se realizó…», «Se coordinó…», «El DECE ejecutó…», «Se derivó…»). No copies la fuente textualmente ni pegues listas o fragmentos; no uses frases vacías («se brindó acompañamiento») cuando la fuente da detalles; no añadas objetivos, temas, acuerdos ni resultados que no estén registrados. Objetiva, en tercera persona y no revictimizante (${REGLAS_REDACCION_BIMENSUAL.slice(3, 7).join(" ")}). Usa «la representante refiere…» solo si la fuente es una declaración suya.
 - No inventes instituciones, fechas, cantidades, diagnósticos ni resultados. No describas el hecho de violencia.
 - "justificacion": una frase breve que explique la clasificación según la evidencia.
 ${opts.instruccion ? `\nINSTRUCCIÓN DEL PROFESIONAL (aplícala sin romper las reglas): ${opts.instruccion.slice(0, 500)}\n` : ""}
@@ -2893,6 +2896,8 @@ ${opts.texto.slice(0, 4000)}
 </dictado>
 Apartados: proc-1 Acompañamiento legal; proc-2 Psicológico a la víctima; proc-3 Psicológico a familiares; proc-4 Psicológico a la comunidad educativa; proc-5 Médico a la víctima; proc-6 Médico a familiares; proc-7 Pedagógico a la víctima; proc-8 Acciones preventivas.
 Reglas: una intervención por cada fecha o actuación distinta; NO inventes nada: lo que no se dijo queda vacío o null; el año solo si se dictó.
+proc-4 solo para acciones de prevención o apoyo realizadas exclusivamente en el curso de la estudiante; los talleres o campañas para toda la institución u otros cursos van en proc-8. Las actuaciones con la estudiante o su familia nunca van en proc-8.
+"descripcion": 1 a 3 oraciones técnicas en tercera persona con la acción, quién la ejecutó y con quién; sin añadir nada que no se haya dictado.
 RESPUESTA: solo JSON:
 {"intervenciones":[{"proceso":"proc-7","dia":15,"mes":10,"anio":null,"ejecutor":"DECE","actores":"representante legal y docente tutora","descripcion":"Reunión de seguimiento de los ajustes razonables establecidos.","resultado":"","beneficiarios":{},"justificacion":"..."}]}`;
   return generateWithFallback({ prompt, temperature: 0.1 });

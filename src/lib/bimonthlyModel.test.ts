@@ -267,6 +267,52 @@ describe("actividades exclusivas del curso de la estudiante (apartado 4)", () =>
     expect(soloCuatro.rechazadas[0].motivo).toMatch(/no es exclusiva del curso/);
   });
 
+  describe("cada actuación en su apartado según el alcance de la fuente", () => {
+    const fuentes = [
+      { ref: "activities:gen", fecha: "2026-10-02", fuente: "Actividad institucional", texto: "Taller para toda la institución", alcance: "institucional" as const },
+      { ref: "activities:cur", fecha: "2026-10-05", fuente: "Actividad del curso de la estudiante", texto: "Taller en 9no A", alcance: "curso" as const },
+      { ref: "case_actions:ind", fecha: "2026-10-07", fuente: "Seguimiento", texto: "Entrevista con la representante legal.", alcance: "individual" as const },
+    ];
+    const prop = (proceso: string, refs: string[]) => ({ proceso, fuentes: refs, descripcion: "Se realizó la actividad.", tipo_hecho: "confirmado" });
+
+    it("una actividad exclusiva del curso propuesta en «Acciones preventivas» pasa al apartado 4", () => {
+      const r = validarPropuestas({ propuestas: [prop("proc-8", ["activities:cur"])], candidatos: fuentes, rango: RANGO });
+      expect(r.aceptadas.map((a) => a.procesoId)).toEqual(["proc-4"]);
+      expect(r.aceptadas[0].avisos.join(" ")).toMatch(/trasladada.*exclusiva del curso/);
+    });
+
+    it("un taller institucional propuesto en un apartado individual pasa a «Acciones preventivas»", () => {
+      const r = validarPropuestas({ propuestas: [prop("proc-2", ["activities:gen"])], candidatos: fuentes, rango: RANGO });
+      expect(r.aceptadas.map((a) => a.procesoId)).toEqual(["proc-8"]);
+    });
+
+    it("un registro individual del expediente no entra en «Acciones preventivas»", () => {
+      const r = validarPropuestas({ propuestas: [prop("proc-8", ["case_actions:ind"])], candidatos: fuentes, rango: RANGO });
+      expect(r.aceptadas).toHaveLength(0);
+      expect(r.rechazadas[0].motivo).toMatch(/Registro individual del expediente/);
+    });
+
+    it("si mezcla expediente y taller, cada apartado se queda solo con sus fuentes", () => {
+      const individual = validarPropuestas({ propuestas: [prop("proc-3", ["case_actions:ind", "activities:gen"])], candidatos: fuentes, rango: RANGO });
+      expect(individual.aceptadas[0].procesoId).toBe("proc-3");
+      expect(individual.aceptadas[0].intervencion.fuentes.map((f) => f.ref)).toEqual(["case_actions:ind"]);
+      const colectivo = validarPropuestas({ propuestas: [prop("proc-8", ["case_actions:ind", "activities:gen"])], candidatos: fuentes, rango: RANGO });
+      expect(colectivo.aceptadas[0].procesoId).toBe("proc-8");
+      expect(colectivo.aceptadas[0].intervencion.fuentes.map((f) => f.ref)).toEqual(["activities:gen"]);
+    });
+
+    it("al regenerar solo «Acciones preventivas» no admite actividades exclusivas del curso", () => {
+      const r = validarPropuestas({ propuestas: [prop("proc-8", ["activities:cur"])], candidatos: fuentes, rango: RANGO, procesos: ["proc-8"] });
+      expect(r.aceptadas).toHaveLength(0);
+      expect(r.rechazadas[0].motivo).toMatch(/exclusiva del curso/);
+    });
+
+    it("avisa si se pone a mano una actividad del curso en «Acciones preventivas»", () => {
+      const i = intervencionVacia({ descripcion: "Taller", inicio: "05/10/2026", fuentes: [{ ref: "activities:cur", modulo: "x", fecha: "2026-10-05", alcance: "curso" }] });
+      expect(validarIntervencion(i, RANGO, "proc-8").join(" ")).toMatch(/exclusiva del curso/);
+    });
+  });
+
   it("avisa si se traslada a mano una actividad institucional al apartado 4", () => {
     const i = intervencionVacia({ descripcion: "Taller", inicio: "02/10/2026", fuentes: [{ ref: "activities:gen", modulo: "x", fecha: "2026-10-02", alcance: "institucional" }] });
     expect(validarIntervencion(i, RANGO, "proc-4").join(" ")).toMatch(/no es exclusiva del curso/);
