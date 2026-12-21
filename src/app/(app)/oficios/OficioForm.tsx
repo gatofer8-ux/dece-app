@@ -164,8 +164,9 @@ export default function OficioForm({
   const currentSignatures = signerSig ? [{ ...signerSig, signer_id: "dece" }] : [];
   const signatureType = signerSig ? signerSig.tipo : defaultSignatureType || "PENDIENTE";
 
+  // Sin el nombre del estudiante: la IA nunca recibe datos identificativos.
   const caseContextForAi = selectedCase
-    ? `Caso ${selectedCase.case_code} de ${selectedCase.student_name}${
+    ? `Caso ${selectedCase.case_code} de el/la estudiante${
         selectedCase.risk_type ? ` (tipología: ${selectedCase.risk_type})` : ""
       }`
     : "";
