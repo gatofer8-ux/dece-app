@@ -69,3 +69,6 @@ npm-debug.log*
 
 # Datos de idioma que descarga tesseract.js al hacer OCR en local
 *.traineddata
+
+# Copia local que deja `railway config migrate cutover` (para `undo`)
+.railway/.cac-migration.json
