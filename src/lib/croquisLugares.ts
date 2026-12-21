@@ -3,6 +3,8 @@
 //    incompletas y devuelve varios lugares cercanos para elegir.
 //  - Si no hay resultados, Nominatim con direcciones cada vez más generales
 //    (buscarDireccion en croquisMapa.ts).
+//  - Intersecciones ("Bolívar y Sucre"): Nominatim da los tramos de las dos calles en la zona donde
+//    Photon las sitúa y aquí se calcula el punto donde se cruzan (la esquina real).
 //  - También acepta coordenadas o un enlace de Google Maps pegado.
 //  - Nombre del punto marcado (geocodificación inversa de Nominatim).
 // Solo se envía el texto de la dirección o las coordenadas, nunca el nombre del estudiante.
@@ -110,8 +112,8 @@ async function photon(q: string, limit = 6): Promise<Lugar[]> {
  * Versiones más simples de una dirección escrita a mano: sin numeración de
  * casa/lote/manzana y, en intersecciones ("Bolívar y Sucre"), solo la calle principal.
  */
-export function simplificarDireccion(texto: string): string[] {
-  const sinNumeros = texto
+function quitarNumeracion(texto: string): string {
+  return texto
     // "Lote 26", "Mz. B3", "Casa 12A", "Km 5", "N° 45", "#12": solo si llevan un número, para no borrar nombres como "Nogales".
     .replace(/\b(lote|casa|mz|manzana|villa|dpto|departamento|piso|km)\.?\s*[\w-]*\d[\w-]*/gi, " ")
     .replace(/(\bn[°º]|\bnro\.?|\bno\.|#)\s*[\w-]+/gi, " ")
@@ -119,6 +121,10 @@ export function simplificarDireccion(texto: string): string[] {
     .replace(/\s{2,}/g, " ")
     .replace(/\s+,/g, ",")
     .trim();
+}
+
+export function simplificarDireccion(texto: string): string[] {
+  const sinNumeros = quitarNumeracion(texto);
   const principal = sinNumeros
     .split(",")
     .map((p) => p.replace(/\s+(y|e|entre)\s+.*$/i, "").trim())
@@ -154,6 +160,150 @@ function sinRepetidos(lista: Lugar[], max: number): Lugar[] {
   return out;
 }
 
+// ---------------------------------------------------------------- intersecciones
+export interface Interseccion {
+  calle1: string;
+  calle2: string;
+  /** Barrio, ciudad… (el resto de la dirección, separado por comas). */
+  resto: string;
+}
+
+/**
+ * Separa una intersección escrita a mano: "Bolívar y Sucre", "Av. Amazonas e Islandia",
+ * "Calle A esquina B", "Calle A entre B y C" (se usa A y B). Null si no hay dos calles.
+ */
+export function separarInterseccion(texto: string): Interseccion | null {
+  const partes = quitarNumeracion(texto).split(",").map((p) => p.trim()).filter(Boolean);
+  const i = partes.findIndex((p) => /\s(y|e|entre|esquina|esq\.?|&)\s/i.test(` ${p} `));
+  if (i < 0) return null;
+  const m = partes[i].match(/^(.+?)\s+(?:entre|esquina(?:\s+con)?|esq\.?|y|e|&)\s+(.+?)(?:\s+(?:y|e)\s+.+)?$/i);
+  if (!m) return null;
+  const calle1 = m[1].trim();
+  const calle2 = m[2].trim();
+  if (nucleoCalle(calle1).length < 3 || nucleoCalle(calle2).length < 3) return null;
+  return { calle1, calle2, resto: partes.filter((_, j) => j !== i).join(", ") };
+}
+
+/** Nombre de la calle sin el tipo de vía ni signos ("Av. 10 de Agosto" → "10 de Agosto"). */
+export function nucleoCalle(calle: string): string {
+  return calle
+    .replace(/^\s*(calle|avenida|av\.?|avda\.?|pasaje|psje\.?|pje\.?|v[ií]a|callej[oó]n|transversal|diagonal)\s+/i, "")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+const NOMINATIM = "https://nominatim.openstreetmap.org/search";
+/** Nominatim admite como máximo una petición por segundo. */
+const PAUSA_NOMINATIM_MS = process.env.VITEST ? 0 : 1100;
+let ultimaNominatim = 0;
+async function turnoNominatim() {
+  const espera = ultimaNominatim + PAUSA_NOMINATIM_MS - Date.now();
+  if (espera > 0) await new Promise((r) => setTimeout(r, espera));
+  ultimaNominatim = Date.now();
+}
+
+type Punto = [number, number]; // [lng, lat]
+/** Recuadro [oeste, norte, este, sur] en grados. */
+type Recuadro = [number, number, number, number];
+
+/** Formas de escribir la calle que se prueban: como se escribió, el nombre solo, «Avenida …», «Calle …». */
+export function variantesCalle(calle: string): string[] {
+  const nucleo = nucleoCalle(calle);
+  const tipo = /^\s*(av\.?|avda\.?|avenida)\s/i.test(calle) ? "Avenida" : /^\s*calle\s/i.test(calle) ? "Calle" : /^\s*(pasaje|psje\.?|pje\.?)\s/i.test(calle) ? "Pasaje" : "";
+  return [...new Set([nucleo, tipo ? `${tipo} ${nucleo}` : "", `Avenida ${nucleo}`, `Calle ${nucleo}`].filter(Boolean))].slice(0, 3);
+}
+
+/** Tramos de una calle dentro del recuadro (OpenStreetMap vía Nominatim), o [] si no se encuentran. */
+async function tramosDeCalle(calle: string, caja: Recuadro): Promise<Punto[][]> {
+  for (const v of variantesCalle(calle)) {
+    await turnoNominatim();
+    const res = await fetch(`${NOMINATIM}?format=jsonv2&polygon_geojson=1&limit=40&dedupe=0&bounded=1&viewbox=${caja.join(",")}&q=${encodeURIComponent(v)}`, {
+      headers: { "User-Agent": USER_AGENT, "Accept-Language": "es" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) continue;
+    const data = (await res.json()) as unknown;
+    if (!Array.isArray(data)) continue;
+    const tramos: Punto[][] = [];
+    for (const r of data as { category?: string; geojson?: { type?: string; coordinates?: unknown } }[]) {
+      if (r.category !== "highway" || !r.geojson) continue;
+      if (r.geojson.type === "LineString") tramos.push(r.geojson.coordinates as Punto[]);
+      else if (r.geojson.type === "MultiLineString") tramos.push(...(r.geojson.coordinates as Punto[][]));
+    }
+    if (tramos.length) return tramos;
+  }
+  return [];
+}
+
+/** Punto donde se cortan dos segmentos (incluidos sus extremos), o null. */
+function cruceSegmentos(p1: Punto, p2: Punto, q1: Punto, q2: Punto): Punto | null {
+  const d = (p2[0] - p1[0]) * (q2[1] - q1[1]) - (p2[1] - p1[1]) * (q2[0] - q1[0]);
+  if (Math.abs(d) < 1e-14) return null;
+  const t = ((q1[0] - p1[0]) * (q2[1] - q1[1]) - (q1[1] - p1[1]) * (q2[0] - q1[0])) / d;
+  const u = ((q1[0] - p1[0]) * (p2[1] - p1[1]) - (q1[1] - p1[1]) * (p2[0] - p1[0])) / d;
+  const e = 1e-9;
+  return t >= -e && t <= 1 + e && u >= -e && u <= 1 + e ? [p1[0] + t * (p2[0] - p1[0]), p1[1] + t * (p2[1] - p1[1])] : null;
+}
+
+/** Puntos donde se cruzan dos calles (cada una, una lista de tramos). Agrupa los de una misma esquina. */
+export function crucesDeCalles(a: Punto[][], b: Punto[][]): { lat: number; lng: number }[] {
+  const limites = (l: Punto[]) => l.reduce((c, [x, y]) => [Math.min(c[0], x), Math.min(c[1], y), Math.max(c[2], x), Math.max(c[3], y)], [Infinity, Infinity, -Infinity, -Infinity]);
+  const out: { lat: number; lng: number }[] = [];
+  for (const la of a) {
+    const ca = limites(la);
+    for (const lb of b) {
+      const cb = limites(lb);
+      if (ca[0] > cb[2] || cb[0] > ca[2] || ca[1] > cb[3] || cb[1] > ca[3]) continue;
+      for (let i = 1; i < la.length; i++)
+        for (let j = 1; j < lb.length; j++) {
+          const c = cruceSegmentos(la[i - 1], la[i], lb[j - 1], lb[j]);
+          if (!c || !coordenadasValidas(c[1], c[0])) continue;
+          // Una esquina puede tener varios cruces (calzadas dobles): se agrupan los que están a menos de ~60 m.
+          if (!out.some((o) => Math.abs(o.lat - c[1]) < 0.0006 && Math.abs(o.lng - c[0]) < 0.0006)) out.push({ lat: c[1], lng: c[0] });
+        }
+    }
+  }
+  return out;
+}
+
+/** Recuadro que cubre los puntos dados con un margen, sin pasar de ~7 km de lado. */
+export function recuadroDe(puntos: { lat: number; lng: number }[], margen = 0.015, maximo = 0.065): Recuadro {
+  const lats = puntos.map((p) => p.lat);
+  const lngs = puntos.map((p) => p.lng);
+  const cLat = (Math.min(...lats) + Math.max(...lats)) / 2;
+  const cLng = (Math.min(...lngs) + Math.max(...lngs)) / 2;
+  const mLat = Math.min((Math.max(...lats) - Math.min(...lats)) / 2 + margen, maximo / 2);
+  const mLng = Math.min((Math.max(...lngs) - Math.min(...lngs)) / 2 + margen, maximo / 2);
+  return [cLng - mLng, cLat + mLat, cLng + mLng, cLat - mLat];
+}
+
+/** Esquina de una intersección escrita a mano, o [] si no se encuentra. */
+export async function buscarInterseccion(texto: string): Promise<Lugar[]> {
+  const inter = separarInterseccion(texto);
+  if (!inter) return [];
+  try {
+    // Zona: donde Photon sitúa cada calle en la ciudad escrita.
+    const zona = (c: string) => [c, inter.resto].filter(Boolean).join(", ");
+    const referencias = [
+      ...priorizarPorCiudad(texto, await photon(zona(inter.calle1), 1)),
+      ...priorizarPorCiudad(texto, await photon(zona(inter.calle2), 1)),
+    ];
+    if (referencias.length === 0) return [];
+    const caja = recuadroDe(referencias);
+    const a = await tramosDeCalle(inter.calle1, caja);
+    if (a.length === 0) return [];
+    const b = await tramosDeCalle(inter.calle2, caja);
+    const centro = { lat: (caja[1] + caja[3]) / 2, lng: (caja[0] + caja[2]) / 2 };
+    return crucesDeCalles(a, b)
+      .sort((x, y) => (x.lat - centro.lat) ** 2 + (x.lng - centro.lng) ** 2 - ((y.lat - centro.lat) ** 2 + (y.lng - centro.lng) ** 2))
+      .slice(0, 3)
+      .map((p) => ({ ...p, nombre: `Esquina ${inter.calle1} y ${inter.calle2}`, detalle: inter.resto || "Intersección de las dos calles" }));
+  } catch {
+    return [];
+  }
+}
+
 export interface ResultadoBusqueda {
   lugares: Lugar[];
   /** No se encontró la dirección tal cual: los lugares son de la calle principal, el barrio o la ciudad. */
@@ -174,7 +324,11 @@ export async function buscarLugares(texto: string): Promise<ResultadoBusqueda> {
     }
     if (/^https?:\/\//i.test(q)) return { lugares: [], aproximado: false };
 
-    // 2) Photon con la dirección tal cual y luego simplificada.
+    // 2) Intersección de dos calles: la esquina real, no un punto cualquiera de la primera calle.
+    const esquina = await buscarInterseccion(q);
+    if (esquina.length) return { lugares: esquina, aproximado: false };
+
+    // 3) Photon con la dirección tal cual y luego simplificada.
     const exactos = priorizarPorCiudad(q, await photon(q));
     if (exactos.length >= 2) return { lugares: sinRepetidos(exactos, 6), aproximado: false };
     let todos = [...exactos];
@@ -184,7 +338,7 @@ export async function buscarLugares(texto: string): Promise<ResultadoBusqueda> {
     }
     if (todos.length) return { lugares: sinRepetidos(priorizarPorCiudad(q, todos), 6), aproximado: exactos.length === 0 };
 
-    // 3) Nominatim, de lo más preciso a lo más general.
+    // 4) Nominatim, de lo más preciso a lo más general.
     const n = await buscarDireccion(q);
     if (n) return { lugares: [{ lat: n.lat, lng: n.lng, nombre: n.encontrado.split(",")[0], detalle: n.encontrado }], aproximado: n.aproximado };
   } catch {
