@@ -525,7 +525,39 @@ export function filasDeProceso(p: ProcesoBimensual, opciones: { marcarVacios?: b
       return [unica, ...validas.filter((i) => !esInstancia(i)).map((i) => filaDe(p, i))];
     }
   }
+  // Acciones preventivas: un solo recuadro, como en el ejemplo de llenado: «• Ejecutor» y una línea
+  // «- actividad» por acción; personas una vez si coinciden (si no, una línea por acción) y una fecha
+  // por acción en cada columna.
+  if (p.id === PROCESO_PREVENCION) {
+    const acciones = validas.filter((i) => !(sinServicio(i.estado) && i.descripcion.trim()));
+    if (acciones.length > 1) return [filaPreventiva(p, acciones), ...validas.filter((i) => !acciones.includes(i)).map((i) => filaDe(p, i))];
+  }
   return validas.map((i) => filaDe(p, i));
+}
+
+function filaPreventiva(p: ProcesoBimensual, acciones: IntervencionBimensual[]): FilaExportacion {
+  const grupos: { ejecutor: string; items: IntervencionBimensual[] }[] = [];
+  for (const i of acciones) {
+    const clave = sinTildes(i.ejecutor.trim()).toLowerCase();
+    const g = grupos.find((x) => sinTildes(x.ejecutor).toLowerCase() === clave);
+    if (g) g.items.push(i);
+    else grupos.push({ ejecutor: i.ejecutor.trim(), items: [i] });
+  }
+  const orden = grupos.flatMap((g) => g.items);
+  const actividad = (i: IntervencionBimensual) => `- ${(i.descripcion.trim() || i.actores.trim() || NO_APLICA).replace(/\s*\n\s*/g, " ")}`;
+  const texto = grupos.flatMap((g) => [g.ejecutor ? `• ${g.ejecutor}` : "", ...g.items.map(actividad)].filter(Boolean)).join("\n");
+  const personasDeAccion = (i: IntervencionBimensual) => (i.personasNoAplica ? NO_APLICA : personasDe(p.id, i.beneficiarios));
+  const todas = orden.map(personasDeAccion);
+  const personas = todas.every((x) => x === todas[0])
+    ? todas[0].split("; ").join("\n")
+    : todas.map((x) => x || "—").join("\n");
+  return {
+    proceso: p.nombre,
+    texto,
+    personas,
+    inicio: orden.map((i) => i.inicio || "—").join("\n"),
+    fin: orden.map((i) => i.fin || (i.estado === "EN_PROCESO" ? "En proceso" : i.inicio || "—")).join("\n"),
+  };
 }
 
 /**
@@ -720,4 +752,34 @@ export function esCursoExclusivo(cursosActividad: string | null | undefined, cur
   const act = leerCurso(segmentos[0]);
   if (!act || (segmentos[0].match(/\d{1,2}|primer|segund|tercer|cuart|quint|sext|septim|octav|noven|decim/g) || []).length > 1) return false;
   return act.grado === est.grado && act.nivel === est.nivel && act.paralelo === est.paralelo;
+}
+
+/**
+ * «Acciones preventivas» de otro informe del mismo periodo (son institucionales: iguales para todos
+ * los estudiantes). Solo se copia lo que sale en el formato: sin fuentes, observaciones ni
+ * justificaciones, que pueden remitir al expediente de otro estudiante.
+ */
+export function preventivasCopiables(processesData: string | null | undefined): IntervencionBimensual[] {
+  if (!processesData) return [];
+  const p = leerDatosBimensuales(processesData).procesos.find((x) => x.id === PROCESO_PREVENCION);
+  if (!p) return [];
+  return p.intervenciones
+    .filter((i) => (i.descripcion.trim() || i.ejecutor.trim()) && !sinServicio(i.estado))
+    .map((i) =>
+      intervencionVacia({
+        inicio: i.inicio,
+        fin: i.fin,
+        estado: i.estado,
+        ejecutor: i.ejecutor,
+        actores: i.actores,
+        descripcion: i.descripcion,
+        resultado: i.resultado,
+        beneficiarios: { ...i.beneficiarios },
+        personasNoAplica: i.personasNoAplica,
+        tipoConteo: i.tipoConteo,
+        tipoHecho: i.tipoHecho,
+        origen: "anterior",
+        revisada: true,
+      })
+    );
 }
