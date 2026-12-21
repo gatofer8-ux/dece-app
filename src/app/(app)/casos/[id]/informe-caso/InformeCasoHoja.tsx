@@ -9,7 +9,7 @@ const celda: React.CSSProperties = { border: borde, padding: "4px 6px", vertical
 const PUNTOS = "……………………………………………………………………………………………………………….…";
 export const FILAS_NOMINA = 13;
 
-function Membrete({ m }: { m: MembreteInstitucional }) {
+export function Membrete({ m }: { m: MembreteInstitucional }) {
   return (
     <>
       <img src="/membrete_gobierno_header.png" alt="Gobierno del Ecuador — Ministerio de Educación, Deporte y Cultura" className="block w-full h-auto select-none" />
