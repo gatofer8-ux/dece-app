@@ -197,9 +197,9 @@ export const AVISO_NO_EXCLUSIVA =
 
 export interface IntervencionBimensual {
   id: string;
-  /** dd/mm/aaaa, o vacío. */
+  /** dd/mm/aaaa, «NO APLICA» o vacío. */
   inicio: string;
-  /** dd/mm/aaaa, «En proceso» o vacío. */
+  /** dd/mm/aaaa, «En proceso», «NO APLICA» o vacío. */
   fin: string;
   estado: EstadoIntervencion;
   /** Institución o instancia ejecutora (DECE, Fiscalía, Centro de Salud…). */
@@ -211,6 +211,8 @@ export interface IntervencionBimensual {
   resultado: string;
   observaciones: string;
   beneficiarios: Beneficiarios;
+  /** La columna «Personas» dice «NO APLICA». */
+  personasNoAplica?: boolean;
   /** Cómo se cuentan: personas únicas, participaciones, población convocada o asistencia efectiva. */
   tipoConteo?: "unicos" | "participaciones" | "convocados" | "asistentes";
   tipoHecho?: TipoHecho;
@@ -373,8 +375,8 @@ function normalizarIntervencion(raw: unknown): IntervencionBimensual | null {
   const origen = (["manual", "automatica", "ia", "dictado", "anterior"] as const).find((x) => x === o.origen) || "manual";
   return {
     id: str("id") || nuevoId(),
-    inicio: aDmy(str("inicio")),
-    fin: aDmy(str("fin")),
+    inicio: conNoAplica(aDmy(str("inicio"))),
+    fin: conNoAplica(aDmy(str("fin"))),
     estado,
     ejecutor: str("ejecutor"),
     responsable: str("responsable"),
@@ -383,6 +385,7 @@ function normalizarIntervencion(raw: unknown): IntervencionBimensual | null {
     resultado: str("resultado"),
     observaciones: str("observaciones"),
     beneficiarios: ben,
+    personasNoAplica: o.personasNoAplica === true || undefined,
     tipoConteo: (["unicos", "participaciones", "convocados", "asistentes"] as const).find((x) => x === o.tipoConteo),
     tipoHecho: (["confirmado", "declaracion", "planificado", "pendiente"] as const).find((x) => x === o.tipoHecho),
     fuentes,
@@ -484,9 +487,14 @@ export const NO_APLICA = "NO APLICA";
 /** Apartado sin registros ni estado: se marca para completar en lugar de dejar la celda en blanco. */
 export const APARTADO_POR_COMPLETAR = "[COMPLETAR] Sin registros de este proceso en el periodo.";
 const sinServicio = (e: EstadoIntervencion | undefined) => e === "NO_APLICA" || e === "SERVICIO_NO_RECIBIDO";
+/** «no aplica», «NO APLICA»… */
+export const esNoAplica = (v: string | null | undefined) => /^\s*no\s+aplica\s*$/i.test(String(v ?? ""));
+const conNoAplica = (v: string) => (esNoAplica(v) ? NO_APLICA : v);
+
+const marcaNoAplica = (i: IntervencionBimensual) => !!i.personasNoAplica || esNoAplica(i.inicio) || esNoAplica(i.fin);
 
 export function filasDeProceso(p: ProcesoBimensual, opciones: { marcarVacios?: boolean } = {}): FilaExportacion[] {
-  const validas = p.intervenciones.filter((i) => i.descripcion.trim() || i.ejecutor.trim());
+  const validas = p.intervenciones.filter((i) => i.descripcion.trim() || i.ejecutor.trim() || marcaNoAplica(i));
   if (validas.length === 0) {
     if (sinServicio(p.estado))
       return [{ proceso: p.nombre, texto: NO_APLICA + (p.nota ? `\n${p.nota}` : ""), personas: NO_APLICA, inicio: NO_APLICA, fin: NO_APLICA }];
@@ -501,15 +509,17 @@ export function filasDeProceso(p: ProcesoBimensual, opciones: { marcarVacios?: b
     if (conServicio.length > 0) {
       const instancias = conServicio.map((i) => i.ejecutor.trim()).filter((x, n, a) => a.findIndex((y) => sinTildes(y).toLowerCase() === sinTildes(x).toLowerCase()) === n);
       const inicios = conServicio.map((i) => aIso(i.inicio)).filter((x): x is string => !!x).sort();
-      const enProceso = conServicio.some((i) => !aIso(i.fin));
+      const enProceso = conServicio.some((i) => !aIso(i.fin) && !esNoAplica(i.fin));
       const fines = conServicio.map((i) => aIso(i.fin)).filter((x): x is string => !!x).sort();
-      const personas = personasDe(p.id, conServicio.find((i) => Object.keys(i.beneficiarios).length > 0)?.beneficiarios || {}) || "1";
+      const personas = conServicio.some((i) => i.personasNoAplica)
+        ? NO_APLICA
+        : personasDe(p.id, conServicio.find((i) => Object.keys(i.beneficiarios).length > 0)?.beneficiarios || {}) || "1";
       const unica: FilaExportacion = {
         proceso: p.nombre,
         texto: [INTRO_ACOMPANAMIENTO_LEGAL, ...instancias.map((x) => `• ${x}`)].join("\n"),
         personas,
-        inicio: inicios[0] ? aDmy(inicios[0]) : "",
-        fin: enProceso ? "En proceso" : fines.length ? aDmy(fines[fines.length - 1]) : "En proceso",
+        inicio: inicios[0] ? aDmy(inicios[0]) : conServicio.some((i) => esNoAplica(i.inicio)) ? NO_APLICA : "",
+        fin: enProceso ? "En proceso" : fines.length ? aDmy(fines[fines.length - 1]) : conServicio.some((i) => esNoAplica(i.fin)) ? NO_APLICA : "En proceso",
       };
       // Lo que hace el propio DECE (oficios, coordinación) o lo no recibido sigue en filas aparte.
       return [unica, ...validas.filter((i) => !esInstancia(i)).map((i) => filaDe(p, i))];
@@ -537,15 +547,15 @@ function filaDe(p: ProcesoBimensual, i: IntervencionBimensual): FilaExportacion 
     return {
       proceso: p.nombre,
       texto: i.descripcion.trim(),
-      personas: i.estado === "NO_APLICA" ? NO_APLICA : "1",
+      personas: i.estado === "NO_APLICA" || i.personasNoAplica ? NO_APLICA : "1",
       inicio: fecha,
-      fin: aIso(i.fin) ? i.fin : fecha,
+      fin: aIso(i.fin) || esNoAplica(i.fin) ? i.fin : fecha,
     };
   }
   return {
     proceso: p.nombre,
-    texto: textoIntervencion(i),
-    personas: sinServicio(i.estado) ? NO_APLICA : personasDe(p.id, i.beneficiarios),
+    texto: textoIntervencion(i) || (marcaNoAplica(i) ? NO_APLICA : ""),
+    personas: sinServicio(i.estado) || i.personasNoAplica ? NO_APLICA : personasDe(p.id, i.beneficiarios),
     inicio: i.inicio,
     fin: i.fin || (i.estado === "EN_PROCESO" ? "En proceso" : ""),
   };
@@ -607,8 +617,8 @@ export function validarIntervencion(i: IntervencionBimensual, rango: { desde: st
   const ini = aIso(i.inicio);
   const fin = aIso(i.fin);
   if (!i.descripcion.trim() && !i.ejecutor.trim()) avisos.push("Falta la descripción o el ejecutor.");
-  if (i.inicio && !ini) avisos.push("La fecha de inicio no es válida (use dd/mm/aaaa).");
-  if (i.fin && !fin && !/^en proceso$/i.test(i.fin.trim())) avisos.push("La fecha de finalización no es válida (dd/mm/aaaa o «En proceso»).");
+  if (i.inicio && !ini && !esNoAplica(i.inicio)) avisos.push("La fecha de inicio no es válida (use dd/mm/aaaa).");
+  if (i.fin && !fin && !/^en proceso$/i.test(i.fin.trim()) && !esNoAplica(i.fin)) avisos.push("La fecha de finalización no es válida (dd/mm/aaaa o «En proceso»).");
   if (ini && fin && fin < ini) avisos.push("La fecha de finalización es anterior a la de inicio.");
   if (rango) {
     // Una actuación del periodo: debe ejecutarse dentro del bimestre. Los procesos iniciados antes

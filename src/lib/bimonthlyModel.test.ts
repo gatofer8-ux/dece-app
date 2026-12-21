@@ -538,3 +538,30 @@ describe("lo académico no va en los apartados psicológicos", () => {
     expect(aceptadas.find((a) => a.procesoId === "proc-7")!.avisos.join(" ")).toMatch(/información académica/);
   });
 });
+
+describe("«NO APLICA» en personas y fechas", () => {
+  it("se imprime en las tres columnas cuando se marca en la fila", () => {
+    const p = { ...PROCESOS_BIMENSUALES[4], intervenciones: [intervencionVacia({ ejecutor: "Centro de Salud", descripcion: "No requiere atención médica.", estado: "ATENCION_CONFIRMADA", personasNoAplica: true, inicio: "no aplica", fin: "NO APLICA" })] };
+    const leida = leerDatosBimensuales(serializarDatosBimensuales({ ...datosVacios(), procesos: datosVacios().procesos.map((x) => (x.id === p.id ? p : x)) }));
+    const i = leida.procesos.find((x) => x.id === p.id)!.intervenciones[0];
+    expect(i.personasNoAplica).toBe(true);
+    expect(i.inicio).toBe("NO APLICA");
+    const f = filasDeProceso(leida.procesos.find((x) => x.id === p.id)!)[0];
+    expect([f.personas, f.inicio, f.fin]).toEqual(["NO APLICA", "NO APLICA", "NO APLICA"]);
+    expect(validarIntervencion(i, null, p.id).join(" ")).not.toMatch(/no es válida/);
+  });
+  it("en una declaración, la fecha de fin «NO APLICA» se respeta", () => {
+    const p = { ...PROCESOS_BIMENSUALES[5], intervenciones: [intervencionVacia({ descripcion: "Representante legal refiere que no requiere atención.", estado: "NO_APLICA", inicio: "23/10/2026", fin: "NO APLICA" })] };
+    const f = filasDeProceso(p)[0];
+    expect([f.personas, f.inicio, f.fin]).toEqual(["NO APLICA", "23/10/2026", "NO APLICA"]);
+  });
+});
+
+describe("fila solo con «NO APLICA»", () => {
+  it("se imprime aunque no tenga texto", () => {
+    const p = { ...PROCESOS_BIMENSUALES[4], intervenciones: [intervencionVacia({ personasNoAplica: true, inicio: "NO APLICA", fin: "NO APLICA" })] };
+    const f = filasDeProceso(p);
+    expect(f).toHaveLength(1);
+    expect([f[0].texto, f[0].personas, f[0].inicio, f[0].fin]).toEqual(["NO APLICA", "NO APLICA", "NO APLICA", "NO APLICA"]);
+  });
+});
