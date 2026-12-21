@@ -480,6 +480,8 @@ export interface FilaExportacion {
   personas: string;
   inicio: string;
   fin: string;
+  /** Sigue en el mismo recuadro que la fila anterior (sin línea entre ambas). */
+  continua?: boolean;
 }
 
 /** «NO APLICA», como lo escribe el ejemplo de llenado en texto, personas y fechas. */
@@ -530,12 +532,16 @@ export function filasDeProceso(p: ProcesoBimensual, opciones: { marcarVacios?: b
   // por acción en cada columna.
   if (p.id === PROCESO_PREVENCION) {
     const acciones = validas.filter((i) => !(sinServicio(i.estado) && i.descripcion.trim()));
-    if (acciones.length > 1) return [filaPreventiva(p, acciones), ...validas.filter((i) => !acciones.includes(i)).map((i) => filaDe(p, i))];
+    if (acciones.length > 1) return [...filasPreventivas(p, acciones), ...validas.filter((i) => !acciones.includes(i)).map((i) => filaDe(p, i))];
   }
   return validas.map((i) => filaDe(p, i));
 }
 
-function filaPreventiva(p: ProcesoBimensual, acciones: IntervencionBimensual[]): FilaExportacion {
+/**
+ * Acciones preventivas: una fila por acción, sin línea entre ellas (`continua`), para que sus
+ * personas y fechas queden a la altura de su actividad. «• Ejecutor» encabeza su primera acción.
+ */
+function filasPreventivas(p: ProcesoBimensual, acciones: IntervencionBimensual[]): FilaExportacion[] {
   const grupos: { ejecutor: string; items: IntervencionBimensual[] }[] = [];
   for (const i of acciones) {
     const clave = sinTildes(i.ejecutor.trim()).toLowerCase();
@@ -543,21 +549,24 @@ function filaPreventiva(p: ProcesoBimensual, acciones: IntervencionBimensual[]):
     if (g) g.items.push(i);
     else grupos.push({ ejecutor: i.ejecutor.trim(), items: [i] });
   }
-  const orden = grupos.flatMap((g) => g.items);
-  const actividad = (i: IntervencionBimensual) => `- ${(i.descripcion.trim() || i.actores.trim() || NO_APLICA).replace(/\s*\n\s*/g, " ")}`;
-  const texto = grupos.flatMap((g) => [g.ejecutor ? `• ${g.ejecutor}` : "", ...g.items.map(actividad)].filter(Boolean)).join("\n");
-  const personasDeAccion = (i: IntervencionBimensual) => (i.personasNoAplica ? NO_APLICA : personasDe(p.id, i.beneficiarios));
-  const todas = orden.map(personasDeAccion);
-  const personas = todas.every((x) => x === todas[0])
-    ? todas[0].split("; ").join("\n")
-    : todas.map((x) => x || "—").join("\n");
-  return {
-    proceso: p.nombre,
-    texto,
-    personas,
-    inicio: orden.map((i) => i.inicio || "—").join("\n"),
-    fin: orden.map((i) => i.fin || (i.estado === "EN_PROCESO" ? "En proceso" : i.inicio || "—")).join("\n"),
-  };
+  // «- actividad», sin repetir el guion o la viñeta que ya traiga el texto.
+  const actividad = (i: IntervencionBimensual) =>
+    `- ${(i.descripcion.trim() || i.actores.trim() || NO_APLICA).replace(/\s*\n\s*/g, " ").replace(/^(?:[-–—•*]\s*)+/, "")}`;
+  return grupos.flatMap((g) =>
+    g.items.map((i, n) => {
+      // Bajo «• Ejecutor», los datos se bajan una línea para quedar frente a su actividad.
+      const cabecera = n === 0 && !!g.ejecutor;
+      const alinear = (v: string) => (cabecera && v ? `\n${v}` : v);
+      return {
+        proceso: p.nombre,
+        texto: [cabecera ? `• ${g.ejecutor}` : "", actividad(i)].filter(Boolean).join("\n"),
+        personas: alinear((i.personasNoAplica ? NO_APLICA : personasDe(p.id, i.beneficiarios)).split("; ").join("\n")),
+        inicio: alinear(i.inicio),
+        fin: alinear(i.fin || (i.estado === "EN_PROCESO" ? "En proceso" : i.inicio)),
+        continua: true as boolean | undefined,
+      };
+    })
+  ).map((f, n) => (n === 0 ? { ...f, continua: undefined } : f));
 }
 
 /**
@@ -623,9 +632,9 @@ export function aFormatoAntiguo(d: DatosBimensuales): (BimonthlyProcessItem & { 
       id: p.id,
       process_name: p.nombre,
       executed_by: filas.map((f) => (filas.length > 1 && f.inicio ? `${f.texto}\n(${f.inicio}${f.fin && f.fin !== f.inicio ? ` – ${f.fin}` : ""})` : f.texto)).filter(Boolean).join("\n\n"),
-      beneficiaries_count: Array.from(new Set(conFecha((f) => f.personas))).join(" / "),
-      start_date: conFecha((f) => f.inicio)[0] || "",
-      end_date: conFecha((f) => f.fin).slice(-1)[0] || "",
+      beneficiaries_count: Array.from(new Set(conFecha((f) => f.personas.trim()))).join(" / "),
+      start_date: conFecha((f) => f.inicio.trim())[0] || "",
+      end_date: conFecha((f) => f.fin.trim()).slice(-1)[0] || "",
       intervenciones: p.intervenciones,
     };
   });

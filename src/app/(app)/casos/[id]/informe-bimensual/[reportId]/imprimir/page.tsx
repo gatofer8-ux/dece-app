@@ -191,10 +191,19 @@ export default async function ImprimirInformeBimensualPage({
                       {f.proceso}
                     </td>
                   )}
-                  <td className="p-2 border border-black text-slate-800 whitespace-pre-line">{f.texto || "—"}</td>
-                  <td className="p-2 border border-black text-center font-medium text-slate-900 whitespace-pre-line">{f.personas || "—"}</td>
-                  <td className="p-2 border border-black text-center text-slate-800 whitespace-pre-line">{f.inicio || "—"}</td>
-                  <td className="p-2 border border-black text-center text-slate-800 whitespace-pre-line">{f.fin || "—"}</td>
+                  {(() => {
+                    // Filas que siguen en el mismo recuadro (acciones preventivas): sin línea entre ellas.
+                    const sinLinea = `${f.continua ? " border-t-0 pt-0" : ""}${filas[i + 1]?.continua ? " border-b-0" : ""}`;
+                    const seguida = !!(f.continua || filas[i + 1]?.continua);
+                    return (
+                      <>
+                        <td className={`p-2 border border-black text-slate-800 whitespace-pre-line${sinLinea}`}>{f.texto || "—"}</td>
+                        <td className={`p-2 border border-black text-center font-medium text-slate-900 whitespace-pre-line${sinLinea}`}>{f.personas || (seguida ? "" : "—")}</td>
+                        <td className={`p-2 border border-black text-center text-slate-800 whitespace-pre-line${sinLinea}`}>{f.inicio || (seguida ? "" : "—")}</td>
+                        <td className={`p-2 border border-black text-center text-slate-800 whitespace-pre-line${sinLinea}`}>{f.fin || (seguida ? "" : "—")}</td>
+                      </>
+                    );
+                  })()}
                 </tr>
               ))
             )}
