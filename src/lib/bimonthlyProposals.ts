@@ -26,7 +26,9 @@ import {
   type TipoHecho,
   cantidadesEnTexto,
   PROCESO_CURSO,
+  PROCESO_PREVENCION,
   AVISO_NO_EXCLUSIVA,
+  AVISO_ES_DEL_CURSO,
 } from "./bimonthlyModel";
 
 export interface FuenteCandidata {
@@ -127,6 +129,8 @@ export function leerRespuestaIA(texto: string): PropuestaIA[] {
   return leerRespuestaIAConEstado(texto).propuestas;
 }
 
+const nombreDe = (id: string) => PROCESOS_BIMENSUALES.find((p) => p.id === id)?.nombre || id;
+
 export function validarPropuestas(opts: {
   propuestas: PropuestaIA[];
   candidatos: FuenteCandidata[];
@@ -158,22 +162,39 @@ export function validarPropuestas(opts: {
       continue;
     }
     const refs = Array.isArray(p.fuentes) ? (p.fuentes as unknown[]).filter((r): r is string => typeof r === "string") : [];
-    const fuentes = refs.map((r) => porRef.get(r)).filter((c): c is FuenteCandidata => !!c);
+    let fuentes = refs.map((r) => porRef.get(r)).filter((c): c is FuenteCandidata => !!c);
     if (fuentes.length === 0) {
       rechazar("No cita ninguna fuente recuperada del periodo (posible información inventada).");
       continue;
     }
-    // «Apoyo psicológico a la comunidad educativa» solo admite actividades exclusivas del curso de la
-    // estudiante: las institucionales generales pasan a «Acciones preventivas» (si se está generando).
-    let trasladada = false;
-    if (procesoId === PROCESO_CURSO && fuentes.some((f) => f.alcance === "institucional")) {
-      if (permitidos.has("proc-8")) {
-        procesoId = "proc-8";
-        trasladada = true;
-      } else {
-        rechazar(AVISO_NO_EXCLUSIVA);
+    const avisos: string[] = [];
+    // Apartado según el alcance de las fuentes (regla fija, aunque la IA se equivoque):
+    // - actividad exclusiva del curso de la estudiante → «Apoyo psicológico a la comunidad educativa»;
+    // - taller o actividad institucional / de otros cursos → «Acciones preventivas»;
+    // - registro individual del expediente → nunca en «Acciones preventivas».
+    const colectiva = (f: FuenteCandidata) => f.alcance === "curso" || f.alcance === "institucional";
+    if (fuentes.some(colectiva) && fuentes.some((f) => f.alcance === "individual")) {
+      // Mezcla de registros del expediente y actividades colectivas: se queda solo lo que corresponde al apartado.
+      const enApartadoColectivo = procesoId === PROCESO_CURSO || procesoId === PROCESO_PREVENCION;
+      fuentes = fuentes.filter((f) => (enApartadoColectivo ? colectiva(f) : !colectiva(f)));
+      avisos.push(
+        enApartadoColectivo
+          ? "Se quitaron de esta intervención los registros individuales del expediente: no son acciones colectivas."
+          : "Se quitaron de esta intervención las actividades colectivas (talleres, campañas): van en los apartados 4 u 8."
+      );
+    }
+    const destino = fuentes.some((f) => f.alcance === "institucional") ? PROCESO_PREVENCION : fuentes.some((f) => f.alcance === "curso") ? PROCESO_CURSO : null;
+    if (destino && destino !== procesoId) {
+      if (!permitidos.has(destino)) {
+        rechazar(destino === PROCESO_PREVENCION ? AVISO_NO_EXCLUSIVA : AVISO_ES_DEL_CURSO);
         continue;
       }
+      avisos.push(`Propuesta para «${nombreDe(procesoId)}», trasladada a «${nombreDe(destino)}» por el alcance de la actividad (${destino === PROCESO_CURSO ? "exclusiva del curso de la estudiante" : "institucional o de otros cursos"}).`);
+      procesoId = destino;
+    }
+    if (procesoId === PROCESO_PREVENCION && fuentes.every((f) => f.alcance === "individual")) {
+      rechazar("Registro individual del expediente: no es una acción preventiva a favor de la comunidad educativa.");
+      continue;
     }
     if (opts.incorporadas && fuentes.every((f) => opts.incorporadas!.has(f.ref)) && !(opts.procesos && opts.procesos.length === 1)) {
       rechazar("Sus fuentes ya están incorporadas al informe.");
@@ -195,8 +216,6 @@ export function validarPropuestas(opts: {
       rechazar("Ninguna de sus fuentes tiene fecha dentro del periodo.");
       continue;
     }
-    const avisos: string[] = [];
-    if (trasladada) avisos.push("Propuesta para «Apoyo psicológico a la comunidad educativa», trasladada a «Acciones preventivas» porque la actividad no fue exclusiva del curso de la estudiante.");
     // Fecha de inicio: la indicada si es válida; si no, la de la primera fuente del periodo.
     let inicioIso = aIso(txt(p.inicio, 20));
     if (inicioIso && inicioIso > opts.rango.hasta) {

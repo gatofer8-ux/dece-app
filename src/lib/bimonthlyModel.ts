@@ -15,13 +15,13 @@ import type { BimonthlyProcessItem } from "./types";
 
 export const PROCESOS_BIMENSUALES: { id: string; nombre: string; ayuda: string }[] = [
   { id: "proc-1", nombre: "Acompañamiento legal", ayuda: "Fiscalía, Junta Cantonal de Protección de Derechos, unidades judiciales, medidas de protección, oficios y respuestas." },
-  { id: "proc-2", nombre: "Acompañamiento psicológico a la o a las víctimas", ayuda: "Atención psicológica externa, acompañamiento psicosocial del DECE, entrevistas y derivaciones psicológicas." },
+  { id: "proc-2", nombre: "Acompañamiento psicológico a la o a las víctimas", ayuda: "Atención psicológica externa, acompañamiento psicosocial del DECE, entrevistas y derivaciones psicológicas dirigidas a la estudiante. No incluye talleres ni actividades colectivas." },
   { id: "proc-3", nombre: "Apoyo psicológico a familiares de la o las víctimas", ayuda: "Entrevistas, orientación y contención a representantes y familiares; derivaciones para la familia." },
   { id: "proc-4", nombre: "Apoyo psicológico a la comunidad educativa", ayuda: "Solo talleres o actividades de prevención y apoyo realizados EXCLUSIVAMENTE en el curso de la estudiante (su grado y paralelo). Las actividades de toda la institución o de varios cursos van en «Acciones preventivas»." },
   { id: "proc-5", nombre: "Acompañamiento médico a la o a las víctimas", ayuda: "Atenciones y controles médicos, derivaciones médicas y coordinación con establecimientos de salud." },
   { id: "proc-6", nombre: "Acompañamiento médico a familiares de la o las víctimas", ayuda: "Solo actuaciones médicas de familiares pertinentes al caso." },
   { id: "proc-7", nombre: "Acompañamiento pedagógico a la o a las víctimas", ayuda: "Docentes, tutor, juntas de curso, ajustes razonables, Vicerrectorado, Inspección, seguimiento académico." },
-  { id: "proc-8", nombre: "Acciones preventivas a favor de la comunidad educativa", ayuda: "Talleres, campañas, minutos cívicos, ferias, EIS y socialización de rutas ejecutados por el DECE en el periodo." },
+  { id: "proc-8", nombre: "Acciones preventivas a favor de la comunidad educativa", ayuda: "Talleres, campañas, minutos cívicos, ferias, EIS y socialización de rutas ejecutados por el DECE en el periodo para toda la institución o para cursos distintos del de la estudiante. Las actividades exclusivas de su curso van en «Apoyo psicológico a la comunidad educativa»; los registros individuales del expediente no van aquí." },
 ];
 
 export const ESTADOS_INTERVENCION = {
@@ -64,6 +64,10 @@ export interface FuenteIntervencion {
 
 /** Apartado que solo admite actividades exclusivas del curso de la estudiante (o del expediente). */
 export const PROCESO_CURSO = "proc-4";
+/** Apartado de las acciones preventivas institucionales (no exclusivas del curso). */
+export const PROCESO_PREVENCION = "proc-8";
+export const AVISO_ES_DEL_CURSO =
+  "Es una actividad exclusiva del curso de la estudiante: corresponde a «Apoyo psicológico a la comunidad educativa».";
 export const AVISO_NO_EXCLUSIVA =
   "Incluye una actividad institucional que no es exclusiva del curso de la estudiante: corresponde a «Acciones preventivas a favor de la comunidad educativa».";
 
@@ -397,6 +401,7 @@ export function serializarDatosBimensuales(d: DatosBimensuales): string {
 export function validarIntervencion(i: IntervencionBimensual, rango: { desde: string; hasta: string } | null, procesoId?: string): string[] {
   const avisos: string[] = [];
   if (procesoId === PROCESO_CURSO && i.fuentes.some((f) => f.alcance === "institucional")) avisos.push(AVISO_NO_EXCLUSIVA);
+  if (procesoId === PROCESO_PREVENCION && i.fuentes.length > 0 && i.fuentes.every((f) => f.alcance === "curso")) avisos.push(AVISO_ES_DEL_CURSO);
   const ini = aIso(i.inicio);
   const fin = aIso(i.fin);
   if (!i.descripcion.trim() && !i.ejecutor.trim()) avisos.push("Falta la descripción o el ejecutor.");
