@@ -580,6 +580,7 @@ export default function MatrizIntervenciones({
 
       {vistaFormato ? (
         <FormatoEditable
+          caseId={caseId}
           datos={datos}
           rango={rango}
           actualizar={actualizar}

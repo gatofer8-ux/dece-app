@@ -405,3 +405,36 @@ const PSICOLOGICO = /\b(psic[oó]log|psicoterap|terapia|emocional|salud mental|c
 export function esAcademico(descripcion: string): boolean {
   return ACADEMICO.test(descripcion) && !PSICOLOGICO.test(descripcion);
 }
+
+/** Resultado de refinar una fila: el texto propuesto, o el motivo por el que se conserva el original. */
+export type Refinado = { id: string; original: string; propuesta: string | null; motivo?: string };
+
+/**
+ * Lee la respuesta de «Refinar con IA» y la valida contra el texto original: no se aceptan
+ * números (cantidades, fechas) que no estuvieran, ni que desaparezca una negación, ni textos vacíos
+ * o desmedidos. Lo que no pasa conserva el original.
+ */
+export function leerRefinado(texto: string, originales: { id: string; descripcion: string; ejecutor?: string }[]): Refinado[] {
+  let filas: { id?: unknown; descripcion?: unknown }[] = [];
+  try {
+    const m = /\{[\s\S]*\}/.exec(texto || "");
+    const data = m ? (JSON.parse(m[0]) as { filas?: unknown }) : null;
+    if (data && Array.isArray(data.filas)) filas = data.filas as typeof filas;
+  } catch {
+    filas = [];
+  }
+  const numeros = (t: string) => new Set(t.match(/\d+/g) || []);
+  const niega = (t: string) => /\b(no|ni|nunca|sin)\b/i.test(t);
+  return originales.map((o) => {
+    const f = filas.find((x) => String(x.id) === o.id);
+    const p = typeof f?.descripcion === "string" ? f.descripcion.trim().replace(/^[-•*]\s*/, "") : "";
+    const fuera = (motivo: string): Refinado => ({ id: o.id, original: o.descripcion, propuesta: null, motivo });
+    if (!p) return fuera("La IA no devolvió esta fila.");
+    const enOriginal = numeros(`${o.descripcion} ${o.ejecutor || ""}`);
+    if (Array.from(numeros(p)).some((n) => !enOriginal.has(n))) return fuera("La propuesta añadía cifras o fechas que no estaban en el texto.");
+    if (niega(o.descripcion) && !niega(p)) return fuera("La propuesta cambiaba el sentido (desaparecía una negación).");
+    if (p.length > Math.max(o.descripcion.length * 1.6, o.descripcion.length + 120)) return fuera("La propuesta añadía contenido.");
+    if (p === o.descripcion.trim()) return { id: o.id, original: o.descripcion, propuesta: null, motivo: "Ya estaba bien redactada." };
+    return { id: o.id, original: o.descripcion, propuesta: p };
+  });
+}

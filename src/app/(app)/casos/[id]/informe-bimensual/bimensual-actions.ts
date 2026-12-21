@@ -4,14 +4,14 @@ import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { requireOwnedCase } from "@/lib/scopedDb";
 import { logger } from "@/lib/logger";
-import { isAiConfigured, draftBimonthlyInterventions, structureBimonthlyDictation } from "@/lib/ai";
+import { isAiConfigured, draftBimonthlyInterventions, structureBimonthlyDictation, refineBimonthlyTexts } from "@/lib/ai";
 import { pseudonymize, isHeightenedConfidentiality } from "@/lib/aiPrivacy";
 import { caseEntities } from "@/lib/caseContext";
 import { lineaGeneroEstudiante, corregirGeneroEstudiante, generoDe } from "@/lib/generoEstudiante";
 import { analizarPeriodoBimensual, leerAdjuntosPendientes, esCasoVS, type Candidato, type Descartado } from "@/lib/bimonthlyEvidence";
-import { PROCESOS_BIMENSUALES, intervencionVacia, aDmy, SIN_REGISTROS, fechasAcompanamientoLegal, type IntervencionBimensual, type Beneficiarios } from "@/lib/bimonthlyModel";
+import { PROCESOS_BIMENSUALES, intervencionVacia, aDmy, SIN_REGISTROS, fechasAcompanamientoLegal, textoDirectriz, EJEMPLOS_REDACCION_BIMENSUAL, type IntervencionBimensual, type Beneficiarios } from "@/lib/bimonthlyModel";
 import { fechasDelAnioLectivo, rangoDelPeriodo, mesInicioDeInstitucion } from "@/lib/bimonthlyContext";
-import { validarPropuestas, leerRespuestaIA, leerRespuestaIAConEstado, fechaDeDictado, type PropuestaValidada, type Rechazo } from "@/lib/bimonthlyProposals";
+import { validarPropuestas, leerRespuestaIA, leerRespuestaIAConEstado, fechaDeDictado, leerRefinado, type Refinado, type PropuestaValidada, type Rechazo } from "@/lib/bimonthlyProposals";
 import type { CaseFileRow, StudentRow } from "@/lib/types";
 
 export interface PeriodoElegido {
@@ -257,4 +257,52 @@ export async function dictadoAIntervenciones(
     })
     .filter((x): x is PropuestaValidada & { fueraDePeriodo: boolean } => !!x);
   return { propuestas };
+}
+
+/**
+ * «Refinar con IA» en un apartado: reescribe las filas en el estilo corto del ejemplo de llenado,
+ * sin añadir datos. Devuelve propuestas para revisar; nada se aplica solo.
+ */
+export async function refinarApartado(
+  caseId: string,
+  procesoId: string,
+  filas: { id: string; ejecutor: string; descripcion: string }[],
+  instruccion?: string
+): Promise<{ refinadas: Refinado[]; error?: string }> {
+  let institutionId: string;
+  try {
+    ({ institutionId } = await contexto(caseId));
+  } catch (e) {
+    return { refinadas: [], error: e instanceof Error ? e.message : "Sin permiso." };
+  }
+  if (!isAiConfigured()) return { refinadas: [], error: "La ayuda de IA no está configurada." };
+  const proceso = PROCESOS_BIMENSUALES.find((p) => p.id === procesoId);
+  const validas = filas.filter((f) => f.descripcion.trim()).slice(0, 30);
+  if (!proceso || validas.length === 0) return { refinadas: [], error: "No hay texto que refinar en este apartado." };
+  const caseFile = db.prepare("SELECT * FROM case_files WHERE id = ? AND institution_id = ?").get(caseId, institutionId) as CaseFileRow;
+  if (isHeightenedConfidentiality(caseFile.risk_type)) return { refinadas: [], error: "Caso con confidencialidad reforzada: la IA no recibe sus textos." };
+  const student = db.prepare("SELECT * FROM students WHERE id = ?").get(caseFile.student_id) as StudentRow | undefined;
+  const entidades = caseEntities(caseFile, student);
+  const ejemplos = EJEMPLOS_REDACCION_BIMENSUAL.filter((e) => e.proceso === procesoId || e.proceso === "proc-3" || e.proceso === "proc-7")
+    .slice(0, 6)
+    .map((e) => `- «${e.descripcion}»`)
+    .join("\n");
+  const res = await refineBimonthlyTexts({
+    proceso: proceso.nombre,
+    directriz: textoDirectriz(procesoId),
+    ejemplos,
+    filas: validas.map((f) => ({ id: f.id, ejecutor: pseudonymize(f.ejecutor, entidades), descripcion: pseudonymize(f.descripcion, entidades) })),
+    instruccion: instruccion ? pseudonymize(instruccion, entidades) : undefined,
+    genero: lineaGeneroEstudiante(student?.gender),
+  });
+  if ("error" in res) return { refinadas: [], error: `La IA no respondió (${res.error}).` };
+  // Se valida contra el texto enviado (seudonimizado) y se devuelve sobre el original del profesional.
+  const enviados = validas.map((f) => ({ id: f.id, descripcion: pseudonymize(f.descripcion, entidades), ejecutor: pseudonymize(f.ejecutor, entidades) }));
+  const refinadas = leerRefinado(res.text, enviados).map((r) => {
+    const original = validas.find((f) => f.id === r.id)!.descripcion;
+    // Si la propuesta conserva un marcador de seudónimo, no se usa (no se reconstruyen nombres).
+    if (r.propuesta && /\[[^\]]+\]/.test(r.propuesta) && !/\[[^\]]+\]/.test(original)) return { ...r, original, propuesta: null, motivo: "La propuesta contenía datos seudonimizados." };
+    return { ...r, original };
+  });
+  return { refinadas, error: "cortada" in res && res.cortada ? "La IA respondió de forma incompleta: algunas filas se conservan como estaban." : undefined };
 }
