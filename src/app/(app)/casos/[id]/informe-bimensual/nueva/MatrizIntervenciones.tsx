@@ -31,7 +31,7 @@ import {
   type EstadoIntervencion,
   type IntervencionBimensual,
 } from "@/lib/bimonthlyModel";
-import { intervencionDesdeFuente, type PropuestaValidada, type Rechazo } from "@/lib/bimonthlyProposals";
+import { intervencionDesdeFuente, avisoPropuestasSinIncorporar, type PropuestaValidada, type Rechazo } from "@/lib/bimonthlyProposals";
 import { REGLAS_REDACCION_BIMENSUAL } from "@/lib/bimonthlyReport";
 import { analizarBimestre, proponerIntervenciones, dictadoAIntervenciones, leerDocumentosPendientes, type AnalisisVista, type CandidatoVista, type PeriodoElegido } from "../bimensual-actions";
 
@@ -101,17 +101,30 @@ export default function MatrizIntervenciones({
       localStorage.setItem(storageKey, actual);
     } catch {}
   }, [datos, storageKey, borradorPrevio]);
-  // Al guardar el informe se elimina el borrador local.
+  // Al guardar: si quedan propuestas sin incorporar, no se envía (se perderían y los apartados se
+  // guardarían en blanco); si no, se elimina el borrador local.
+  const propuestasRef = useRef<Propuesta[]>([]);
+  propuestasRef.current = propuestas;
+  const vistaPreviaRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const form = marcoRef.current?.closest("form");
     if (!form) return;
-    const limpiar = () => {
+    const alEnviar = (e: Event) => {
+      const aviso = avisoPropuestasSinIncorporar(propuestasRef.current);
+      if (aviso) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+        setError(aviso);
+        vistaPreviaRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
       try {
         localStorage.removeItem(storageKey);
       } catch {}
     };
-    form.addEventListener("submit", limpiar);
-    return () => form.removeEventListener("submit", limpiar);
+    form.addEventListener("submit", alEnviar);
+    return () => form.removeEventListener("submit", alEnviar);
   }, [storageKey]);
 
   const rango = analisis?.rango || null;
@@ -427,7 +440,7 @@ export default function MatrizIntervenciones({
 
       {/* Vista previa de propuestas (IA o dictado): nada se incorpora sin aceptación */}
       {(propuestas.length > 0 || rechazos.length > 0) && (
-        <div className="rounded-lg border-2 border-violet-300 bg-violet-50/50 p-2.5 text-xs space-y-2">
+        <div ref={vistaPreviaRef} className="rounded-lg border-2 border-violet-300 bg-violet-50/50 p-2.5 text-xs space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <b>Propuestas para revisar ({propuestas.length})</b>
             <div className="flex gap-2">
@@ -439,6 +452,11 @@ export default function MatrizIntervenciones({
               </button>
             </div>
           </div>
+          {propuestas.length > 0 && (
+            <p className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900">
+              Estas propuestas todavía <b>no forman parte del informe</b>. Pulse «Incorporar seleccionadas» para pasarlas a los apartados antes de guardar.
+            </p>
+          )}
           {reemplazarApartado && (
             <p className="text-violet-800">Al incorporar, en «{nombreProceso(reemplazarApartado)}» se reemplazan solo las intervenciones automáticas no revisadas; las manuales, dictadas y revisadas se conservan.</p>
           )}

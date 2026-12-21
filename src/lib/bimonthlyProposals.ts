@@ -302,3 +302,16 @@ export function fechaDeDictado(dia: number, mes: number, anio: number | null, ra
   const fuera = iso < rango.desde || iso > rango.hasta;
   return { iso, aviso: fuera ? `La fecha ${aDmy(iso)} está fuera del periodo del informe: no se incorpora automáticamente.` : aviso, fueraDePeriodo: fuera };
 }
+
+/**
+ * Aviso al guardar el informe con propuestas (IA o dictado) todavía sin incorporar. Esas
+ * propuestas solo se ven en la vista previa: no forman parte de la matriz que se guarda, así que
+ * guardar en ese momento las perdería sin avisar. Null si no hay ninguna pendiente.
+ */
+export function avisoPropuestasSinIncorporar(propuestas: { elegida: boolean; fueraDePeriodo?: boolean }[]): string | null {
+  const pendientes = propuestas.filter((p) => p.elegida && !p.fueraDePeriodo).length;
+  if (propuestas.length === 0) return null;
+  if (pendientes === 0)
+    return "Quedan propuestas sin revisar en la vista previa. Pulse «Descartar todas» o elija las que quiera incorporar antes de guardar.";
+  return `Hay ${pendientes} propuesta(s) de la IA sin incorporar: todavía no forman parte del informe. Pulse «Incorporar seleccionadas» (o «Descartar todas») y luego guarde; si guarda ahora, esos apartados quedarían en blanco.`;
+}
