@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buscarLugares, coordenadasDeTexto, nombreDelPunto, priorizarPorCiudad, simplificarDireccion } from "./croquisLugares";
+import { buscarLugares, coordenadasDeTexto, nombreDelPunto, priorizarPorCiudad, simplificarDireccion, separarInterseccion, nucleoCalle, variantesCalle, crucesDeCalles, recuadroDe } from "./croquisLugares";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -84,5 +84,74 @@ describe("búsqueda de lugares para el croquis", () => {
     );
     expect(await nombreDelPunto(-0.3288, -78.4483)).toBe("Leopoldo Mercado, Santa Cecilia, Sangolquí, Pichincha");
     expect(await nombreDelPunto(0, 0)).toBeNull();
+  });
+});
+
+// Calles y coordenadas ficticias.
+describe("intersecciones de dos calles", () => {
+  it("separa las dos calles y el resto de la dirección", () => {
+    expect(separarInterseccion("Av. Flores Ficticias N12-34 y Calle Los Pinos, Barrio Prueba, Quito")).toEqual({
+      calle1: "Av. Flores Ficticias",
+      calle2: "Calle Los Pinos",
+      resto: "Barrio Prueba, Quito",
+    });
+    expect(separarInterseccion("Calle Uno esquina Calle Dos, Quito")).toMatchObject({ calle1: "Calle Uno", calle2: "Calle Dos" });
+    expect(separarInterseccion("Calle Alfa entre Beta y Gamma, Quito")).toMatchObject({ calle1: "Calle Alfa", calle2: "Beta" });
+    expect(separarInterseccion("Juan Inventado e Isla Prueba, Quito")).toMatchObject({ calle1: "Juan Inventado", calle2: "Isla Prueba" });
+    expect(separarInterseccion("Calle Los Nogales Lote 26, Quito")).toBeNull();
+  });
+
+  it("prueba el nombre con y sin tipo de vía", () => {
+    expect(nucleoCalle("Av. 10 de Agosto")).toBe("10 de Agosto");
+    expect(nucleoCalle("Pasaje Ñandú")).toBe("Ñandú");
+    expect(variantesCalle("Av. Flores Ficticias")).toEqual(["Flores Ficticias", "Avenida Flores Ficticias", "Calle Flores Ficticias"]);
+  });
+
+  it("calcula el cruce de dos calles y agrupa los puntos de una misma esquina", () => {
+    const horizontal: [number, number][][] = [[[-78.52, -0.2], [-78.5, -0.2]], [[-78.5, -0.2], [-78.48, -0.2]]];
+    const vertical: [number, number][][] = [[[-78.5, -0.21], [-78.5, -0.19]], [[-78.50005, -0.21], [-78.50005, -0.19]]]; // calzada doble
+    expect(crucesDeCalles(horizontal, vertical)).toEqual([{ lat: -0.2, lng: -78.5 }]);
+    const paralela: [number, number][][] = [[[-78.52, -0.25], [-78.48, -0.25]]];
+    expect(crucesDeCalles(horizontal, paralela)).toEqual([]);
+  });
+
+  it("el recuadro cubre las dos calles sin pasar del tamaño máximo", () => {
+    const [o, n, e, s] = recuadroDe([{ lat: -0.2, lng: -78.5 }, { lat: -0.21, lng: -78.49 }]);
+    expect(o).toBeLessThan(-78.5);
+    expect(e).toBeGreaterThan(-78.49);
+    expect(n).toBeGreaterThan(-0.2);
+    expect(s).toBeLessThan(-0.21);
+    const lejos = recuadroDe([{ lat: 0, lng: -78 }, { lat: -1, lng: -79 }]);
+    expect(lejos[2] - lejos[0]).toBeCloseTo(0.065);
+  });
+
+  it("devuelve la esquina donde se cruzan las dos calles", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("nominatim")) {
+        expect(url).toContain("bounded=1");
+        const calle = decodeURIComponent(url.split("&q=")[1] || "");
+        const tramo = calle.includes("Flores")
+          ? [[-78.52, -0.2], [-78.48, -0.2]]
+          : [[-78.5, -0.21], [-78.5, -0.19]];
+        return new Response(JSON.stringify([{ category: "highway", geojson: { type: "LineString", coordinates: tramo } }]));
+      }
+      return new Response(JSON.stringify({ features: [feature("Avenida Flores Ficticias", "Quito", -0.2, -78.51)] }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const r = await buscarLugares("Av. Flores Ficticias y Calle Los Pinos, Quito");
+    expect(r.aproximado).toBe(false);
+    expect(r.lugares).toHaveLength(1);
+    expect(r.lugares[0]).toMatchObject({ nombre: "Esquina Av. Flores Ficticias y Calle Los Pinos", detalle: "Quito" });
+    expect(r.lugares[0].lat).toBeCloseTo(-0.2);
+    expect(r.lugares[0].lng).toBeCloseTo(-78.5);
+  });
+
+  it("si las calles no se cruzan, sigue con la búsqueda normal", async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      new Response(JSON.stringify(url.includes("nominatim") ? [] : { features: [feature("Parque Prueba", "Quito", -0.2, -78.5), feature("Tienda Prueba", "Quito", -0.21, -78.51)] }))
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const r = await buscarLugares("Calle Uno y Calle Dos, Quito");
+    expect(r.lugares.map((l) => l.nombre)).toEqual(["Parque Prueba", "Tienda Prueba"]);
   });
 });
