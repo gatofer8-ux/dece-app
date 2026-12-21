@@ -10,6 +10,12 @@ import {
   aIso,
   aDmy,
   claveDuplicado,
+  DIRECTRICES_LLENADO,
+  textoDirectriz,
+  INTRO_ACOMPANAMIENTO_LEGAL,
+  PROCESOS_BIMENSUALES,
+  EJEMPLOS_REDACCION_BIMENSUAL,
+  textoEjemplosRedaccion,
 } from "./bimonthlyModel";
 import { validarPropuestas, fechaDeDictado, leerRespuestaIA, intervencionDesdeFuente, type FuenteCandidata } from "./bimonthlyProposals";
 import { parseProcessesData, getDefaultBimonthlyProcesses } from "./bimonthlyReport";
@@ -317,5 +323,58 @@ describe("actividades exclusivas del curso de la estudiante (apartado 4)", () =>
     const i = intervencionVacia({ descripcion: "Taller", inicio: "02/10/2026", fuentes: [{ ref: "activities:gen", modulo: "x", fecha: "2026-10-02", alcance: "institucional" }] });
     expect(validarIntervencion(i, RANGO, "proc-4").join(" ")).toMatch(/no es exclusiva del curso/);
     expect(validarIntervencion(i, RANGO, "proc-8").join(" ")).not.toMatch(/no es exclusiva/);
+  });
+});
+
+// Directrices del ejemplo de llenado (E.D3.C1.DE13). Datos ficticios.
+describe("llenado por actores de la comunidad educativa", () => {
+  it("cada apartado tiene su directriz: actores, qué describir y qué fechas", () => {
+    for (const p of PROCESOS_BIMENSUALES) {
+      const d = DIRECTRICES_LLENADO[p.id];
+      expect(d && d.actores && d.describir && d.fechas).toBeTruthy();
+    }
+    expect(textoDirectriz("proc-4")).toMatch(/MICRO/);
+    expect(textoDirectriz("proc-8")).toMatch(/MACRO/);
+    expect(textoDirectriz("proc-7")).toMatch(/Docente[\s\S]*Vicerrector[\s\S]*DAI[\s\S]*Representante legal/);
+    expect(textoDirectriz("proc-1")).toMatch(/En proceso/);
+  });
+
+  it("una misma fuente da una intervención por actor; el mismo actor repetido es duplicado", () => {
+    const actor = (ejecutor: string, desc: string) => ({ ...pedagogica("case_actions:a1", "05/09/2026", desc), ejecutor, tipo_hecho: "declaracion" });
+    const { aceptadas, rechazadas } = validarPropuestas({
+      propuestas: [
+        pedagogica("case_actions:a1", "05/09/2026", "Se coordinó con el docente tutor el seguimiento académico."),
+        actor("Docente tutor/a", "La docente tutora refiere que la estudiante cumple con sus tareas."),
+        actor("Representante legal", "La representante legal refiere que acompaña las tareas en casa."),
+        actor("Docente  Tutor/a", "Repetida con otro espaciado."),
+      ],
+      candidatos: FUENTES,
+      rango: RANGO,
+    });
+    expect(aceptadas.map((a) => a.intervencion.ejecutor)).toEqual(["DECE", "Docente tutor/a", "Representante legal"]);
+    expect(rechazadas.map((r) => r.motivo).join(" ")).toMatch(/Duplicada/);
+    const d = datosVacios();
+    d.procesos[6].intervenciones = aceptadas.map((a) => a.intervencion);
+    expect(filasDeProceso(d.procesos[6]).map((f) => f.texto.split("\n")[0])).toEqual(["• DECE", "• Docente tutor/a", "• Representante legal"]);
+  });
+
+  it("los ejemplos de redacción cubren los actores del apartado pedagógico y solo son de estilo", () => {
+    const pedagogicos = EJEMPLOS_REDACCION_BIMENSUAL.filter((e) => e.proceso === "proc-7").map((e) => e.ejecutor);
+    expect(pedagogicos).toEqual(["DECE", "Docente", "Vicerrector/a", "Representante legal"]);
+    expect(EJEMPLOS_REDACCION_BIMENSUAL.every((e) => PROCESOS_BIMENSUALES.some((p) => p.id === e.proceso))).toBe(true);
+    expect(textoEjemplosRedaccion()).toMatch(/refiere que/);
+  });
+
+  it("el acompañamiento legal con instancias externas se abre con la frase del ejemplo", () => {
+    const d = datosVacios();
+    d.procesos[0].intervenciones = [
+      { ...intervencionVacia(), ejecutor: "Fiscalía", descripcion: "Se mantiene la investigación previa.", inicio: "01/09/2026", fin: "En proceso" },
+      { ...intervencionVacia(), ejecutor: "Junta Cantonal de Protección de Derechos", descripcion: "Se mantienen las medidas de protección.", inicio: "01/09/2026", fin: "En proceso" },
+    ];
+    const filas = filasDeProceso(d.procesos[0]);
+    expect(filas[0].texto.startsWith(`${INTRO_ACOMPANAMIENTO_LEGAL}\n• Fiscalía`)).toBe(true);
+    expect(filas[1].texto.startsWith("• Junta Cantonal")).toBe(true);
+    d.procesos[0].intervenciones = [{ ...intervencionVacia(), ejecutor: "DECE", descripcion: "Se envió oficio a la Fiscalía." }];
+    expect(filasDeProceso(d.procesos[0])[0].texto).not.toContain(INTRO_ACOMPANAMIENTO_LEGAL);
   });
 });
