@@ -10,6 +10,7 @@ import { previewNextReportNumber } from "@/lib/reportNumbering";
 import BimonthlyReportForm from "./BimonthlyReportForm";
 import { resumenPeriodosBimensuales, periodoSugerido } from "@/lib/bimonthlyContext";
 import { declaracionesDelInformeAnterior, serializarDatosBimensuales } from "@/lib/bimonthlyModel";
+import { generoDe } from "@/lib/generoEstudiante";
 import { esCasoVS } from "@/lib/bimonthlyEvidence";
 
 export default async function NuevoInformeBimensualPage({ params }: { params: { id: string } }) {
@@ -73,6 +74,7 @@ export default async function NuevoInformeBimensualPage({ params }: { params: { 
         defaultPeriod={periodoPorDefecto}
         defaultReportNumber={preview.reportNumber}
         defaultResponsibleName={defaults?.deceProfessional.fullName || session.user.name || ""}
+        genero={generoDe(student?.gender)}
         arrastre={arrastre ? { datos: serializarDatosBimensuales(arrastre.datos), total: arrastre.total } : undefined}
       />
     </div>

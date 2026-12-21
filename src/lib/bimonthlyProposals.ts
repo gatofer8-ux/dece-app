@@ -194,6 +194,15 @@ export function validarPropuestas(opts: {
       avisos.push(`Propuesta para «${nombreDe(procesoId)}», trasladada a «${nombreDe(destino)}» por el alcance de la actividad (${destino === PROCESO_CURSO ? "exclusiva del curso de la estudiante" : "institucional o de otros cursos"}).`);
       procesoId = destino;
     }
+    // Apartados psicológicos (víctima y familiares): lo académico va en «Acompañamiento pedagógico».
+    if ((procesoId === "proc-2" || procesoId === "proc-3") && esAcademico(descripcion)) {
+      if (!permitidos.has(PROCESO_PEDAGOGICO)) {
+        rechazar("Información académica: va en «Acompañamiento pedagógico», no en un apartado psicológico.");
+        continue;
+      }
+      avisos.push(`Propuesta para «${nombreDe(procesoId)}», trasladada a «${nombreDe(PROCESO_PEDAGOGICO)}»: es información académica.`);
+      procesoId = PROCESO_PEDAGOGICO;
+    }
     if (procesoId === PROCESO_PREVENCION && fuentes.every((f) => f.alcance === "individual")) {
       rechazar("Registro individual del expediente: no es una acción preventiva a favor de la comunidad educativa.");
       continue;
@@ -387,4 +396,12 @@ export function completarTematicasDelCurso(aceptadas: PropuestaValidada[], candi
     if (fin && fechas.length && fechas[fechas.length - 1] > fin) i.fin = aDmy(fechas[fechas.length - 1]);
     a.avisos.push("Se sumó la actividad del curso de la estudiante con la misma temática (también consta en «Apoyo psicológico a la comunidad educativa»).");
   }
+}
+
+const PROCESO_PEDAGOGICO = "proc-7";
+const ACADEMICO = /\b(tareas?|deberes|calificaci[oó]n(es)?|notas|rendimiento|acad[eé]mic[oa]s?|adaptaci[oó]n(es)? curricular(es)?|asignaturas?|aprendizajes?|pedag[oó]gic[oa]s?|refuerzo|asistencia a clases|aula|evaluaciones?|ex[aá]men(es)?)\b/i;
+const PSICOLOGICO = /\b(psic[oó]log|psicoterap|terapia|emocional|salud mental|contenci[oó]n|ansiedad|[aá]nimo|duelo|autoestima|psiqui[aá]tr|tratamiento)/i;
+/** Descripción con contenido académico y sin contenido psicológico. */
+export function esAcademico(descripcion: string): boolean {
+  return ACADEMICO.test(descripcion) && !PSICOLOGICO.test(descripcion);
 }

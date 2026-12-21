@@ -51,8 +51,12 @@ export const DIRECTRICES_LLENADO: Record<string, DirectrizLlenado> = {
     fechas:
       "Inicio: la fecha en que inicia el proceso o la de inicio del año lectivo. Fin: «En proceso»; en el último bimestre del año lectivo (mayo-junio en Sierra-Amazonía, enero-febrero en Costa-Galápagos), la fecha de fin del año lectivo.",
   },
-  "proc-2": { actores: SALUD, describir: "Lo que la estudiante y/o su representante legal refieren (según la aprobación del consentimiento informado).", fechas: FECHAS_VICTIMA },
-  "proc-3": { actores: SALUD, describir: "Lo que el/la representante legal refiere.", fechas: FECHAS_REPRESENTANTE },
+  "proc-2": {
+    actores: SALUD,
+    describir: "Lo que la estudiante y/o su representante legal refieren (según la aprobación del consentimiento informado). Solo información psicológica: lo académico va en «Acompañamiento pedagógico».",
+    fechas: FECHAS_VICTIMA,
+  },
+  "proc-3": { actores: SALUD, describir: "Lo que el/la representante legal refiere. Solo información psicológica: lo académico va en «Acompañamiento pedagógico».", fechas: FECHAS_REPRESENTANTE },
   "proc-4": {
     actores: "DECE (Atención psicosocial).",
     describir: "Las actividades a nivel MICRO (mismo paralelo o año de la estudiante) realizadas por el DECE.",

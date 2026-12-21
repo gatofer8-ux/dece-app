@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger";
 import { isAiConfigured, draftBimonthlyInterventions, structureBimonthlyDictation } from "@/lib/ai";
 import { pseudonymize, isHeightenedConfidentiality } from "@/lib/aiPrivacy";
 import { caseEntities } from "@/lib/caseContext";
+import { lineaGeneroEstudiante, corregirGeneroEstudiante, generoDe } from "@/lib/generoEstudiante";
 import { analizarPeriodoBimensual, leerAdjuntosPendientes, esCasoVS, type Candidato, type Descartado } from "@/lib/bimonthlyEvidence";
 import { PROCESOS_BIMENSUALES, intervencionVacia, aDmy, SIN_REGISTROS, fechasAcompanamientoLegal, type IntervencionBimensual, type Beneficiarios } from "@/lib/bimonthlyModel";
 import { fechasDelAnioLectivo, rangoDelPeriodo, mesInicioDeInstitucion } from "@/lib/bimonthlyContext";
@@ -141,7 +142,7 @@ export async function proponerIntervenciones(
   }
   if (actual.length) bloques.push(actual);
 
-  const encabezado = `EXPEDIENTE: ${caseFile.code} | PERIODO: ${periodo.meses} (${periodo.anioLectivo}), del ${aDmy(a.rango.desde)} al ${aDmy(a.rango.hasta)}. Solo existen las actuaciones de las fuentes listadas.`;
+  const encabezado = `EXPEDIENTE: ${caseFile.code} | PERIODO: ${periodo.meses} (${periodo.anioLectivo}), del ${aDmy(a.rango.desde)} al ${aDmy(a.rango.hasta)}. Solo existen las actuaciones de las fuentes listadas.${student?.gender ? `\n${lineaGeneroEstudiante(student.gender)}` : ""}`;
   const propuestas = [];
   let incompleta = false;
   for (const b of bloques) {
@@ -170,6 +171,10 @@ export async function proponerIntervenciones(
     incorporadas: regenerando ? undefined : incorporadas,
     origen: "ia",
   });
+  // Los avisos fijos concuerdan con el género de la ficha.
+  const genero = generoDe(student?.gender);
+  for (const x of aceptadas) x.avisos = x.avisos.map((t) => corregirGeneroEstudiante(t, genero));
+  for (const x of rechazadas) x.motivo = corregirGeneroEstudiante(x.motivo, genero);
   // Acompañamiento legal: desde el inicio del año lectivo y «En proceso» (directriz de llenado).
   const legal = fechasLegales(institutionId, caseFile, periodo, a.rango);
   for (const x of aceptadas) {
@@ -226,7 +231,7 @@ export async function dictadoAIntervenciones(
   if (!a.rango) return { propuestas: [], error: "Elija el periodo y el año lectivo." };
   const caseFile = db.prepare("SELECT * FROM case_files WHERE id = ?").get(caseId) as CaseFileRow;
   const student = db.prepare("SELECT * FROM students WHERE id = ?").get(caseFile.student_id) as StudentRow | undefined;
-  const res = await structureBimonthlyDictation({ texto: pseudonymize(texto, caseEntities(caseFile, student)), periodo: `${periodo.meses} ${periodo.anioLectivo}` });
+  const res = await structureBimonthlyDictation({ texto: pseudonymize(texto, caseEntities(caseFile, student)), periodo: `${periodo.meses} ${periodo.anioLectivo}`, genero: lineaGeneroEstudiante(student?.gender) });
   if ("error" in res) return { propuestas: [], error: `La IA no respondió (${res.error}). El texto dictado se conserva.` };
   const ids = new Set(PROCESOS_BIMENSUALES.map((p) => p.id));
   const propuestas = leerRespuestaIA(res.text)

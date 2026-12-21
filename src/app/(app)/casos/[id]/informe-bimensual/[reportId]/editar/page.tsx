@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui";
 import type { CaseFileRow, StudentRow, BimonthlyReportRow } from "@/lib/types";
 import { getCaseDocumentDefaults } from "@/lib/caseDocumentDefaults";
 import BimonthlyReportForm from "../../nueva/BimonthlyReportForm";
+import { generoDe } from "@/lib/generoEstudiante";
 import { resumenPeriodosBimensuales } from "@/lib/bimonthlyContext";
 
 export default async function EditarInformeBimensualPage({
@@ -45,6 +46,7 @@ export default async function EditarInformeBimensualPage({
         defaultResponsibleName={defaults?.deceProfessional.fullName || session.user.name || ""}
         defaultAuthorityName={defaults?.authority.fullName || ""}
         report={report}
+        genero={generoDe(student?.gender)}
       />
     </div>
   );
