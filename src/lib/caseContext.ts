@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { lineaGeneroEstudiante } from "./generoEstudiante";
 import { logger } from "./logger";
 import { pseudonymize, isHeightenedConfidentiality, minimalCaseContext, type CaseEntities } from "./aiPrivacy";
 import type { CaseFileRow, StudentRow } from "./types";
@@ -49,12 +50,17 @@ export function buildCaseContext(caseId: string, institutionId: string): string 
   const riskLabel = RISK_TYPE_LABELS[caseFile.risk_type] || caseFile.risk_type;
 
   if (isHeightenedConfidentiality(caseFile.risk_type)) {
-    return minimalCaseContext({
-      code: caseFile.code,
-      riskLabel,
-      status: caseFile.status,
-      priority: caseFile.priority,
-    });
+    return [
+      minimalCaseContext({
+        code: caseFile.code,
+        riskLabel,
+        status: caseFile.status,
+        priority: caseFile.priority,
+      }),
+      lineaGeneroEstudiante(student?.gender),
+    ]
+      .filter(Boolean)
+      .join("\n");
   }
 
   const entities = caseEntities(caseFile, student);
@@ -64,6 +70,8 @@ export function buildCaseContext(caseId: string, institutionId: string): string 
   if (student) {
     const courseFull = studentGradeLabel(student) || [student.course, student.parallel].filter(Boolean).join(" ");
     lines.push(`ESTUDIANTE: ${student.full_name} | Documento: ${student.document_id || "s/n"} | Curso: ${courseFull} | Representante: ${student.representative || "s/n"} (Tel: ${student.rep_phone || "s/n"})`);
+    const genero = lineaGeneroEstudiante(student.gender);
+    if (genero) lines.push(genero);
   }
   lines.push(`EXPEDIENTE: Código ${caseFile.code} | Estado: ${caseFile.status} | Prioridad: ${caseFile.priority} | Eje de acción: ${caseFile.action_axis || "s/n"}`);
   lines.push(`TIPO DE RIESGO / PROBLEMÁTICA: ${RISK_TYPE_LABELS[caseFile.risk_type] || caseFile.risk_type}${caseFile.risk_type_other ? ` (${caseFile.risk_type_other})` : ""}`);

@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { pseudonymize } from "./aiPrivacy";
+import { generoEnTexto, reglaGeneroSistema, corregirGeneroEstudiante, lineaGeneroEstudiante } from "./generoEstudiante";
 import { REPRESENTATIVE_AWARENESS_NOTE } from "./interviewDefaults";
 import { REGLAS_REDACCION_BIMENSUAL } from "./bimonthlyReport";
 import {
@@ -184,9 +185,12 @@ export async function generateWithFallback(opts: {
   // Choke-point de privacidad obligatorio: seudonimizar el prompt y la instrucción del sistema
   // antes de enviarlo a cualquier proveedor externo (Groq o Google).
   const safePrompt = pseudonymize(opts.prompt);
-  const safeSystemInstruction = opts.systemInstruction
-    ? pseudonymize(opts.systemInstruction)
-    : undefined;
+  // Concordancia de género: si el contexto trae el género de la ficha, se exige en la instrucción
+  // de sistema y se corrige la respuesta (el nombre seudonimizado no deja deducirlo).
+  const genero = generoEnTexto(opts.prompt) || generoEnTexto(opts.systemInstruction);
+  const instruccion = [opts.systemInstruction, genero ? reglaGeneroSistema(genero) : ""].filter(Boolean).join("\n\n");
+  const safeSystemInstruction = instruccion ? pseudonymize(instruccion) : undefined;
+  const salida = (raw: string) => corregirGeneroEstudiante(sanitizeAiText(raw), genero);
 
   let lastError: any = null;
 
@@ -230,7 +234,7 @@ export async function generateWithFallback(opts: {
           const rawText = data?.choices?.[0]?.message?.content;
           if (typeof rawText === "string" && rawText.trim()) {
             console.log(`[ai] groq:${model}`);
-            return { text: sanitizeAiText(rawText) };
+            return { text: salida(rawText) };
           }
           lastError = new Error("empty-response");
           continue;
@@ -294,7 +298,7 @@ export async function generateWithFallback(opts: {
         const rawText = response.text;
         if (typeof rawText === "string" && rawText.trim()) {
           console.log(`[ai] gemini:${model}`);
-          return { text: sanitizeAiText(rawText) };
+          return { text: salida(rawText) };
         }
         lastError = new Error("empty-response");
       } catch (err: any) {
@@ -625,12 +629,15 @@ Responde ÚNICAMENTE con el texto final del campo, en español, en texto plano s
 export async function generateCaseExecutiveSummary(opts: {
   caseCode: string;
   studentName: string;
+  /** Género de la ficha (students.gender) para la concordancia. */
+  studentGender?: string | null;
   riskType: string;
   description: string;
   actions: string[];
 }): Promise<{ summary: string } | { error: string }> {
   const context = `Caso: ${opts.caseCode}
 Estudiante: ${opts.studentName}
+${lineaGeneroEstudiante(opts.studentGender)}
 Tipo de riesgo: ${opts.riskType}
 Situación inicial relatada: ${opts.description}
 Acciones registradas en bitácora:
@@ -1619,6 +1626,8 @@ Responde siempre en español, con tono empático, sumamente profesional, estruct
  */
 export async function draftObservationComment(opts: {
   studentName: string;
+  /** Género de la ficha (students.gender) para la concordancia. */
+  studentGender?: string | null;
   course: string;
   riskType: string;
   caseDescription: string;
@@ -1634,6 +1643,7 @@ Estás completando la "FICHA DE OBSERVACIÓN OFICIAL" de un/a estudiante atendid
 
 DATOS DEL EXPEDIENTE INSTITUCIONAL:
 - Estudiante: ${opts.studentName} (${opts.course})
+${lineaGeneroEstudiante(opts.studentGender)}
 - Motivo / Tipo de riesgo psicosocial: ${opts.riskType}
 - Hechos conocidos / Narrativa del caso: ${opts.caseDescription || "Sin descripción previa"}
 ${opts.previousActionsSummary ? `- Acciones previas en el expediente: ${opts.previousActionsSummary}` : ""}
@@ -1670,6 +1680,8 @@ DIRECTRICES TÉCNICAS DE REDACCIÓN DECE:
  */
 export async function draftObservationGlobalAnalysis(opts: {
   studentName: string;
+  /** Género de la ficha (students.gender) para la concordancia. */
+  studentGender?: string | null;
   course: string;
   riskType: string;
   caseDescription: string;
@@ -1691,6 +1703,7 @@ Debes realizar la síntesis técnica oficial de las secciones de ATENCIÓN REQUE
 
 DATOS DEL CASO:
 - Estudiante: ${opts.studentName} (${opts.course})
+${lineaGeneroEstudiante(opts.studentGender)}
 - Tipo de riesgo: ${opts.riskType}
 - Hechos del caso: ${opts.caseDescription || "Sin descripción"}
 
@@ -1746,6 +1759,8 @@ import { CONFLICT_TYPES_CATALOG } from "./corresponsibilityCatalog";
  */
 export async function draftCorresponsibilityDifficulty(opts: {
   studentName: string;
+  /** Género de la ficha (students.gender) para la concordancia. */
+  studentGender?: string | null;
   studentGrade: string;
   conflictType: CorresponsibilityConflictType;
   detectedNotes?: string;
@@ -1770,6 +1785,7 @@ Tu tarea es redactar la sección "Dificultad detectada" de un Acta Oficial de Co
 
 DATOS DEL CASO:
 - Estudiante: ${opts.studentName}
+${lineaGeneroEstudiante(opts.studentGender)}
 - Grado / Curso: ${opts.studentGrade}
 - Categoría de Conflicto: ${catalogInfo.label} (${catalogInfo.shortDescription})
 - Notas o hechos ingresados por el profesional: ${opts.detectedNotes || "No se ingresaron notas adicionales."}
@@ -1801,6 +1817,8 @@ export async function draftCorresponsibilityLegalFramework(opts: {
   conflictType: CorresponsibilityConflictType;
   difficultySummary: string;
   studentName?: string;
+  /** Género de la ficha (students.gender) para la concordancia. */
+  studentGender?: string | null;
 }): Promise<{ text?: string; error?: string }> {
   const catalogInfo = CONFLICT_TYPES_CATALOG[opts.conflictType] || CONFLICT_TYPES_CATALOG.OTRO;
   if (!isAiConfigured()) {
@@ -1814,6 +1832,7 @@ DATOS DEL CONFLICTO:
 - Tipo de conflicto: ${catalogInfo.label}
 - Detalle de la situación: ${opts.difficultySummary || catalogInfo.shortDescription}
 - Estudiante: ${opts.studentName || "el/la estudiante"}
+${lineaGeneroEstudiante(opts.studentGender)}
 
 FUENTES NORMATIVAS OBLIGATORIAS (Debes citar con precisión los artículos correspondientes al caso):
 1. LEY ORGÁNICA DE EDUCACIÓN INTERCULTURAL (LOEI):
@@ -1863,6 +1882,8 @@ Devuelve ÚNICAMENTE el texto de la fundamentación legal, sin preámbulos.`;
  */
 export async function draftCorresponsibilityCommitments(opts: {
   studentName: string;
+  /** Género de la ficha (students.gender) para la concordancia. */
+  studentGender?: string | null;
   conflictType: CorresponsibilityConflictType;
   detectedDifficulty: string;
 }): Promise<{
@@ -1885,6 +1906,7 @@ Tu tarea es generar acuerdos y compromisos claros, específicos, medibles y viab
 
 DATOS:
 - Estudiante: ${opts.studentName}
+${lineaGeneroEstudiante(opts.studentGender)}
 - Tipo de Conflicto: ${catalogInfo.label}
 - Dificultad Detectada: ${opts.detectedDifficulty || catalogInfo.shortDescription}
 
@@ -1930,6 +1952,8 @@ RESPONDE EXCLUSIVAMENTE EN FORMATO JSON VÁLIDO CON ESTA ESTRUCTURA EXACTA:
  */
 export async function draftCourseBoardCaseRecommendations(opts: {
   studentName: string;
+  /** Género de la ficha (students.gender) para la concordancia. */
+  studentGender?: string | null;
   course: string;
   problematic: string;
   actionsTaken: string;
@@ -1948,6 +1972,7 @@ export async function draftCourseBoardCaseRecommendations(opts: {
   const prompt = `Eres un/a profesional del Departamento de Consejería Estudiantil (DECE) del Ministerio de Educación de Ecuador.
 Estás elaborando la sección de "ASESORAMIENTO Y RECOMENDACIONES (A la Junta de Docentes de Grado o Curso)" para el estudiante:
 - Estudiante: ${opts.studentName}
+${lineaGeneroEstudiante(opts.studentGender)}
 - Curso / Paralelo: ${opts.course}
 - Problemática detectada: ${opts.problematic}
 - Acciones ya realizadas por el DECE: ${opts.actionsTaken || "Acompañamiento institucional"}

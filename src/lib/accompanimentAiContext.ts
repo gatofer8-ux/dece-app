@@ -8,6 +8,7 @@
  */
 import { pseudonymize, isHeightenedConfidentiality, minimalCaseContext } from "./aiPrivacy";
 import { caseEntities, RISK_TYPE_LABELS } from "./caseContext";
+import { lineaGeneroEstudiante } from "./generoEstudiante";
 import { studentGradeLabel, isBachilleratoStudent, getBachilleratoSpecialty } from "./studentCourse";
 import type { CaseFileRow, StudentRow } from "./types";
 
@@ -31,7 +32,12 @@ export function buildAccompanimentAiContext(params: {
   const riskLabel = RISK_TYPE_LABELS[caseFile.risk_type] || caseFile.risk_type;
 
   if (isHeightenedConfidentiality(caseFile.risk_type)) {
-    return minimalCaseContext({ code: caseFile.code, riskLabel, status: caseFile.status, priority: caseFile.priority });
+    return [
+      minimalCaseContext({ code: caseFile.code, riskLabel, status: caseFile.status, priority: caseFile.priority }),
+      lineaGeneroEstudiante((student as any)?.gender),
+    ]
+      .filter(Boolean)
+      .join("\n");
   }
 
   let studentDetails = "";
@@ -42,7 +48,8 @@ export function buildAccompanimentAiContext(params: {
     const specialty = isBach ? getBachilleratoSpecialty(st) : "";
     const ageStr = ageFromBirthDate(st.birth_date, today);
     studentDetails = [
-      `DATOS DEL ESTUDIANTE (referirse a él/ella como «el/la estudiante»; no se envían nombres ni datos de identificación):`,
+      `DATOS DEL ESTUDIANTE (no se envían nombres ni datos de identificación; referirse a él o ella como estudiante, sin inventar nombres):`,
+      lineaGeneroEstudiante(st.gender),
       `- Edad: ${ageStr || "s/n"}`,
       `- Nivel Educativo: ${isBach ? "BACHILLERATO" : st.education_level || "Educación General Básica (EGB)"}`,
       `- Pertenece a Bachillerato: ${isBach ? "SÍ (Estudiante de nivel Bachillerato)" : "NO (Educación General Básica - EGB)"}`,

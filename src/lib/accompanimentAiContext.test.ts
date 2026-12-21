@@ -19,6 +19,7 @@ const student = {
   full_name: "Zoila Ficticia Pruebas",
   document_id: "1799999999",
   birth_date: "2012-03-15",
+  gender: "F",
   course: "8vo EGB",
   parallel: "A",
   jornada: "Matutina",
@@ -44,6 +45,7 @@ describe("buildAccompanimentAiContext", () => {
     expect(ctx).toContain("14 años");
     expect(ctx).toContain("[estudiante]");
     expect(ctx).toContain("2026-10-02");
+    expect(ctx).toContain("GÉNERO DEL ESTUDIANTE SEGÚN LA FICHA: FEMENINO");
   });
 
   it("seudonimiza el texto que ya escribió el usuario", () => {

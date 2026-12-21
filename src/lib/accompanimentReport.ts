@@ -203,9 +203,9 @@ export const parsePsychosocialReferral = (raw: string | null | undefined) =>
 
 export const ACCOMPANIMENT_AI_LABELS = {
   family_situation:
-    "Situación familiar del estudiante en el Informe Técnico de Acompañamiento a víctimas de violencia (referirse al estudiante como «el/la estudiante», sin nombres ni datos de identificación; indicar su curso y si pertenece a Bachillerato con su especialidad; detallar con quién vive, configuración y dinámica familiar, factores protectores y de riesgo, redacción clínica y objetiva en 3ra persona, sin juicios de valor)",
+    "Situación familiar del estudiante en el Informe Técnico de Acompañamiento a víctimas de violencia (referirse al estudiante sin nombres ni datos de identificación; indicar su curso y si pertenece a Bachillerato con su especialidad; detallar con quién vive, configuración y dinámica familiar, factores protectores y de riesgo, redacción clínica y objetiva en 3ra persona, sin juicios de valor)",
   academic_performance:
-    "Rendimiento académico del estudiante en el Informe Técnico de Acompañamiento a víctimas de violencia (referirse al estudiante como «el/la estudiante», sin nombres; indicar su nivel educativo, si pertenece a Bachillerato y su especialidad; describir su desempeño escolar, dificultades o cambios observados en aula, si requirió adaptaciones o DAI, sin juicios de valor)",
+    "Rendimiento académico del estudiante en el Informe Técnico de Acompañamiento a víctimas de violencia (referirse al estudiante sin nombres; indicar su nivel educativo, si pertenece a Bachillerato y su especialidad; describir su desempeño escolar, dificultades o cambios observados en aula, si requirió adaptaciones o DAI, sin juicios de valor)",
   accompaniment_actions:
     "Acciones inmediatas de acompañamiento en el Informe Técnico de Acompañamiento a víctimas de violencia (resumen cronológico de acciones ejecutadas por el DECE indicando OBLIGATORIAMENTE LAS FECHAS de cada acción, entrevista a representantes, diálogo docente, seguimiento de aula, derivaciones y talleres; sin apartados de conclusiones del seguimiento institucional)",
 } as const;

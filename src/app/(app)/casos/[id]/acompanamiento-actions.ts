@@ -1,5 +1,6 @@
 "use server";
 
+import { generoDe, corregirGeneroEstudiante } from "@/lib/generoEstudiante";
 import { randomUUID } from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -227,5 +228,6 @@ export async function draftAccompanimentField(
   const safeCurrent = caseFile ? accompanimentTextForAi(currentText || "", caseFile, student) : "";
   const result = await draftText({ fieldLabel: label, context, currentText: safeCurrent });
   if ("error" in result) return { error: result.error };
-  return { text: restorePlaceholders(result.text) };
+  // Los marcadores se cambian por referencias neutras y luego se ajustan al género de la ficha.
+  return { text: corregirGeneroEstudiante(restorePlaceholders(result.text), generoDe(student?.gender)) };
 }
