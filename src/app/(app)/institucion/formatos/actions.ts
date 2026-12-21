@@ -20,6 +20,7 @@ import { db } from "@/lib/db";
 import { validateFichaTemplate } from "@/lib/studentFichaTemplate";
 import { getFichaTemplateName, removeFichaTemplate, saveFichaTemplate, setFichaModel } from "@/lib/studentFichaTemplateStore";
 import { setSeguimientoFormat } from "@/lib/seguimientoInstitucional";
+import { setDerivacionInstitucionalActiva } from "@/lib/derivacionInstitucional";
 import { setInformeCasoActivo } from "@/lib/informeCasoTutor";
 
 export interface FormatState {
@@ -158,4 +159,14 @@ export async function setInformeCasoActivoAction(_prev: FormatState, formData: F
   logAudit({ userId: session.user.id, action: "EDITAR", entityType: "InstitutionDocumentFormat", entityId: institutionId, details: `Informe de caso al docente tutor: ${activo ? "activado" : "desactivado"}`, institutionId });
   revalidatePath(PATH);
   return { error: null, ok: activo ? "Informe de caso al docente tutor activado." : "Informe de caso al docente tutor desactivado." };
+}
+
+export async function setDerivacionInstitucionalAction(_prev: FormatState, formData: FormData): Promise<FormatState> {
+  const session = await requireRole(["ADMIN", "DECE"]);
+  const institutionId = requireInstitutionId(session);
+  const activo = formData.get("activo") === "on";
+  setDerivacionInstitucionalActiva(institutionId, session.user.id, activo);
+  logAudit({ userId: session.user.id, action: "EDITAR", entityType: "InstitutionDocumentFormat", entityId: institutionId, details: `Ficha de derivación institucional: ${activo ? "activada" : "desactivada"}`, institutionId });
+  revalidatePath(PATH);
+  return { error: null, ok: activo ? "Ficha de derivación de la institución activada." : "Se usará la ficha de derivación general." };
 }

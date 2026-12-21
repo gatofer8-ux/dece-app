@@ -11,6 +11,9 @@ import { estimateReferralOverflow, REFERRAL_OVERFLOW_MESSAGE } from "@/lib/refer
 import { destinationGroup, referralFichaNumber } from "@/lib/referral";
 import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 import { usaFormatos18d02 } from "@/lib/formatos18d02";
+import { armarDatosDerivacion, derivacionInstitucionalActiva } from "@/lib/derivacionInstitucional";
+import { membreteDe } from "@/lib/informeCasoTutor";
+import DerivacionInstitucionalHoja from "./DerivacionInstitucionalHoja";
 
 function formatStudentAge(studentAge: string | null | undefined, birthDate: string | null | undefined, refDate?: string | null): string {
   if (studentAge && studentAge.trim()) {
@@ -75,6 +78,42 @@ export default async function ImprimirDerivacionPage({ params }: { params: { id:
     const deceUser = referral.created_by_id
     ? (db.prepare("SELECT * FROM users WHERE id = ?").get(referral.created_by_id) as UserRow | undefined)
     : undefined;
+
+  // Formato propio de la institución (activado en «Formatos de documentos»).
+  if (derivacionInstitucionalActiva(institutionId)) {
+    const datos = armarDatosDerivacion({ referral, caseCode: caseFile.code, student, institution, elaboradoPor: deceUser });
+    return (
+      <div className="max-w-4xl print:max-w-none mx-auto bg-white">
+        <style>{`@media print { @page { size: letter portrait; margin: 1.2cm 1.9cm; } }`}</style>
+        <div className="no-print p-3 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 mb-4 rounded-lg">
+          <div>
+            <Link href={`/casos/${caseFile.id}`} className="text-xs text-slate-600 hover:text-slate-900 font-semibold">
+              ← Volver al caso
+            </Link>
+            <p className="text-xs text-slate-500">Ficha de derivación con el formato de la institución.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link
+              href={`/casos/${caseFile.id}/derivaciones/${referral.id}/editar`}
+              className="text-xs bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-3 py-1.5 rounded-md"
+            >
+              ✏️ Editar
+            </Link>
+            <a
+              href={`/api/casos/${caseFile.id}/derivaciones/${referral.id}/export-word`}
+              className="text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold px-3 py-1.5 rounded-md"
+            >
+              📥 Descargar Word (.docx)
+            </a>
+            <PrintButton hideWordButton={true} className="p-0 bg-transparent border-none" />
+          </div>
+        </div>
+        <div id="printable-content" className="p-6 print:p-0">
+          <DerivacionInstitucionalHoja d={datos} membrete={membreteDe(institution)} />
+        </div>
+      </div>
+    );
+  }
 
   let signatures: Record<string, { tipo: "digital" | "fisica"; firma_data_url?: string; fecha?: string; observacion?: string }> = {};
   if (referral.signatures_json) {
