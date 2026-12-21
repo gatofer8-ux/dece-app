@@ -25,8 +25,11 @@ import {
   type IntervencionBimensual,
   type ProcesoBimensual,
 } from "@/lib/bimonthlyModel";
+import type { Refinado } from "@/lib/bimonthlyProposals";
+import { refinarApartado } from "../bimensual-actions";
 
 type Props = {
+  caseId: string;
   datos: DatosBimensuales;
   rango: { desde: string; hasta: string } | null;
   actualizar: (procesoId: string, id: string, campo: Partial<IntervencionBimensual>) => void;
@@ -215,7 +218,96 @@ export default function FormatoEditable(props: Props) {
   );
 }
 
-function Proceso({ p, rango, actualizar, agregar, quitar, cambiar, editarApartado, agregarInstanciasHabituales }: Props & { p: ProcesoBimensual }) {
+/** «✨ Refinar con IA»: reescribe las filas del apartado en el estilo corto, para aceptar o descartar. */
+function PanelRefinar({ caseId, p, actualizar, onCerrar }: { caseId: string; p: ProcesoBimensual; actualizar: Props["actualizar"]; onCerrar: () => void }) {
+  const [instruccion, setInstruccion] = useState("");
+  const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [res, setRes] = useState<(Refinado & { elegida: boolean })[] | null>(null);
+  const filas = p.intervenciones.filter((i) => i.descripcion.trim() && !(p.id === "proc-1" && esInstancia(i)));
+  const refinar = async () => {
+    setCargando(true);
+    setError(null);
+    try {
+      const r = await refinarApartado(caseId, p.id, filas.map((i) => ({ id: i.id, ejecutor: i.ejecutor, descripcion: i.descripcion })), instruccion.trim() || undefined);
+      setRes(r.refinadas.map((x) => ({ ...x, elegida: !!x.propuesta })));
+      if (r.error) setError(r.error);
+    } catch {
+      setError("La IA no respondió. El texto se conserva como está.");
+    } finally {
+      setCargando(false);
+    }
+  };
+  const aplicar = () => {
+    for (const x of res || []) if (x.elegida && x.propuesta) actualizar(p.id, x.id, { descripcion: x.propuesta });
+    onCerrar();
+  };
+  return (
+    <tr className="print:hidden">
+      <td colSpan={5} className="border border-black bg-violet-50/60 p-2 text-xs space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <b className="text-violet-800">✨ Refinar con IA · {p.nombre}</b>
+          <span className="text-[11px] text-slate-600">Estilo corto del ejemplo de llenado; no añade datos. Revise antes de aplicar.</span>
+        </div>
+        {filas.length === 0 ? (
+          <p className="text-slate-600">Este apartado no tiene texto que refinar.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2 items-center">
+            <input
+              value={instruccion}
+              onChange={(e) => setInstruccion(e.target.value)}
+              placeholder="Qué mejorar (opcional): p. ej. «más breve», «empezar por quien refiere»"
+              className="input text-xs flex-1 min-w-[14rem]"
+            />
+            <button type="button" onClick={refinar} disabled={cargando} className="text-xs rounded px-2.5 py-1 font-medium border border-violet-300 bg-white text-violet-700 hover:bg-violet-100 disabled:opacity-60">
+              {cargando ? "Refinando…" : res ? "Volver a refinar" : "Refinar"}
+            </button>
+          </div>
+        )}
+        {error && <p className="text-red-700">{error}</p>}
+        {res && (
+          <ul className="space-y-1">
+            {res.map((x) => (
+              <li key={x.id} className="rounded border border-violet-200 bg-white p-1.5">
+                <p className="text-slate-500 line-through decoration-slate-300">{x.original}</p>
+                {x.propuesta ? (
+                  <label className="flex items-start gap-1.5">
+                    <input type="checkbox" checked={x.elegida} onChange={(e) => setRes((r) => r!.map((y) => (y.id === x.id ? { ...y, elegida: e.target.checked } : y)))} className="mt-0.5" />
+                    <span className="text-slate-900">{x.propuesta}</span>
+                  </label>
+                ) : (
+                  <p className="text-[11px] text-amber-700">Se conserva: {x.motivo}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex gap-2">
+          {res && res.some((x) => x.propuesta) && (
+            <button type="button" onClick={aplicar} className="btn-primary text-xs px-2.5 py-1">
+              Aplicar seleccionadas
+            </button>
+          )}
+          <button type="button" onClick={onCerrar} className="btn-secondary text-xs px-2.5 py-1">
+            {res ? "Descartar" : "Cerrar"}
+          </button>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function Proceso(props: Props & { p: ProcesoBimensual }) {
+  const [refinando, setRefinando] = useState(false);
+  return (
+    <>
+      <ProcesoFilas {...props} onRefinar={() => setRefinando((v) => !v)} />
+      {refinando && <PanelRefinar caseId={props.caseId} p={props.p} actualizar={props.actualizar} onCerrar={() => setRefinando(false)} />}
+    </>
+  );
+}
+
+function ProcesoFilas({ p, rango, actualizar, agregar, quitar, cambiar, editarApartado, agregarInstanciasHabituales, onRefinar }: Props & { p: ProcesoBimensual; onRefinar: () => void }) {
   const validas = p.intervenciones;
   const instancias = p.id === "proc-1" ? validas.filter(esInstancia) : [];
   const resto = p.id === "proc-1" ? validas.filter((i) => !esInstancia(i)) : validas;
@@ -232,6 +324,11 @@ function Proceso({ p, rango, actualizar, agregar, quitar, cambiar, editarApartad
         {p.id === "proc-1" && (
           <button type="button" onClick={agregarInstanciasHabituales} className="text-sky-700 underline" title={INSTANCIAS_LEGALES_HABITUALES.join(", ")}>
             + Instancias habituales
+          </button>
+        )}
+        {p.intervenciones.some((i) => i.descripcion.trim() && !(p.id === "proc-1" && esInstancia(i))) && (
+          <button type="button" onClick={onRefinar} className="text-violet-700 underline" title="Reescribe el texto de este apartado en el estilo corto del ejemplo">
+            ✨ Refinar con IA
           </button>
         )}
       </div>
