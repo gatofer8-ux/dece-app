@@ -9,6 +9,7 @@ import { currentSchoolYearText } from "@/lib/schoolYearText";
 import { previewNextReportNumber } from "@/lib/reportNumbering";
 import BimonthlyReportForm from "./BimonthlyReportForm";
 import { resumenPeriodosBimensuales, periodoSugerido } from "@/lib/bimonthlyContext";
+import { declaracionesDelInformeAnterior, serializarDatosBimensuales } from "@/lib/bimonthlyModel";
 import { esCasoVS } from "@/lib/bimonthlyEvidence";
 
 export default async function NuevoInformeBimensualPage({ params }: { params: { id: string } }) {
@@ -49,6 +50,11 @@ export default async function NuevoInformeBimensualPage({ params }: { params: { 
   // Registros del caso por bimestre: el periodo por defecto es el último con registros.
   const resumen = resumenPeriodosBimensuales(caseFile.id, institutionId, schoolYearText);
   const periodoPorDefecto = periodoSugerido(resumen, new Date().toISOString());
+  // Las declaraciones de que no hay acompañamiento del informe anterior se mantienen, con su fecha.
+  const anterior = db
+    .prepare("SELECT processes_data FROM bimonthly_reports WHERE case_file_id = ? AND institution_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1")
+    .get(caseFile.id, institutionId) as { processes_data: string | null } | undefined;
+  const arrastre = declaracionesDelInformeAnterior(anterior?.processes_data);
 
   return (
     <div className="space-y-6">
@@ -67,6 +73,7 @@ export default async function NuevoInformeBimensualPage({ params }: { params: { 
         defaultPeriod={periodoPorDefecto}
         defaultReportNumber={preview.reportNumber}
         defaultResponsibleName={defaults?.deceProfessional.fullName || session.user.name || ""}
+        arrastre={arrastre ? { datos: serializarDatosBimensuales(arrastre.datos), total: arrastre.total } : undefined}
       />
     </div>
   );

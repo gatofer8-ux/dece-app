@@ -20,10 +20,12 @@ import {
   claveDuplicado,
   fuentesIncorporadas,
   intervencionVacia,
+  INSTANCIAS_LEGALES_HABITUALES,
   leerDatosBimensuales,
   nuevoId,
   serializarDatosBimensuales,
   textoBeneficiarios,
+  filasDeProceso,
   validarIntervencion,
   PROCESO_CURSO,
   AVISO_NO_EXCLUSIVA,
@@ -34,7 +36,7 @@ import {
 } from "@/lib/bimonthlyModel";
 import { intervencionDesdeFuente, avisoPropuestasSinIncorporar, type PropuestaValidada, type Rechazo } from "@/lib/bimonthlyProposals";
 import { REGLAS_REDACCION_BIMENSUAL } from "@/lib/bimonthlyReport";
-import { analizarBimestre, proponerIntervenciones, dictadoAIntervenciones, leerDocumentosPendientes, type AnalisisVista, type CandidatoVista, type PeriodoElegido } from "../bimensual-actions";
+import { analizarBimestre, proponerIntervenciones, fechasDelAcompanamientoLegal, dictadoAIntervenciones, leerDocumentosPendientes, type AnalisisVista, type CandidatoVista, type PeriodoElegido } from "../bimensual-actions";
 
 type Propuesta = PropuestaValidada & { fueraDePeriodo?: boolean; elegida: boolean };
 
@@ -68,6 +70,14 @@ export default function MatrizIntervenciones({
   const [fuentesAbiertas, setFuentesAbiertas] = useState<string | null>(null);
   const [verOmitidas, setVerOmitidas] = useState(false);
   const [cronologica, setCronologica] = useState(false);
+  // Por defecto, la matriz se ve con la forma del formato oficial; al pulsar una fila se edita su apartado.
+  const [vistaFormato, setVistaFormato] = useState(true);
+  const editarApartado = (procesoId: string) => {
+    setVistaFormato(false);
+    setCronologica(false);
+    setAbiertos((s) => new Set(s).add(procesoId));
+    setTimeout(() => document.getElementById(`apartado-${procesoId}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  };
   const [dictados, setDictados] = useState<Record<string, string>>({});
   const [instrucciones, setInstrucciones] = useState<Record<string, string>>({});
   const [borradorPrevio, setBorradorPrevio] = useState<string | null>(null);
@@ -256,6 +266,29 @@ export default function MatrizIntervenciones({
     }));
   const agregar = (procesoId: string, i: IntervencionBimensual = intervencionVacia()) =>
     cambiar((d) => ({ ...d, procesos: d.procesos.map((p) => (p.id === procesoId ? { ...p, intervenciones: [...p.intervenciones, i] } : p)) }));
+  /** Agrega las instancias legales habituales que falten, desde el inicio del año lectivo y «En proceso». */
+  const agregarInstanciasHabituales = async () => {
+    setError(null);
+    const r = await fechasDelAcompanamientoLegal(caseId, leerPeriodo());
+    if (r.error) {
+      setError(r.error);
+      return;
+    }
+    const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const legal = datos.procesos.find((p) => p.id === "proc-1");
+    const ya = new Set((legal?.intervenciones || []).map((i) => norm(i.ejecutor)));
+    const nuevas = INSTANCIAS_LEGALES_HABITUALES.filter((x) => !ya.has(norm(x))).map((ejecutor) =>
+      intervencionVacia({ ejecutor, inicio: r.inicio || "", fin: r.fin, estado: "EN_PROCESO", beneficiarios: { estudiantes: 1 } })
+    );
+    if (nuevas.length === 0) {
+      setInfo("Las instancias habituales ya constan en «Acompañamiento legal».");
+      return;
+    }
+    cambiar((d) => ({ ...d, procesos: d.procesos.map((p) => (p.id === "proc-1" ? { ...p, intervenciones: [...p.intervenciones, ...nuevas] } : p)) }));
+    setInfo(
+      `Se agregaron ${nuevas.length} instancia(s) al «Acompañamiento legal»${r.inicio ? ` desde el ${r.inicio}` : ""}, «${r.fin}». Quite las que no acompañan este caso.${r.inicio ? "" : " No hay fecha de inicio del año lectivo registrada en Mi institución › Años lectivos: escríbala en cada instancia."}`
+    );
+  };
   const quitar = (procesoId: string, id: string) =>
     cambiar((d) => ({ ...d, procesos: d.procesos.map((p) => (p.id === procesoId ? { ...p, intervenciones: p.intervenciones.filter((i) => i.id !== id) } : p)) }));
   const mover = (procesoId: string, id: string, delta: number) =>
@@ -369,8 +402,27 @@ export default function MatrizIntervenciones({
         <button type="button" onClick={() => setVerOmitidas((v) => !v)} className="btn-secondary text-xs px-2.5 py-1.5">
           📋 Revisar documentación omitida ({cobertura.omitidos.length})
         </button>
-        <button type="button" onClick={() => setCronologica((v) => !v)} className="btn-secondary text-xs px-2.5 py-1.5">
-          {cronologica ? "Ver por apartados" : "🗓 Vista cronológica"}
+        <button
+          type="button"
+          onClick={() => { setVistaFormato(true); setCronologica(false); }}
+          className={`text-xs px-2.5 py-1.5 ${vistaFormato ? "btn-primary" : "btn-secondary"}`}
+          title="Muestra la matriz tal como saldrá en el formato impreso"
+        >
+          📄 Vista del formato
+        </button>
+        <button
+          type="button"
+          onClick={() => { setVistaFormato(false); setCronologica(false); }}
+          className={`text-xs px-2.5 py-1.5 ${!vistaFormato && !cronologica ? "btn-primary" : "btn-secondary"}`}
+        >
+          ✏️ Editar por apartados
+        </button>
+        <button
+          type="button"
+          onClick={() => { setVistaFormato(false); setCronologica(true); }}
+          className={`text-xs px-2.5 py-1.5 ${!vistaFormato && cronologica ? "btn-primary" : "btn-secondary"}`}
+        >
+          🗓 Vista cronológica
         </button>
         <button type="button" onClick={deshacer} className="btn-secondary text-xs px-2.5 py-1.5" title="Deshace el último cambio de la matriz">
           ↶ Deshacer
@@ -520,7 +572,62 @@ export default function MatrizIntervenciones({
         </div>
       )}
 
-      {cronologica ? (
+      {vistaFormato ? (
+        <div className="space-y-1">
+          <p className="text-[11px] text-slate-500">
+            Así saldrá la matriz en el informe. Pulse una fila para completarla o corregirla en su apartado.
+          </p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse border border-black">
+              <thead>
+                <tr className="bg-[#d9d9d9] text-center align-middle">
+                  <th className="p-1.5 border border-black w-[18%]">PROCESO IMPLEMENTADO</th>
+                  <th className="p-1.5 border border-black w-[34%]">
+                    ¿QUIÉNES EJECUTARÁN? <span className="font-normal">(institución que brindará el servicio)</span>
+                  </th>
+                  <th className="p-1.5 border border-black w-[16%]">
+                    PERSONAS QUE RECIBIRÁN EL ACOMPAÑAMIENTO <span className="font-normal">(N.° de personas que recibirán el servicio)</span>
+                  </th>
+                  <th className="p-1.5 border border-black w-[16%]">
+                    FECHA DE INICIO DEL ACOMPAÑAMIENTO <span className="font-normal">(fecha de inicio del servicio)</span>
+                  </th>
+                  <th className="p-1.5 border border-black w-[16%]">
+                    FECHA DE FINALIZACIÓN DEL ACOMPAÑAMIENTO <span className="font-normal">(fecha de finalización del servicio)</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {datos.procesos.map((p) => {
+                  const filas = filasDeProceso(p, { marcarVacios: true });
+                  const pendientes = p.intervenciones.filter((i) => !i.revisada).length;
+                  return filas.map((f, n) => {
+                    const falta = f.texto.startsWith("[COMPLETAR]");
+                    return (
+                      <tr
+                        key={`${p.id}-${n}`}
+                        onClick={() => editarApartado(p.id)}
+                        className={`cursor-pointer align-top hover:bg-sky-50 ${falta ? "bg-red-50" : ""}`}
+                        title="Pulse para editar este apartado"
+                      >
+                        {n === 0 && (
+                          <td rowSpan={filas.length} className="p-1.5 border border-black align-middle font-medium bg-white">
+                            {p.nombre}
+                            {pendientes > 0 && <span className="block mt-1 rounded bg-amber-100 text-amber-800 px-1 text-[10px] font-normal">{pendientes} por revisar</span>}
+                          </td>
+                        )}
+                        <td className={`p-1.5 border border-black whitespace-pre-line ${falta ? "text-red-700" : ""}`}>{f.texto || "—"}</td>
+                        <td className="p-1.5 border border-black text-center align-middle">{f.personas || "—"}</td>
+                        <td className="p-1.5 border border-black text-center align-middle">{f.inicio || "—"}</td>
+                        <td className="p-1.5 border border-black text-center align-middle">{f.fin || "—"}</td>
+                      </tr>
+                    );
+                  });
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : cronologica ? (
         <div className="overflow-x-auto rounded-lg border border-slate-200">
           <table className="w-full text-xs">
             <thead className="bg-slate-100 text-left">
@@ -563,7 +670,7 @@ export default function MatrizIntervenciones({
           const pendientes = p.intervenciones.filter((i) => !i.revisada).length;
           const def = PROCESOS_BIMENSUALES.find((d) => d.id === p.id);
           return (
-            <section key={p.id} className="rounded-lg border border-slate-200 bg-white">
+            <section key={p.id} id={`apartado-${p.id}`} className="rounded-lg border border-slate-200 bg-white scroll-mt-4">
               <header className="flex flex-wrap items-center gap-2 px-3 py-2 bg-slate-50 rounded-t-lg">
                 <button
                   type="button"
@@ -600,6 +707,11 @@ export default function MatrizIntervenciones({
                       <p><b>Describir:</b> {DIRECTRICES_LLENADO[p.id].describir}</p>
                       <p><b>Fechas:</b> {DIRECTRICES_LLENADO[p.id].fechas}</p>
                     </div>
+                  )}
+                  {p.id === "proc-1" && (
+                    <button type="button" onClick={agregarInstanciasHabituales} className="btn-secondary text-xs">
+                      + Instancias habituales ({INSTANCIAS_LEGALES_HABITUALES.join(", ")})
+                    </button>
                   )}
                   <div className="flex flex-wrap gap-2 items-center">
                     <input

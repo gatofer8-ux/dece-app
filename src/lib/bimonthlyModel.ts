@@ -47,7 +47,7 @@ const FECHAS_REPRESENTANTE =
 export const DIRECTRICES_LLENADO: Record<string, DirectrizLlenado> = {
   "proc-1": {
     actores: "Fiscalía, Junta Cantonal de Protección de Derechos, Junta Distrital de Resolución de Conflictos u otras instancias judiciales.",
-    describir: "El acompañamiento y seguimiento que brinda cada instancia en el periodo.",
+    describir: "Las instancias que acompañan el proceso (una intervención por instancia). En el informe se listan con viñetas bajo «Se brinda el acompañamiento y seguimiento continuo desde las siguientes instancias:».",
     fechas:
       "Inicio: la fecha en que inicia el proceso o la de inicio del año lectivo. Fin: «En proceso»; en el último bimestre del año lectivo (mayo-junio en Sierra-Amazonía, enero-febrero en Costa-Galápagos), la fecha de fin del año lectivo.",
   },
@@ -89,10 +89,11 @@ export const EJEMPLOS_REDACCION_BIMENSUAL: { proceso: string; ejecutor: string; 
   { proceso: "proc-2", ejecutor: "Representante legal", descripcion: "La madre refiere al DECE institucional que su hija no asiste a terapia psicológica." },
   { proceso: "proc-2", ejecutor: "Representante legal", descripcion: "No se cuenta con consentimiento informado por parte de los representantes legales." },
   { proceso: "proc-3", ejecutor: "Centro de Salud N.º X", descripcion: "El representante legal refiere que recibe psicoterapia familiar una vez al mes." },
-  { proceso: "proc-3", ejecutor: "Representante legal", descripcion: "La representante legal refiere que no asiste a terapia psicológica." },
+  { proceso: "proc-3", ejecutor: "Representante legal", descripcion: "Representante legal refiere que no asiste a terapia psicológica, y que actualmente no considera necesitar dicha intervención." },
   { proceso: "proc-4", ejecutor: "DECE (Atención psicosocial)", descripcion: "Círculo restaurativo con el curso de la estudiante (grado y paralelo)." },
   { proceso: "proc-5", ejecutor: "Centro de Salud N.º X", descripcion: "La estudiante refiere que asiste a controles médicos en el centro de salud." },
-  { proceso: "proc-5", ejecutor: "Estudiante", descripcion: "La estudiante refiere que no recibe acompañamiento médico." },
+  { proceso: "proc-5", ejecutor: "Representante legal", descripcion: "Madre refiere que su hija no recibe/no requiere acompañamiento médico." },
+  { proceso: "proc-6", ejecutor: "Representante legal", descripcion: "Representante legal refiere que no recibe/no requiere acompañamiento médico." },
   { proceso: "proc-7", ejecutor: "DECE", descripcion: "Participación en la junta de curso en la que se socializa el acompañamiento psicosocial realizado con la estudiante." },
   { proceso: "proc-7", ejecutor: "Docente", descripcion: "El docente refiere no encontrar novedades en el ámbito académico de la estudiante." },
   { proceso: "proc-7", ejecutor: "Vicerrector/a", descripcion: "Refiere no encontrar novedades en el ámbito académico de la estudiante." },
@@ -154,6 +155,34 @@ export const PROCESO_CURSO = "proc-4";
  * estudiante (1), como en el ejemplo de llenado, salvo que el servicio no se reciba.
  */
 export const PROCESOS_VICTIMA = ["proc-1", "proc-2", "proc-5", "proc-7"];
+
+/** Instancias que usualmente acompañan el proceso legal (directriz del apartado «Acompañamiento legal»). */
+export const INSTANCIAS_LEGALES_HABITUALES = [
+  "Fiscalía",
+  "Junta Cantonal de Protección de Derechos",
+  "Junta Distrital de Resolución de Conflictos",
+  "Otras instancias judiciales",
+];
+
+/**
+ * Fechas del «Acompañamiento legal»: inicio = inicio del año lectivo (o la fecha de detección del
+ * caso, si es posterior); fin = «En proceso», salvo en el último bimestre del año lectivo, que lleva
+ * la fecha de fin del año lectivo. Devuelve null en lo que no se puede determinar.
+ */
+export function fechasAcompanamientoLegal(o: {
+  inicioAnio?: string | null;
+  finAnio?: string | null;
+  deteccion?: string | null;
+  rango: { desde: string; hasta: string };
+}): { inicio: string | null; fin: string } {
+  const ini = aIso(o.inicioAnio || "");
+  const det = aIso(o.deteccion || "");
+  const inicioIso = ini && det && det > ini && det <= o.rango.hasta ? det : ini;
+  const finIso = aIso(o.finAnio || "");
+  // Último bimestre: el año lectivo termina dentro del periodo o hasta 45 días después.
+  const ultimo = !!finIso && finIso >= o.rango.desde && Date.parse(finIso) - Date.parse(o.rango.hasta) <= 45 * 86400000;
+  return { inicio: inicioIso ? aDmy(inicioIso) : null, fin: ultimo && finIso ? aDmy(finIso) : "En proceso" };
+}
 
 /** Apartado de las acciones preventivas institucionales (no exclusivas del curso). */
 export const PROCESO_PREVENCION = "proc-8";
@@ -460,15 +489,79 @@ export function filasDeProceso(p: ProcesoBimensual, opciones: { marcarVacios?: b
     const texto = p.estado ? ESTADOS_INTERVENCION[p.estado] + (p.nota ? `\n${p.nota}` : "") : p.nota || (opciones.marcarVacios ? APARTADO_POR_COMPLETAR : "");
     return [{ proceso: p.nombre, texto, personas: "", inicio: "", fin: "" }];
   }
-  // Acompañamiento legal con instancias externas: se abre con la frase del ejemplo de llenado.
-  const conIntro = p.id === "proc-1" && validas.some((i) => i.ejecutor.trim() && !/^dece\b/i.test(i.ejecutor.trim()));
-  return validas.map((i, n) => ({
+  // Acompañamiento legal: una sola fila, como en el formato: la frase del ejemplo de llenado y una
+  // viñeta por instancia; la estudiante (1); desde el inicio más antiguo; «En proceso» si alguna sigue.
+  if (p.id === "proc-1") {
+    const esInstancia = (i: IntervencionBimensual) => !sinServicio(i.estado) && !!i.ejecutor.trim() && !/^dece\b/i.test(i.ejecutor.trim());
+    const conServicio = validas.filter(esInstancia);
+    if (conServicio.length > 0) {
+      const instancias = conServicio.map((i) => i.ejecutor.trim()).filter((x, n, a) => a.findIndex((y) => sinTildes(y).toLowerCase() === sinTildes(x).toLowerCase()) === n);
+      const inicios = conServicio.map((i) => aIso(i.inicio)).filter((x): x is string => !!x).sort();
+      const enProceso = conServicio.some((i) => !aIso(i.fin));
+      const fines = conServicio.map((i) => aIso(i.fin)).filter((x): x is string => !!x).sort();
+      const personas = personasDe(p.id, conServicio.find((i) => Object.keys(i.beneficiarios).length > 0)?.beneficiarios || {}) || "1";
+      const unica: FilaExportacion = {
+        proceso: p.nombre,
+        texto: [INTRO_ACOMPANAMIENTO_LEGAL, ...instancias.map((x) => `• ${x}`)].join("\n"),
+        personas,
+        inicio: inicios[0] ? aDmy(inicios[0]) : "",
+        fin: enProceso ? "En proceso" : fines.length ? aDmy(fines[fines.length - 1]) : "En proceso",
+      };
+      // Lo que hace el propio DECE (oficios, coordinación) o lo no recibido sigue en filas aparte.
+      return [unica, ...validas.filter((i) => !esInstancia(i)).map((i) => filaDe(p, i))];
+    }
+  }
+  return validas.map((i) => filaDe(p, i));
+}
+
+/** En los apartados de la víctima, la estudiante sola se escribe «1», como en el formato. */
+function personasDe(procesoId: string, b: Beneficiarios): string {
+  const claves = Object.keys(b).filter((k) => (b as Record<string, number>)[k] > 0);
+  if (PROCESOS_VICTIMA.includes(procesoId) && claves.length === 1 && b.estudiantes === 1) return "1";
+  return textoBeneficiarios(b);
+}
+
+function filaDe(p: ProcesoBimensual, i: IntervencionBimensual): FilaExportacion {
+  // Declaración de que no hay acompañamiento: solo lo referido, con la fecha en que se refirió
+  // (inicio = fin). «No aplica» → personas «NO APLICA»; servicio no recibido → 1 (quien lo refiere).
+  if (sinServicio(i.estado) && i.descripcion.trim()) {
+    const fecha = i.inicio || i.fin;
+    return {
+      proceso: p.nombre,
+      texto: i.descripcion.trim(),
+      personas: i.estado === "NO_APLICA" ? NO_APLICA : "1",
+      inicio: fecha,
+      fin: aIso(i.fin) ? i.fin : fecha,
+    };
+  }
+  return {
     proceso: p.nombre,
-    texto: (conIntro && n === 0 ? `${INTRO_ACOMPANAMIENTO_LEGAL}\n` : "") + textoIntervencion(i),
-    personas: sinServicio(i.estado) ? NO_APLICA : textoBeneficiarios(i.beneficiarios),
+    texto: textoIntervencion(i),
+    personas: sinServicio(i.estado) ? NO_APLICA : personasDe(p.id, i.beneficiarios),
     inicio: i.inicio,
     fin: i.fin || (i.estado === "EN_PROCESO" ? "En proceso" : ""),
-  }));
+  };
+}
+
+/**
+ * Informe nuevo del mismo caso: se traen del informe anterior las declaraciones de que no hay
+ * acompañamiento (no aplica / servicio no recibido) con la fecha en que se refirieron, para que
+ * consten en los informes siguientes mientras no cambie la situación. Null si no hay ninguna.
+ */
+export function declaracionesDelInformeAnterior(processesData: string | null | undefined): { datos: DatosBimensuales; total: number } | null {
+  if (!processesData) return null;
+  const previo = leerDatosBimensuales(processesData);
+  const d = datosVacios();
+  let total = 0;
+  for (const p of d.procesos) {
+    const origen = previo.procesos.find((x) => x.id === p.id);
+    for (const i of origen?.intervenciones || []) {
+      if (!sinServicio(i.estado) || !i.descripcion.trim()) continue;
+      p.intervenciones.push({ ...i, id: nuevoId(), origen: "anterior", fin: aIso(i.fin) ? i.fin : i.inicio, revisada: true });
+      total++;
+    }
+  }
+  return total > 0 ? { datos: d, total } : null;
 }
 
 /** Compatibilidad: procesos en el formato antiguo (un texto por proceso) para consumidores previos. */
@@ -514,9 +607,12 @@ export function validarIntervencion(i: IntervencionBimensual, rango: { desde: st
     // se aceptan solo si tienen una actuación documentada en el periodo (fuente con fecha del periodo).
     const fuenteEnPeriodo = i.fuentes.some((f) => f.fecha >= rango.desde && f.fecha <= rango.hasta);
     if (ini && ini > rango.hasta) avisos.push("La fecha de inicio es posterior al periodo del informe.");
-    if (ini && ini < rango.desde && !fuenteEnPeriodo && i.origen !== "manual" && i.origen !== "anterior")
+    // El acompañamiento legal se registra desde el inicio del año lectivo (directriz): no se avisa.
+    if (procesoId === "proc-1") {
+      /* sin aviso */
+    } else if (ini && ini < rango.desde && !fuenteEnPeriodo && i.origen !== "manual" && i.origen !== "anterior")
       avisos.push("Inició antes del periodo y no tiene una actuación documentada en el bimestre.");
-    if (ini && ini < rango.desde && (i.origen === "manual" || i.origen === "dictado") && !fuenteEnPeriodo)
+    if (procesoId !== "proc-1" && ini && ini < rango.desde && (i.origen === "manual" || i.origen === "dictado") && !fuenteEnPeriodo)
       avisos.push("Inició antes del periodo: confirme que hubo actuación durante el bimestre.");
   }
   if (i.tipoHecho === "planificado" && (i.estado === "ATENCION_CONFIRMADA" || i.estado === "FINALIZADO"))
@@ -534,7 +630,7 @@ export function claveDuplicado(procesoId: string, i: IntervencionBimensual): str
   const refs = i.fuentes.map((f) => f.ref).sort().join(",");
   // Llenado por actores: una misma fuente puede dar una intervención por actor en el mismo apartado.
   if (refs) return `${procesoId}|${refs}|${actorClave(i.ejecutor)}`;
-  return `${procesoId}|${aIso(i.inicio) || ""}|${i.descripcion.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 120)}`;
+  return `${procesoId}|${aIso(i.inicio) || ""}|${actorClave(i.ejecutor)}|${i.descripcion.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 120)}`;
 }
 
 /** Fuentes ya incorporadas al informe (para no proponerlas otra vez). */

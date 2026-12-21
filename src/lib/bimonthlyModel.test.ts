@@ -383,9 +383,18 @@ describe("llenado por actores de la comunidad educativa", () => {
       { ...intervencionVacia(), ejecutor: "Fiscalía", descripcion: "Se mantiene la investigación previa.", inicio: "01/09/2026", fin: "En proceso" },
       { ...intervencionVacia(), ejecutor: "Junta Cantonal de Protección de Derechos", descripcion: "Se mantienen las medidas de protección.", inicio: "01/09/2026", fin: "En proceso" },
     ];
+    d.procesos[0].intervenciones.push({ ...intervencionVacia(), ejecutor: "DECE", descripcion: "Se envió oficio a la Fiscalía.", inicio: "15/09/2026" });
     const filas = filasDeProceso(d.procesos[0]);
-    expect(filas[0].texto.startsWith(`${INTRO_ACOMPANAMIENTO_LEGAL}\n• Fiscalía`)).toBe(true);
-    expect(filas[1].texto.startsWith("• Junta Cantonal")).toBe(true);
+    // Como el formato: una fila con la frase, una viñeta por instancia, 1, inicio y «En proceso».
+    expect(filas[0]).toMatchObject({
+      texto: `${INTRO_ACOMPANAMIENTO_LEGAL}\n• Fiscalía\n• Junta Cantonal de Protección de Derechos`,
+      personas: "1",
+      inicio: "01/09/2026",
+      fin: "En proceso",
+    });
+    // Lo que hace el propio DECE queda en su fila.
+    expect(filas).toHaveLength(2);
+    expect(filas[1].texto).toMatch(/^• DECE\nSe envió oficio/);
     d.procesos[0].intervenciones = [{ ...intervencionVacia(), ejecutor: "DECE", descripcion: "Se envió oficio a la Fiscalía." }];
     expect(filasDeProceso(d.procesos[0])[0].texto).not.toContain(INTRO_ACOMPANAMIENTO_LEGAL);
   });
@@ -459,5 +468,45 @@ describe("la IA olvida el taller del curso en la temática agrupada", () => {
     expect(i.beneficiarios).toEqual({ estudiantes: 113 });
     expect([i.inicio, i.fin]).toEqual(["08/09/2026", "15/09/2026"]);
     expect(aceptadas[0].avisos.join(" ")).toMatch(/misma temática/);
+  });
+});
+
+describe("fechas del acompañamiento legal", () => {
+  it("inicio del año lectivo (o detección posterior) y «En proceso»; fin del año lectivo en el último bimestre", async () => {
+    const { fechasAcompanamientoLegal } = await import("./bimonthlyModel");
+    const sep = { desde: "2026-09-01", hasta: "2026-10-31" };
+    expect(fechasAcompanamientoLegal({ inicioAnio: "2026-09-08", finAnio: "2027-06-30", rango: sep })).toEqual({ inicio: "08/09/2026", fin: "En proceso" });
+    expect(fechasAcompanamientoLegal({ inicioAnio: "2026-09-08", finAnio: "2027-06-30", deteccion: "2026-10-05", rango: sep })).toEqual({ inicio: "05/10/2026", fin: "En proceso" });
+    expect(fechasAcompanamientoLegal({ inicioAnio: "2026-09-08", finAnio: "2027-06-30", deteccion: "2025-03-01", rango: sep }).inicio).toBe("08/09/2026");
+    const ultimo = { desde: "2027-05-01", hasta: "2027-06-30" };
+    expect(fechasAcompanamientoLegal({ inicioAnio: "2026-09-08", finAnio: "2027-06-30", rango: ultimo }).fin).toBe("30/06/2027");
+    expect(fechasAcompanamientoLegal({ rango: sep })).toEqual({ inicio: null, fin: "En proceso" });
+  });
+});
+
+// Declaraciones de que no hay acompañamiento (datos ficticios).
+describe("declaraciones de que no hay acompañamiento", () => {
+  it("solo lo referido, con la fecha en que se refirió; «NO APLICA» o 1 según el estado", async () => {
+    const { declaracionesDelInformeAnterior } = await import("./bimonthlyModel");
+    const d = datosVacios();
+    d.procesos[2].intervenciones = [
+      { ...intervencionVacia(), ejecutor: "Representante legal", estado: "SERVICIO_NO_RECIBIDO", inicio: "23/10/2026", descripcion: "Representante legal refiere que no asiste a terapia psicológica." },
+    ];
+    d.procesos[4].intervenciones = [
+      { ...intervencionVacia(), ejecutor: "Representante legal", estado: "NO_APLICA", inicio: "23/10/2026", descripcion: "Madre refiere que su hija no recibe/no requiere acompañamiento médico." },
+    ];
+    expect(filasDeProceso(d.procesos[2])[0]).toMatchObject({ texto: "Representante legal refiere que no asiste a terapia psicológica.", personas: "1", inicio: "23/10/2026", fin: "23/10/2026" });
+    expect(filasDeProceso(d.procesos[4])[0]).toMatchObject({ texto: "Madre refiere que su hija no recibe/no requiere acompañamiento médico.", personas: "NO APLICA", inicio: "23/10/2026", fin: "23/10/2026" });
+
+    // El informe siguiente las trae con la misma fecha; lo demás no se arrastra.
+    d.procesos[6].intervenciones = [{ ...intervencionVacia(), ejecutor: "Docente tutor/a", estado: "ATENCION_CONFIRMADA", inicio: "20/10/2026", descripcion: "Refiere que cumple tareas." }];
+    const sig = declaracionesDelInformeAnterior(JSON.stringify(d))!;
+    expect(sig.total).toBe(2);
+    expect(sig.datos.procesos[6].intervenciones).toHaveLength(0);
+    const traida = sig.datos.procesos[4].intervenciones[0];
+    expect([traida.origen, traida.inicio, traida.fin, traida.estado]).toEqual(["anterior", "23/10/2026", "23/10/2026", "NO_APLICA"]);
+    // Y del siguiente al otro, la misma fecha.
+    expect(declaracionesDelInformeAnterior(JSON.stringify(sig.datos))!.datos.procesos[2].intervenciones[0].inicio).toBe("23/10/2026");
+    expect(declaracionesDelInformeAnterior(JSON.stringify(datosVacios()))).toBeNull();
   });
 });
