@@ -514,10 +514,14 @@ export function filasDeProceso(p: ProcesoBimensual, opciones: { marcarVacios?: b
   return validas.map((i) => filaDe(p, i));
 }
 
-/** En los apartados de la víctima, la estudiante sola se escribe «1», como en el formato. */
-function personasDe(procesoId: string, b: Beneficiarios): string {
+/**
+ * «Personas» como en el formato: la estudiante sola en los apartados de la víctima, o el/la
+ * representante solo/a en los de familiares, se escribe «1».
+ */
+export function personasDe(procesoId: string, b: Beneficiarios): string {
   const claves = Object.keys(b).filter((k) => (b as Record<string, number>)[k] > 0);
   if (PROCESOS_VICTIMA.includes(procesoId) && claves.length === 1 && b.estudiantes === 1) return "1";
+  if ((procesoId === "proc-3" || procesoId === "proc-6") && claves.length === 1 && b.representantes === 1) return "1";
   return textoBeneficiarios(b);
 }
 

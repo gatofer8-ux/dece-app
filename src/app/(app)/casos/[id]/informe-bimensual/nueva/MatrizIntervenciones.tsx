@@ -36,6 +36,7 @@ import {
 } from "@/lib/bimonthlyModel";
 import { intervencionDesdeFuente, avisoPropuestasSinIncorporar, type PropuestaValidada, type Rechazo } from "@/lib/bimonthlyProposals";
 import { REGLAS_REDACCION_BIMENSUAL } from "@/lib/bimonthlyReport";
+import FormatoEditable from "./FormatoEditable";
 import { analizarBimestre, proponerIntervenciones, fechasDelAcompanamientoLegal, dictadoAIntervenciones, leerDocumentosPendientes, type AnalisisVista, type CandidatoVista, type PeriodoElegido } from "../bimensual-actions";
 
 type Propuesta = PropuestaValidada & { fueraDePeriodo?: boolean; elegida: boolean };
@@ -573,60 +574,16 @@ export default function MatrizIntervenciones({
       )}
 
       {vistaFormato ? (
-        <div className="space-y-1">
-          <p className="text-[11px] text-slate-500">
-            Así saldrá la matriz en el informe. Pulse una fila para completarla o corregirla en su apartado.
-          </p>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs border-collapse border border-black">
-              <thead>
-                <tr className="bg-[#d9d9d9] text-center align-middle">
-                  <th className="p-1.5 border border-black w-[18%]">PROCESO IMPLEMENTADO</th>
-                  <th className="p-1.5 border border-black w-[34%]">
-                    ¿QUIÉNES EJECUTARÁN? <span className="font-normal">(institución que brindará el servicio)</span>
-                  </th>
-                  <th className="p-1.5 border border-black w-[16%]">
-                    PERSONAS QUE RECIBIRÁN EL ACOMPAÑAMIENTO <span className="font-normal">(N.° de personas que recibirán el servicio)</span>
-                  </th>
-                  <th className="p-1.5 border border-black w-[16%]">
-                    FECHA DE INICIO DEL ACOMPAÑAMIENTO <span className="font-normal">(fecha de inicio del servicio)</span>
-                  </th>
-                  <th className="p-1.5 border border-black w-[16%]">
-                    FECHA DE FINALIZACIÓN DEL ACOMPAÑAMIENTO <span className="font-normal">(fecha de finalización del servicio)</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {datos.procesos.map((p) => {
-                  const filas = filasDeProceso(p, { marcarVacios: true });
-                  const pendientes = p.intervenciones.filter((i) => !i.revisada).length;
-                  return filas.map((f, n) => {
-                    const falta = f.texto.startsWith("[COMPLETAR]");
-                    return (
-                      <tr
-                        key={`${p.id}-${n}`}
-                        onClick={() => editarApartado(p.id)}
-                        className={`cursor-pointer align-top hover:bg-sky-50 ${falta ? "bg-red-50" : ""}`}
-                        title="Pulse para editar este apartado"
-                      >
-                        {n === 0 && (
-                          <td rowSpan={filas.length} className="p-1.5 border border-black align-middle font-medium bg-white">
-                            {p.nombre}
-                            {pendientes > 0 && <span className="block mt-1 rounded bg-amber-100 text-amber-800 px-1 text-[10px] font-normal">{pendientes} por revisar</span>}
-                          </td>
-                        )}
-                        <td className={`p-1.5 border border-black whitespace-pre-line ${falta ? "text-red-700" : ""}`}>{f.texto || "—"}</td>
-                        <td className="p-1.5 border border-black text-center align-middle">{f.personas || "—"}</td>
-                        <td className="p-1.5 border border-black text-center align-middle">{f.inicio || "—"}</td>
-                        <td className="p-1.5 border border-black text-center align-middle">{f.fin || "—"}</td>
-                      </tr>
-                    );
-                  });
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <FormatoEditable
+          datos={datos}
+          rango={rango}
+          actualizar={actualizar}
+          agregar={agregar}
+          quitar={quitar}
+          cambiar={cambiar}
+          editarApartado={editarApartado}
+          agregarInstanciasHabituales={agregarInstanciasHabituales}
+        />
       ) : cronologica ? (
         <div className="overflow-x-auto rounded-lg border border-slate-200">
           <table className="w-full text-xs">

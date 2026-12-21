@@ -1,0 +1,342 @@
+"use client";
+
+/**
+ * Matriz del informe bimensual editable con la forma del formato oficial: las cinco columnas
+ * (Proceso, ¿Quiénes ejecutarán?, Personas, Fecha de inicio, Fecha de finalización) y una fila
+ * por intervención, que se escribe directamente en la celda. El detalle (fuentes, estado,
+ * observaciones) sigue en «Editar por apartados».
+ */
+import { useEffect, useState } from "react";
+import {
+  INTRO_ACOMPANAMIENTO_LEGAL,
+  INSTANCIAS_LEGALES_HABITUALES,
+  NO_APLICA,
+  ESTADOS_INTERVENCION,
+  aIso,
+  filasDeProceso,
+  intervencionVacia,
+  leerBeneficiarios,
+  personasDe,
+  validarIntervencion,
+  type Beneficiarios,
+  type DatosBimensuales,
+  type EstadoIntervencion,
+  type IntervencionBimensual,
+  type ProcesoBimensual,
+} from "@/lib/bimonthlyModel";
+
+type Props = {
+  datos: DatosBimensuales;
+  rango: { desde: string; hasta: string } | null;
+  actualizar: (procesoId: string, id: string, campo: Partial<IntervencionBimensual>) => void;
+  agregar: (procesoId: string, i?: IntervencionBimensual) => void;
+  quitar: (procesoId: string, id: string) => void;
+  cambiar: (fn: (d: DatosBimensuales) => DatosBimensuales) => void;
+  editarApartado: (procesoId: string) => void;
+  agregarInstanciasHabituales: () => void;
+};
+
+const sinServicio = (e: EstadoIntervencion) => e === "NO_APLICA" || e === "SERVICIO_NO_RECIBIDO";
+const esInstancia = (i: IntervencionBimensual) => !sinServicio(i.estado) && !/^dece\b/i.test(i.ejecutor.trim());
+const celda = "p-1 border border-black align-top";
+const campo = "w-full rounded border border-transparent bg-transparent px-1 py-0.5 hover:border-slate-300 focus:border-sky-400 focus:bg-white focus:outline-none";
+
+/** Categoría que se entiende cuando se escribe solo un número en «Personas». */
+function categoriaPorDefecto(procesoId: string): keyof Beneficiarios {
+  if (procesoId === "proc-3" || procesoId === "proc-6") return "representantes";
+  return "estudiantes";
+}
+
+/** «35», «35 estudiantes y 2 docentes»… → beneficiarios por categoría. */
+export function personasATexto(procesoId: string, texto: string): Beneficiarios {
+  const b = leerBeneficiarios(texto);
+  if (b.otros !== undefined && Object.keys(b).length === 1 && /^\s*\d+\s*$/.test(texto)) return { [categoriaPorDefecto(procesoId)]: b.otros };
+  return b;
+}
+
+
+/** Campo de texto que guarda al salir (evita reinterpretar la cantidad en cada tecla). */
+function CampoAlSalir({ valor, onGuardar, placeholder, className }: { valor: string; onGuardar: (v: string) => void; placeholder?: string; className?: string }) {
+  const [v, setV] = useState(valor);
+  useEffect(() => setV(valor), [valor]);
+  return (
+    <input
+      value={v}
+      placeholder={placeholder}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={() => v !== valor && onGuardar(v)}
+      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+      className={className}
+    />
+  );
+}
+
+/** Texto que crece con su contenido. */
+function TextoCelda({ valor, onCambio, placeholder }: { valor: string; onCambio: (v: string) => void; placeholder?: string }) {
+  return (
+    <textarea
+      value={valor}
+      placeholder={placeholder}
+      onChange={(e) => onCambio(e.target.value)}
+      rows={Math.max(2, Math.ceil(valor.length / 34) + (valor.match(/\n/g)?.length || 0))}
+      className={`${campo} resize-none leading-snug`}
+    />
+  );
+}
+
+function Herramientas({ i, procesoId, rango, onQuitar, onRevisar, onDetalle }: { i: IntervencionBimensual; procesoId: string; rango: Props["rango"]; onQuitar: () => void; onRevisar: () => void; onDetalle: () => void }) {
+  const avisos = validarIntervencion(i, rango, procesoId);
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[10px] print:hidden">
+      {!i.revisada && (
+        <button type="button" onClick={onRevisar} className="rounded bg-amber-100 px-1 text-amber-800 hover:bg-amber-200" title="Marcar como revisada">
+          ✓ Revisar
+        </button>
+      )}
+      {avisos.length > 0 && (
+        <span className="rounded bg-red-50 px-1 text-red-700" title={avisos.join("\n")}>
+          ⚠ {avisos.length}
+        </span>
+      )}
+      <button type="button" onClick={onDetalle} className="text-sky-700 underline" title="Fuentes, estado y observaciones">
+        Detalle
+      </button>
+      <button type="button" onClick={onQuitar} className="text-red-700 underline" title="Quita la fila del informe; el registro de origen no se elimina">
+        Quitar
+      </button>
+    </div>
+  );
+}
+
+export default function FormatoEditable(props: Props) {
+  const { datos } = props;
+  return (
+    <div className="space-y-1">
+      <p className="text-[11px] text-slate-500">
+        Escriba directamente en las celdas: así saldrá la matriz en el informe. «Detalle» abre las fuentes, el estado y las observaciones de la fila.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full table-fixed text-xs border-collapse border border-black">
+          <colgroup>
+            <col className="w-[17%]" />
+            <col className="w-[38%]" />
+            <col className="w-[15%]" />
+            <col className="w-[15%]" />
+            <col className="w-[15%]" />
+          </colgroup>
+          <thead>
+            <tr className="bg-[#d9d9d9] text-center align-middle text-[10px] leading-tight [&>th]:break-words">
+              <th className="p-1.5 border border-black">PROCESO IMPLEMENTADO</th>
+              <th className="p-1.5 border border-black">
+                ¿QUIÉNES EJECUTARÁN? <span className="font-normal">(institución que brindará el servicio)</span>
+              </th>
+              <th className="p-1.5 border border-black">
+                PERSONAS QUE RECIBIRÁN EL ACOMPAÑAMIENTO <span className="font-normal">(N.° de personas que recibirán el servicio)</span>
+              </th>
+              <th className="p-1.5 border border-black">
+                FECHA DE INICIO DEL ACOMPAÑAMIENTO <span className="font-normal">(fecha de inicio del servicio)</span>
+              </th>
+              <th className="p-1.5 border border-black">
+                FECHA DE FINALIZACIÓN DEL ACOMPAÑAMIENTO <span className="font-normal">(fecha de finalización del servicio)</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {datos.procesos.map((p) => (
+              <Proceso key={p.id} p={p} {...props} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function Proceso({ p, rango, actualizar, agregar, quitar, cambiar, editarApartado, agregarInstanciasHabituales }: Props & { p: ProcesoBimensual }) {
+  const validas = p.intervenciones;
+  const instancias = p.id === "proc-1" ? validas.filter(esInstancia) : [];
+  const resto = p.id === "proc-1" ? validas.filter((i) => !esInstancia(i)) : validas;
+  const filas = (instancias.length > 0 ? 1 : 0) + resto.length || 1;
+  const nueva = () => agregar(p.id, intervencionVacia({ estado: "PENDIENTE_VERIFICACION", revisada: true }));
+
+  const cabecera = (
+    <td rowSpan={filas} className="p-1.5 border border-black align-middle font-medium bg-white">
+      {p.nombre}
+      <div className="mt-1 flex flex-col items-start gap-0.5 text-[10px] font-normal print:hidden">
+        <button type="button" onClick={nueva} className="text-sky-700 underline">
+          + Agregar fila
+        </button>
+        {p.id === "proc-1" && (
+          <button type="button" onClick={agregarInstanciasHabituales} className="text-sky-700 underline" title={INSTANCIAS_LEGALES_HABITUALES.join(", ")}>
+            + Instancias habituales
+          </button>
+        )}
+      </div>
+    </td>
+  );
+
+  // Apartado sin filas: estado del apartado y nota, o agregar la primera fila.
+  if (validas.length === 0) {
+    const vacio = !p.estado && !p.nota;
+    return (
+      <tr className={vacio ? "bg-red-50" : ""}>
+        {cabecera}
+        <td className={celda} colSpan={1}>
+          {vacio && <p className="px-1 text-red-700">[COMPLETAR] Sin registros de este proceso en el periodo.</p>}
+          <select
+            className="select text-[11px] w-full mt-0.5"
+            value={p.estado || ""}
+            onChange={(e) => cambiar((d) => ({ ...d, procesos: d.procesos.map((x) => (x.id === p.id ? { ...x, estado: (e.target.value || undefined) as EstadoIntervencion | undefined } : x)) }))}
+          >
+            <option value="">Sin información registrada</option>
+            <option value="NO_APLICA">{ESTADOS_INTERVENCION.NO_APLICA}</option>
+            <option value="SERVICIO_NO_RECIBIDO">{ESTADOS_INTERVENCION.SERVICIO_NO_RECIBIDO}</option>
+            <option value="PENDIENTE_VERIFICACION">{ESTADOS_INTERVENCION.PENDIENTE_VERIFICACION}</option>
+          </select>
+          <TextoCelda
+            valor={p.nota || ""}
+            placeholder="Motivo o nota (sale en el informe)"
+            onCambio={(v) => cambiar((d) => ({ ...d, procesos: d.procesos.map((x) => (x.id === p.id ? { ...x, nota: v } : x)) }))}
+          />
+        </td>
+        {(() => {
+          const f = filasDeProceso(p)[0];
+          return (
+            <>
+              <td className={`${celda} text-center`}>{f.personas || "—"}</td>
+              <td className={`${celda} text-center`}>{f.inicio || "—"}</td>
+              <td className={`${celda} text-center`}>{f.fin || "—"}</td>
+            </>
+          );
+        })()}
+      </tr>
+    );
+  }
+
+  const filasHtml: JSX.Element[] = [];
+
+  // Acompañamiento legal: una fila con la frase y una viñeta por instancia; personas y fechas comunes.
+  if (instancias.length > 0) {
+    const f = filasDeProceso({ ...p, intervenciones: instancias })[0];
+    const aTodas = (c: Partial<IntervencionBimensual>) => instancias.forEach((i) => actualizar(p.id, i.id, c));
+    filasHtml.push(
+      <tr key="instancias" className={instancias.some((i) => !i.revisada) ? "bg-amber-50/60" : ""}>
+        {cabecera}
+        <td className={celda}>
+          <p className="px-1 pb-0.5">{INTRO_ACOMPANAMIENTO_LEGAL}</p>
+          <ul className="space-y-0.5">
+            {instancias.map((i) => (
+              <li key={i.id} className="flex items-start gap-1">
+                <span>•</span>
+                <textarea
+                  value={i.ejecutor}
+                  onChange={(e) => actualizar(p.id, i.id, { ejecutor: e.target.value })}
+                  rows={Math.max(1, Math.ceil(i.ejecutor.length / 30))}
+                  className={`${campo} resize-none leading-snug`}
+                  placeholder="Instancia"
+                />
+                <button type="button" onClick={() => quitar(p.id, i.id)} className="text-red-700 text-[11px] print:hidden" title="Quitar esta instancia">
+                  ✕
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="flex gap-2 pt-0.5 text-[10px] print:hidden">
+            <button type="button" onClick={() => agregar(p.id, intervencionVacia({ ejecutor: "", inicio: f.inicio, fin: f.fin, estado: "EN_PROCESO", beneficiarios: instancias[0].beneficiarios, revisada: true }))} className="text-sky-700 underline">
+              + Instancia
+            </button>
+            {instancias.some((i) => !i.revisada) && (
+              <button type="button" onClick={() => aTodas({ revisada: true })} className="rounded bg-amber-100 px-1 text-amber-800">
+                ✓ Revisar
+              </button>
+            )}
+            <button type="button" onClick={() => editarApartado(p.id)} className="text-sky-700 underline">
+              Detalle
+            </button>
+          </div>
+        </td>
+        <td className={`${celda} text-center`}>
+          <CampoAlSalir valor={f.personas} onGuardar={(v) => aTodas({ beneficiarios: personasATexto(p.id, v) })} className={`${campo} text-center`} placeholder="1" />
+        </td>
+        <td className={`${celda} text-center`}>
+          <input value={f.inicio} onChange={(e) => aTodas({ inicio: e.target.value })} className={`${campo} text-center`} placeholder="dd/mm/aaaa" />
+        </td>
+        <td className={`${celda} text-center`}>
+          <input
+            value={f.fin}
+            onChange={(e) => aTodas({ fin: e.target.value, estado: /^en proceso$/i.test(e.target.value.trim()) ? "EN_PROCESO" : instancias[0].estado === "EN_PROCESO" ? "ATENCION_CONFIRMADA" : instancias[0].estado })}
+            className={`${campo} text-center`}
+            placeholder="En proceso"
+          />
+        </td>
+      </tr>
+    );
+  }
+
+  resto.forEach((i) => {
+    const primera = filasHtml.length === 0;
+    const declaracion = sinServicio(i.estado);
+    filasHtml.push(
+      <tr key={i.id} className={!i.revisada ? "bg-amber-50/60" : ""}>
+        {primera && cabecera}
+        <td className={celda}>
+          {declaracion ? (
+            <>
+              <TextoCelda valor={i.descripcion} onCambio={(v) => actualizar(p.id, i.id, { descripcion: v })} placeholder="Representante legal refiere que…" />
+              <input value={i.ejecutor} onChange={(e) => actualizar(p.id, i.id, { ejecutor: e.target.value })} className={`${campo} text-[10px] text-slate-500`} placeholder="Quién lo refiere (no se imprime)" />
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-1">
+                <span className="font-semibold">•</span>
+                <input value={i.ejecutor} onChange={(e) => actualizar(p.id, i.id, { ejecutor: e.target.value })} className={`${campo} font-semibold`} placeholder="Institución o actor" />
+              </div>
+              <TextoCelda valor={i.descripcion} onCambio={(v) => actualizar(p.id, i.id, { descripcion: v })} placeholder="Qué se hizo o qué refiere" />
+            </>
+          )}
+          <Herramientas
+            i={i}
+            procesoId={p.id}
+            rango={rango}
+            onQuitar={() => quitar(p.id, i.id)}
+            onRevisar={() => actualizar(p.id, i.id, { revisada: true })}
+            onDetalle={() => editarApartado(p.id)}
+          />
+        </td>
+        <td className={`${celda} text-center`}>
+          {declaracion ? (
+            <select
+              className="w-full rounded border border-slate-300 bg-white px-0.5 py-0.5 text-[10px] text-center"
+              value={i.estado}
+              onChange={(e) => actualizar(p.id, i.id, { estado: e.target.value as EstadoIntervencion })}
+              title="«1»: servicio no recibido según lo referido. «NO APLICA»: no aplica."
+            >
+              <option value="SERVICIO_NO_RECIBIDO">1</option>
+              <option value="NO_APLICA">{NO_APLICA}</option>
+            </select>
+          ) : (
+            <CampoAlSalir valor={personasDe(p.id, i.beneficiarios)} onGuardar={(v) => actualizar(p.id, i.id, { beneficiarios: personasATexto(p.id, v) })} className={`${campo} text-center`} placeholder="N.°" />
+          )}
+        </td>
+        <td className={`${celda} text-center`}>
+          <input
+            value={i.inicio}
+            onChange={(e) => actualizar(p.id, i.id, declaracion && (!i.fin || i.fin === i.inicio) ? { inicio: e.target.value, fin: e.target.value } : { inicio: e.target.value })}
+            className={`${campo} text-center ${i.inicio && !aIso(i.inicio) ? "text-red-700" : ""}`}
+            placeholder="dd/mm/aaaa"
+          />
+        </td>
+        <td className={`${celda} text-center`}>
+          <input
+            value={i.fin || (declaracion ? i.inicio : "")}
+            onChange={(e) => actualizar(p.id, i.id, { fin: e.target.value })}
+            className={`${campo} text-center`}
+            placeholder={declaracion ? "dd/mm/aaaa" : "dd/mm/aaaa o En proceso"}
+          />
+        </td>
+      </tr>
+    );
+  });
+
+  return <>{filasHtml}</>;
+}

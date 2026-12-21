@@ -510,3 +510,12 @@ describe("declaraciones de que no hay acompañamiento", () => {
     expect(declaracionesDelInformeAnterior(JSON.stringify(datosVacios()))).toBeNull();
   });
 });
+
+describe("personas como en el formato", () => {
+  it("la estudiante sola o el/la representante solo/a se escriben «1»", async () => {
+    const { personasDe } = await import("./bimonthlyModel");
+    expect(personasDe("proc-2", { estudiantes: 1 })).toBe("1");
+    expect(personasDe("proc-3", { representantes: 1 })).toBe("1");
+    expect(personasDe("proc-8", { estudiantes: 35, docentes: 2 })).toMatch(/35 estudiantes/);
+  });
+});
