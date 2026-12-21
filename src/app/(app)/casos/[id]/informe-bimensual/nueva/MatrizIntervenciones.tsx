@@ -11,6 +11,7 @@ import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
 import {
   PROCESOS_BIMENSUALES,
+  PROCESO_PREVENCION,
   DIRECTRICES_LLENADO,
   ESTADOS_INTERVENCION,
   CATEGORIAS_BENEFICIARIOS,
@@ -38,7 +39,7 @@ import { intervencionDesdeFuente, avisoPropuestasSinIncorporar, type PropuestaVa
 import { REGLAS_REDACCION_BIMENSUAL } from "@/lib/bimonthlyReport";
 import FormatoEditable from "./FormatoEditable";
 import { corregirGeneroEstudiante } from "@/lib/generoEstudiante";
-import { analizarBimestre, proponerIntervenciones, fechasDelAcompanamientoLegal, dictadoAIntervenciones, leerDocumentosPendientes, type AnalisisVista, type CandidatoVista, type PeriodoElegido } from "../bimensual-actions";
+import { preventivasDelPeriodo, analizarBimestre, proponerIntervenciones, fechasDelAcompanamientoLegal, dictadoAIntervenciones, leerDocumentosPendientes, type AnalisisVista, type CandidatoVista, type PeriodoElegido } from "../bimensual-actions";
 
 type Propuesta = PropuestaValidada & { fueraDePeriodo?: boolean; elegida: boolean };
 
@@ -48,6 +49,7 @@ const nombreProceso = (id: string) => PROCESOS_BIMENSUALES.find((p) => p.id === 
 export default function MatrizIntervenciones({
   caseId,
   storageKey,
+  reportId,
   inicial,
   periodo,
   leerPeriodo,
@@ -56,6 +58,8 @@ export default function MatrizIntervenciones({
   caseId: string;
   /** Clave del borrador local (por expediente e informe). */
   storageKey: string;
+  /** Informe que se edita (se excluye al buscar las acciones preventivas del periodo). */
+  reportId?: string;
   inicial: string | null | undefined;
   /** Cambia cuando el profesional cambia el periodo o el año lectivo. */
   periodo: string;
@@ -167,6 +171,32 @@ export default function MatrizIntervenciones({
   }, [caseId, leerPeriodo]);
   useEffect(() => {
     void analizar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periodo]);
+
+  // «Acciones preventivas» son institucionales: si el apartado está vacío, se traen las ya
+  // registradas en otro informe bimensual del mismo periodo y año lectivo (editables y quitables).
+  const [avisoPreventivas, setAvisoPreventivas] = useState<{ texto: string; ids: string[] } | null>(null);
+  const datosRef = useRef(datos);
+  datosRef.current = datos;
+  useEffect(() => {
+    let vigente = true;
+    const vacio = () => !datosRef.current.procesos.find((p) => p.id === PROCESO_PREVENCION)?.intervenciones.length;
+    if (!vacio()) return;
+    const elegido = leerPeriodo();
+    preventivasDelPeriodo(caseId, elegido, reportId)
+      .then(({ intervenciones }) => {
+        if (!vigente || intervenciones.length === 0 || !vacio()) return;
+        cambiar((d) => ({ ...d, procesos: d.procesos.map((p) => (p.id === PROCESO_PREVENCION ? { ...p, intervenciones, estado: undefined } : p)) }));
+        setAvisoPreventivas({
+          ids: intervenciones.map((i) => i.id),
+          texto: `Se cargaron ${intervenciones.length} acción(es) preventiva(s) registradas en otro informe bimensual de ${elegido.meses} (${elegido.anioLectivo}). Revíselas: puede editarlas o quitarlas.`,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      vigente = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [periodo]);
 
@@ -442,6 +472,25 @@ export default function MatrizIntervenciones({
       </div>
       {cargando && <p className="text-xs text-violet-700">{cargando}</p>}
       {error && <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1">{error}</p>}
+      {avisoPreventivas && (
+        <div className="flex items-start gap-2 text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded px-2 py-1">
+          <p className="flex-1">{avisoPreventivas.texto}</p>
+          <button
+            type="button"
+            onClick={() => {
+              const ids = new Set(avisoPreventivas.ids);
+              cambiar((d) => ({ ...d, procesos: d.procesos.map((p) => (p.id === PROCESO_PREVENCION ? { ...p, intervenciones: p.intervenciones.filter((i) => !ids.has(i.id)) } : p)) }));
+              setAvisoPreventivas(null);
+            }}
+            className="underline"
+          >
+            Quitarlas
+          </button>
+          <button type="button" onClick={() => setAvisoPreventivas(null)} className="underline" title="Cerrar el aviso">
+            ✕
+          </button>
+        </div>
+      )}
       {info && <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-2 py-1">{info}</p>}
 
       {/* Resumen de cobertura documental */}

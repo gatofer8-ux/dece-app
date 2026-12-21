@@ -192,9 +192,9 @@ export default async function ImprimirInformeBimensualPage({
                     </td>
                   )}
                   <td className="p-2 border border-black text-slate-800 whitespace-pre-line">{f.texto || "—"}</td>
-                  <td className="p-2 border border-black text-center font-medium text-slate-900">{f.personas || "—"}</td>
-                  <td className="p-2 border border-black text-center text-slate-800">{f.inicio || "—"}</td>
-                  <td className="p-2 border border-black text-center text-slate-800">{f.fin || "—"}</td>
+                  <td className="p-2 border border-black text-center font-medium text-slate-900 whitespace-pre-line">{f.personas || "—"}</td>
+                  <td className="p-2 border border-black text-center text-slate-800 whitespace-pre-line">{f.inicio || "—"}</td>
+                  <td className="p-2 border border-black text-center text-slate-800 whitespace-pre-line">{f.fin || "—"}</td>
                 </tr>
               ))
             )}

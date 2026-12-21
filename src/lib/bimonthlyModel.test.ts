@@ -565,3 +565,49 @@ describe("fila solo con «NO APLICA»", () => {
     expect([f[0].texto, f[0].personas, f[0].inicio, f[0].fin]).toEqual(["NO APLICA", "NO APLICA", "NO APLICA", "NO APLICA"]);
   });
 });
+
+describe("«Acciones preventivas» en un solo recuadro", () => {
+  const prev = PROCESOS_BIMENSUALES.find((p) => p.id === "proc-8")!;
+  it("una fila: «• DECE», una línea por acción, personas una vez y una fecha por acción", () => {
+    const p = {
+      ...prev,
+      intervenciones: [
+        intervencionVacia({ ejecutor: "DECE", descripcion: "Minuto Cívico: Día internacional de la no Violencia", beneficiarios: { estudiantes: 800, docentes: 96 }, inicio: "05/10/2026", fin: "05/10/2026" }),
+        intervencionVacia({ ejecutor: "DECE", descripcion: "Minuto Cívico Día de la Salud mental", beneficiarios: { estudiantes: 800, docentes: 96 }, inicio: "12/10/2026", fin: "12/10/2026" }),
+      ],
+    };
+    const f = filasDeProceso(p);
+    expect(f).toHaveLength(1);
+    expect(f[0].texto).toBe("• DECE\n- Minuto Cívico: Día internacional de la no Violencia\n- Minuto Cívico Día de la Salud mental");
+    expect(f[0].personas).toBe("800 estudiantes\n96 docentes");
+    expect(f[0].inicio).toBe("05/10/2026\n12/10/2026");
+    expect(f[0].fin).toBe("05/10/2026\n12/10/2026");
+  });
+  it("si las personas difieren, una línea por acción", () => {
+    const p = {
+      ...prev,
+      intervenciones: [
+        intervencionVacia({ ejecutor: "DECE", descripcion: "Taller A", beneficiarios: { estudiantes: 35 }, inicio: "05/10/2026", fin: "05/10/2026" }),
+        intervencionVacia({ ejecutor: "DECE", descripcion: "Taller B", beneficiarios: { estudiantes: 70 }, inicio: "12/10/2026", fin: "12/10/2026" }),
+      ],
+    };
+    expect(filasDeProceso(p)[0].personas).toBe("35 estudiantes\n70 estudiantes");
+  });
+});
+
+describe("acciones preventivas de otro informe del periodo", () => {
+  it("copia solo lo del formato, sin fuentes ni observaciones", async () => {
+    const { preventivasCopiables } = await import("./bimonthlyModel");
+    const d = datosVacios();
+    d.procesos.find((p) => p.id === "proc-8")!.intervenciones = [
+      intervencionVacia({ ejecutor: "DECE", descripcion: "Minuto Cívico", beneficiarios: { estudiantes: 800, docentes: 96 }, inicio: "05/10/2026", fin: "05/10/2026", observaciones: "nota interna", fuentes: [{ ref: "case_actions:x", modulo: "Expediente", fecha: "2026-10-05" }] }),
+    ];
+    const c = preventivasCopiables(serializarDatosBimensuales(d));
+    expect(c).toHaveLength(1);
+    expect(c[0].descripcion).toBe("Minuto Cívico");
+    expect(c[0].beneficiarios).toEqual({ estudiantes: 800, docentes: 96 });
+    expect(c[0].fuentes).toEqual([]);
+    expect(c[0].observaciones).toBe("");
+    expect(preventivasCopiables(null)).toEqual([]);
+  });
+});

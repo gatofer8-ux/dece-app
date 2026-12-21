@@ -274,6 +274,7 @@ export default function BimonthlyReportForm({
         <MatrizIntervenciones
           caseId={caseId}
           storageKey={`bimensual-borrador:${caseId}:${report?.id || "nuevo"}`}
+          reportId={report?.id}
           inicial={report?.processes_data ?? arrastre?.datos}
           periodo={`${periodo}|${anioLectivo}`}
           leerPeriodo={leerPeriodo}

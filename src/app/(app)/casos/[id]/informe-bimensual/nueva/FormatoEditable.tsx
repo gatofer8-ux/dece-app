@@ -21,6 +21,9 @@ import {
   personasDe,
   validarIntervencion,
   type Beneficiarios,
+  PROCESO_PREVENCION,
+  type CategoriaBeneficiario,
+  CATEGORIAS_BENEFICIARIOS,
   type DatosBimensuales,
   type EstadoIntervencion,
   type IntervencionBimensual,
@@ -129,30 +132,97 @@ function CampoFecha({ valor, onGuardar, enProceso = false }: { valor: string; on
   );
 }
 
-/** «Personas»: número/categorías o «NO APLICA». */
-function CampoPersonas({ valor, onGuardar, placeholder }: { valor: string; onGuardar: (c: { beneficiarios?: Beneficiarios; personasNoAplica?: boolean; texto: string }) => void; placeholder?: string }) {
-  const [v, setV] = useState(valor);
-  useEffect(() => setV(valor), [valor]);
-  const guardar = (x: string) => {
-    if (x === valor) return;
-    if (esNoAplica(x)) onGuardar({ personasNoAplica: true, beneficiarios: {}, texto: x });
-    else onGuardar({ personasNoAplica: false, texto: x });
+/** Número de una categoría: se guarda al salir. */
+function NumeroAlSalir({ valor, onGuardar, autoFocus }: { valor: number | undefined; onGuardar: (n: number | undefined) => void; autoFocus?: boolean }) {
+  const [v, setV] = useState(valor === undefined ? "" : String(valor));
+  useEffect(() => setV(valor === undefined ? "" : String(valor)), [valor]);
+  const guardar = () => {
+    const n = v.trim() === "" ? undefined : Math.max(0, Math.round(Number(v)));
+    const final = n === undefined || !Number.isFinite(n) || n === 0 ? undefined : n;
+    if (final !== valor) onGuardar(final);
   };
   return (
+    <input
+      inputMode="numeric"
+      value={v}
+      autoFocus={autoFocus}
+      placeholder="N.°"
+      onChange={(e) => setV(e.target.value.replace(/[^\d]/g, ""))}
+      onBlur={guardar}
+      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+      className={`${campo.replace("w-full ", "")} w-10 shrink-0 text-center`}
+    />
+  );
+}
+
+/**
+ * «Personas»: una cantidad por categoría (estudiantes, docentes, representantes legales…), las que
+ * hagan falta en la misma actividad, o «NO APLICA».
+ */
+function CampoPersonas({
+  procesoId,
+  beneficiarios,
+  noAplica,
+  onGuardar,
+}: {
+  procesoId: string;
+  beneficiarios: Beneficiarios;
+  noAplica?: boolean;
+  onGuardar: (c: { beneficiarios: Beneficiarios; personasNoAplica?: boolean }) => void;
+}) {
+  const [extra, setExtra] = useState<CategoriaBeneficiario | null>(null);
+  const todas = Object.keys(CATEGORIAS_BENEFICIARIOS) as CategoriaBeneficiario[];
+  const presentes = todas.filter((k) => (beneficiarios[k] || 0) > 0);
+  const base = presentes.length ? presentes : [categoriaPorDefecto(procesoId)];
+  const visibles = extra && !base.includes(extra) ? [...base, extra] : base;
+  const libres = todas.filter((k) => !visibles.includes(k));
+  if (noAplica)
+    return (
+      <div className="space-y-0.5">
+        <p className="font-medium">{NO_APLICA}</p>
+        <button type="button" onClick={() => onGuardar({ beneficiarios: {}, personasNoAplica: false })} className="text-[10px] text-sky-700 underline print:hidden">
+          Poner cantidad
+        </button>
+      </div>
+    );
+  return (
     <div className="space-y-0.5">
-      <input
-        value={v}
-        placeholder={placeholder}
-        onChange={(e) => setV(e.target.value)}
-        onBlur={() => guardar(v)}
-        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
-        className={`${campo} text-center`}
-      />
-      {!esNoAplica(v) && (
-        <button type="button" onClick={() => { setV(NO_APLICA); guardar(NO_APLICA); }} className="text-[10px] text-slate-600 underline print:hidden" title="Escribe «NO APLICA» en esta celda">
+      {visibles.map((k) => (
+        <div key={k} className="flex flex-wrap items-center justify-center gap-x-0.5">
+          <NumeroAlSalir
+            valor={beneficiarios[k]}
+            autoFocus={k === extra}
+            onGuardar={(n) => {
+              const b = { ...beneficiarios };
+              if (n === undefined) delete b[k];
+              else b[k] = n;
+              if (k === extra) setExtra(null);
+              onGuardar({ beneficiarios: b, personasNoAplica: false });
+            }}
+          />
+          <span className="min-w-0 text-[10px] leading-tight text-center [overflow-wrap:anywhere]">{CATEGORIAS_BENEFICIARIOS[k][(beneficiarios[k] || 0) === 1 ? 0 : 1]}</span>
+        </div>
+      ))}
+      <div className="flex flex-wrap justify-center gap-x-1.5 print:hidden">
+        {libres.length > 0 && (
+          <select
+            value=""
+            onChange={(e) => e.target.value && setExtra(e.target.value as CategoriaBeneficiario)}
+            className="w-full max-w-full rounded border border-slate-300 bg-white text-[10px] px-0.5"
+            title="Añadir otra categoría de personas a la misma actividad"
+          >
+            <option value="">+ Categoría</option>
+            {libres.map((k) => (
+              <option key={k} value={k}>
+                {CATEGORIAS_BENEFICIARIOS[k][1]}
+              </option>
+            ))}
+          </select>
+        )}
+        <button type="button" onClick={() => onGuardar({ beneficiarios: {}, personasNoAplica: true })} className="text-[10px] text-slate-600 underline" title="Escribe «NO APLICA» en esta celda">
           No aplica
         </button>
-      )}
+      </div>
     </div>
   );
 }
@@ -394,7 +464,7 @@ function ProcesoFilas({ p, rango, actualizar, agregar, quitar, cambiar, editarAp
           return (
             <>
               <td className={`${celda} text-center`}>
-                <CampoPersonas valor="" placeholder="N.°" onGuardar={(c) => c.texto.trim() && crear(c.personasNoAplica ? { personasNoAplica: true } : { beneficiarios: personasATexto(p.id, c.texto) })} />
+                <CampoPersonas procesoId={p.id} beneficiarios={{}} onGuardar={(c) => (c.personasNoAplica || Object.keys(c.beneficiarios).length > 0) && crear(c.personasNoAplica ? { personasNoAplica: true } : { beneficiarios: c.beneficiarios })} />
               </td>
               <td className={`${celda} text-center`}>
                 <CampoFecha valor="" onGuardar={(v) => v && crear({ inicio: v })} />
@@ -452,7 +522,12 @@ function ProcesoFilas({ p, rango, actualizar, agregar, quitar, cambiar, editarAp
           </div>
         </td>
         <td className={`${celda} text-center`}>
-          <CampoPersonas valor={f.personas} placeholder="1" onGuardar={(c) => aTodas(c.personasNoAplica ? { personasNoAplica: true, beneficiarios: {} } : { personasNoAplica: undefined, beneficiarios: personasATexto(p.id, c.texto) })} />
+          <CampoPersonas
+            procesoId={p.id}
+            beneficiarios={instancias.find((i) => Object.keys(i.beneficiarios).length > 0)?.beneficiarios || {}}
+            noAplica={instancias.some((i) => i.personasNoAplica)}
+            onGuardar={(c) => aTodas({ personasNoAplica: c.personasNoAplica || undefined, beneficiarios: c.beneficiarios })}
+          />
         </td>
         <td className={`${celda} text-center`}>
           <CampoFecha valor={f.inicio} onGuardar={(v) => aTodas({ inicio: v })} />
@@ -468,13 +543,16 @@ function ProcesoFilas({ p, rango, actualizar, agregar, quitar, cambiar, editarAp
     );
   }
 
-  resto.forEach((i) => {
+  // «Acciones preventivas»: un solo recuadro, sin líneas entre acciones (como en el ejemplo de llenado).
+  const unRecuadro = p.id === PROCESO_PREVENCION && resto.length > 1;
+  resto.forEach((i, n) => {
     const primera = filasHtml.length === 0;
+    const sinLinea = !unRecuadro ? "" : n === 0 ? " !border-b-0" : n === resto.length - 1 ? " !border-t-0" : " !border-y-0";
     const declaracion = sinServicio(i.estado);
     filasHtml.push(
       <tr key={i.id} className={!i.revisada ? "bg-amber-50/60" : ""}>
         {primera && cabecera}
-        <td className={celda}>
+        <td className={celda + sinLinea}>
           {declaracion ? (
             <>
               <TextoCelda valor={i.descripcion} onCambio={(v) => actualizar(p.id, i.id, { descripcion: v })} placeholder="Representante legal refiere que…" />
@@ -498,7 +576,7 @@ function ProcesoFilas({ p, rango, actualizar, agregar, quitar, cambiar, editarAp
             onDetalle={() => editarApartado(p.id)}
           />
         </td>
-        <td className={`${celda} text-center`}>
+        <td className={`${celda} text-center${sinLinea}`}>
           {declaracion ? (
             <select
               className="w-full rounded border border-slate-300 bg-white px-0.5 py-0.5 text-[10px] text-center"
@@ -511,16 +589,17 @@ function ProcesoFilas({ p, rango, actualizar, agregar, quitar, cambiar, editarAp
             </select>
           ) : (
             <CampoPersonas
-              valor={i.personasNoAplica ? NO_APLICA : personasDe(p.id, i.beneficiarios)}
-              placeholder="N.°"
-              onGuardar={(c) => actualizar(p.id, i.id, c.personasNoAplica ? { personasNoAplica: true, beneficiarios: {} } : { personasNoAplica: undefined, beneficiarios: personasATexto(p.id, c.texto) })}
+              procesoId={p.id}
+              beneficiarios={i.beneficiarios}
+              noAplica={i.personasNoAplica}
+              onGuardar={(c) => actualizar(p.id, i.id, { personasNoAplica: c.personasNoAplica || undefined, beneficiarios: c.beneficiarios })}
             />
           )}
         </td>
-        <td className={`${celda} text-center`}>
+        <td className={`${celda} text-center${sinLinea}`}>
           <CampoFecha valor={i.inicio} onGuardar={(v) => actualizar(p.id, i.id, declaracion && (!i.fin || i.fin === i.inicio) ? { inicio: v, fin: v } : { inicio: v })} />
         </td>
-        <td className={`${celda} text-center`}>
+        <td className={`${celda} text-center${sinLinea}`}>
           <CampoFecha
             valor={i.fin || (declaracion ? i.inicio : "")}
             enProceso={!declaracion}

@@ -9,7 +9,7 @@ import { pseudonymize, isHeightenedConfidentiality } from "@/lib/aiPrivacy";
 import { caseEntities } from "@/lib/caseContext";
 import { lineaGeneroEstudiante, corregirGeneroEstudiante, generoDe } from "@/lib/generoEstudiante";
 import { analizarPeriodoBimensual, leerAdjuntosPendientes, esCasoVS, type Candidato, type Descartado } from "@/lib/bimonthlyEvidence";
-import { PROCESOS_BIMENSUALES, intervencionVacia, aDmy, SIN_REGISTROS, fechasAcompanamientoLegal, textoDirectriz, EJEMPLOS_REDACCION_BIMENSUAL, type IntervencionBimensual, type Beneficiarios } from "@/lib/bimonthlyModel";
+import { PROCESOS_BIMENSUALES, intervencionVacia, preventivasCopiables, aDmy, SIN_REGISTROS, fechasAcompanamientoLegal, textoDirectriz, EJEMPLOS_REDACCION_BIMENSUAL, type IntervencionBimensual, type Beneficiarios } from "@/lib/bimonthlyModel";
 import { fechasDelAnioLectivo, rangoDelPeriodo, mesInicioDeInstitucion } from "@/lib/bimonthlyContext";
 import { validarPropuestas, leerRespuestaIA, leerRespuestaIAConEstado, fechaDeDictado, leerRefinado, type Refinado, type PropuestaValidada, type Rechazo } from "@/lib/bimonthlyProposals";
 import type { CaseFileRow, StudentRow } from "@/lib/types";
@@ -305,4 +305,34 @@ export async function refinarApartado(
     return { ...r, original };
   });
   return { refinadas, error: "cortada" in res && res.cortada ? "La IA respondió de forma incompleta: algunas filas se conservan como estaban." : undefined };
+}
+
+/**
+ * «Acciones preventivas» ya registradas en otro informe bimensual de la institución del mismo
+ * periodo y año lectivo (el más reciente que las tenga). Solo ese apartado, saneado.
+ */
+export async function preventivasDelPeriodo(
+  caseId: string,
+  periodo: PeriodoElegido,
+  excluirReportId?: string
+): Promise<{ intervenciones: IntervencionBimensual[] }> {
+  let institutionId: string;
+  try {
+    ({ institutionId } = await contexto(caseId));
+  } catch {
+    return { intervenciones: [] };
+  }
+  if (!periodo.meses || !periodo.anioLectivo) return { intervenciones: [] };
+  const filas = db
+    .prepare(
+      `SELECT processes_data FROM bimonthly_reports
+       WHERE institution_id = ? AND period_months = ? AND school_year_text = ? AND id != ?
+       ORDER BY updated_at DESC LIMIT 30`
+    )
+    .all(institutionId, periodo.meses, periodo.anioLectivo, excluirReportId || "") as { processes_data: string | null }[];
+  for (const f of filas) {
+    const intervenciones = preventivasCopiables(f.processes_data);
+    if (intervenciones.length > 0) return { intervenciones };
+  }
+  return { intervenciones: [] };
 }
