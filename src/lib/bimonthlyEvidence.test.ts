@@ -161,7 +161,8 @@ describe("evidencias del periodo para el informe bimensual", () => {
     for (const f of ["05/09/2026", "18/09/2026", "12/10/2026", "Actuación pedagógica 3", "Actividad preventiva 30"]) expect(xml).toContain(f);
     const crudo = await (await JSZip.loadAsync(buf)).file("word/document.xml")!.async("string");
     expect(crudo).toMatch(/<w:vMerge w:val="restart"\/>/);
-    expect(crudo).toMatch(/<w:tblHeader\/>/);
+    // Títulos de columna una sola vez (no se repiten en cada hoja), como en el formato del usuario.
+    expect(crudo).not.toMatch(/<w:tblHeader/);
     expect(crudo).not.toMatch(/Junta Distrital de Resolución|Mi cuerpo se cuida/);
   });
 });
