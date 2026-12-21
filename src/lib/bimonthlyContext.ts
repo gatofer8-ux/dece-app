@@ -153,6 +153,24 @@ export function mesInicioDeInstitucion(institutionId: string, schoolYearText: st
   }
 }
 
+/** Fechas de inicio y fin (ISO) del año lectivo del informe, según «Años lectivos» de la institución. */
+export function fechasDelAnioLectivo(institutionId: string, schoolYearText: string): { inicio: string | null; fin: string | null } {
+  try {
+    const anio = /(\d{4})/.exec(schoolYearText || "")?.[1] || "";
+    const row = db
+      .prepare(
+        `SELECT start_date, end_date FROM school_years WHERE institution_id = ? AND start_date IS NOT NULL
+         ORDER BY (name = ?) DESC, (substr(start_date,1,4) = ?) DESC, is_active DESC LIMIT 1`
+      )
+      .get(institutionId, (schoolYearText || "").trim(), anio) as { start_date: string | null; end_date: string | null } | undefined;
+    // Solo si corresponde al año del informe (no se usa la fecha de otro año lectivo).
+    if (!row?.start_date || (anio && !row.start_date.startsWith(anio))) return { inicio: null, fin: null };
+    return { inicio: row.start_date.slice(0, 10), fin: row.end_date ? row.end_date.slice(0, 10) : null };
+  } catch {
+    return { inicio: null, fin: null };
+  }
+}
+
 /** Reúne los registros del caso con fecha dentro del rango (inclusive). */
 export function registrosDelPeriodo(caseId: string, rango: RangoPeriodo): Registro[] {
   const out: Registro[] = [];

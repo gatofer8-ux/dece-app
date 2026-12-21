@@ -8,7 +8,8 @@ import { isAiConfigured, draftBimonthlyInterventions, structureBimonthlyDictatio
 import { pseudonymize, isHeightenedConfidentiality } from "@/lib/aiPrivacy";
 import { caseEntities } from "@/lib/caseContext";
 import { analizarPeriodoBimensual, leerAdjuntosPendientes, esCasoVS, type Candidato, type Descartado } from "@/lib/bimonthlyEvidence";
-import { PROCESOS_BIMENSUALES, intervencionVacia, aDmy, SIN_REGISTROS, type IntervencionBimensual, type Beneficiarios } from "@/lib/bimonthlyModel";
+import { PROCESOS_BIMENSUALES, intervencionVacia, aDmy, SIN_REGISTROS, fechasAcompanamientoLegal, type IntervencionBimensual, type Beneficiarios } from "@/lib/bimonthlyModel";
+import { fechasDelAnioLectivo, rangoDelPeriodo, mesInicioDeInstitucion } from "@/lib/bimonthlyContext";
 import { validarPropuestas, leerRespuestaIA, leerRespuestaIAConEstado, fechaDeDictado, type PropuestaValidada, type Rechazo } from "@/lib/bimonthlyProposals";
 import type { CaseFileRow, StudentRow } from "@/lib/types";
 
@@ -142,11 +143,16 @@ export async function proponerIntervenciones(
 
   const encabezado = `EXPEDIENTE: ${caseFile.code} | PERIODO: ${periodo.meses} (${periodo.anioLectivo}), del ${aDmy(a.rango.desde)} al ${aDmy(a.rango.hasta)}. Solo existen las actuaciones de las fuentes listadas.`;
   const propuestas = [];
+  let incompleta = false;
   for (const b of bloques) {
     const res = await draftBimonthlyInterventions({ encabezado, fuentes: b.join("\n"), procesos, instruccion: opts.instruccion });
     if ("error" in res) {
       logger.warn("bimensual", "fallo de la IA al proponer intervenciones");
       return { ...base, fuentesAnalizadas: candidatos.length, bloques: bloques.length, error: `La IA no respondió (${res.error}). El borrador se conserva; puede incorporar las evidencias manualmente.` };
+    }
+    if ("cortada" in res && res.cortada) {
+      incompleta = true;
+      logger.warn("bimensual", `respuesta de la IA cortada (${res.text.length} caracteres)`);
     }
     const leida = leerRespuestaIAConEstado(res.text);
     if (!leida.interpretable) {
@@ -164,7 +170,42 @@ export async function proponerIntervenciones(
     incorporadas: regenerando ? undefined : incorporadas,
     origen: "ia",
   });
-  return { aceptadas, rechazadas, fuentesAnalizadas: candidatos.length, bloques: bloques.length, mensaje: aceptadas.length === 0 ? SIN_REGISTROS : undefined };
+  // Acompañamiento legal: desde el inicio del año lectivo y «En proceso» (directriz de llenado).
+  const legal = fechasLegales(institutionId, caseFile, periodo, a.rango);
+  for (const x of aceptadas) {
+    if (x.procesoId !== "proc-1" || x.intervencion.estado === "SERVICIO_NO_RECIBIDO" || x.intervencion.estado === "NO_APLICA") continue;
+    if (legal.inicio) x.intervencion.inicio = legal.inicio;
+    x.intervencion.fin = legal.fin;
+  }
+  return {
+    aceptadas,
+    rechazadas,
+    fuentesAnalizadas: candidatos.length,
+    bloques: bloques.length,
+    mensaje: aceptadas.length === 0 ? SIN_REGISTROS : undefined,
+    error: incompleta
+      ? "La IA respondió de forma incompleta (se cortó antes de terminar): pueden faltar apartados. Revise las propuestas y vuelva a pulsar «Generar con IA» para completar lo que falte."
+      : undefined,
+  };
+}
+
+function fechasLegales(institutionId: string, caseFile: CaseFileRow, periodo: PeriodoElegido, rango: { desde: string; hasta: string }) {
+  const anio = fechasDelAnioLectivo(institutionId, periodo.anioLectivo);
+  return fechasAcompanamientoLegal({ inicioAnio: anio.inicio, finAnio: anio.fin, deteccion: caseFile.detection_date, rango });
+}
+
+/** Fechas que lleva el «Acompañamiento legal» del periodo (para agregar las instancias habituales). */
+export async function fechasDelAcompanamientoLegal(caseId: string, periodo: PeriodoElegido): Promise<{ inicio: string | null; fin: string; error?: string }> {
+  let institutionId: string;
+  try {
+    ({ institutionId } = await contexto(caseId));
+  } catch (e) {
+    return { inicio: null, fin: "En proceso", error: e instanceof Error ? e.message : "Sin permiso." };
+  }
+  const rango = rangoDelPeriodo(periodo.meses, periodo.anioLectivo, mesInicioDeInstitucion(institutionId, periodo.anioLectivo));
+  if (!rango) return { inicio: null, fin: "En proceso", error: "Elija el periodo (meses) y el año lectivo del informe." };
+  const caseFile = db.prepare("SELECT * FROM case_files WHERE id = ? AND institution_id = ?").get(caseId, institutionId) as CaseFileRow;
+  return fechasLegales(institutionId, caseFile, periodo, rango);
 }
 
 /** Convierte un dictado en intervenciones; las fechas fuera del periodo se marcan y no se incorporan solas. */

@@ -40,6 +40,7 @@ export default function BimonthlyReportForm({
   report,
   periodSummary = [],
   defaultPeriod,
+  arrastre,
 }: {
   caseId: string;
   studentName: string;
@@ -55,6 +56,8 @@ export default function BimonthlyReportForm({
   periodSummary?: ResumenPeriodo[];
   /** Periodo sugerido para un informe nuevo (el último con registros). */
   defaultPeriod?: string;
+  /** Declaraciones de que no hay acompañamiento traídas del informe anterior (solo informe nuevo). */
+  arrastre?: { datos: string; total: number };
 }) {
   const isEditing = Boolean(report);
   const actionFn = report
@@ -259,10 +262,16 @@ export default function BimonthlyReportForm({
             Cada apartado admite varias intervenciones con sus propias fechas, ejecutores y beneficiarios. Solo se usa la documentación con fecha de ejecución dentro del periodo elegido; las propuestas de la IA se revisan antes de incorporarse.
           </p>
         </div>
+        {!report && arrastre && (
+          <p className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+            Se trajeron del informe anterior {arrastre.total} declaración(es) de que no hay acompañamiento o no aplica, con la fecha en que se
+            refirió. Se mantienen mientras la situación no cambie: quítelas si ahora hay acompañamiento.
+          </p>
+        )}
         <MatrizIntervenciones
           caseId={caseId}
           storageKey={`bimensual-borrador:${caseId}:${report?.id || "nuevo"}`}
-          inicial={report?.processes_data}
+          inicial={report?.processes_data ?? arrastre?.datos}
           periodo={`${periodo}|${anioLectivo}`}
           leerPeriodo={leerPeriodo}
         />

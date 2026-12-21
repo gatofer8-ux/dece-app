@@ -58,6 +58,38 @@ describe("generateWithFallback — Groq y fallback automático", () => {
     vi.restoreAllMocks();
   });
 
+  it("con exigirCompleta, una respuesta cortada por el límite pasa al siguiente modelo", async () => {
+    process.env.GROQ_API_KEY = "gsk_test_123";
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    let n = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async () => {
+        n++;
+        const corta = n === 1;
+        return { ok: true, json: async () => ({ choices: [{ finish_reason: corta ? "length" : "stop", message: { content: corta ? '{"intervenciones":[{"proceso":"proc-1"' : '{"intervenciones":[]}' } }] }) };
+      })
+    );
+    const res = await generateWithFallback({ prompt: "JSON", exigirCompleta: true });
+    expect(res).toEqual({ text: '{"intervenciones":[]}' });
+    expect(n).toBe(2);
+    vi.unstubAllGlobals();
+  });
+
+  it("si todos los modelos cortan, devuelve la respuesta más larga marcada como cortada", async () => {
+    process.env.GROQ_API_KEY = "gsk_test_123";
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ choices: [{ finish_reason: "length", message: { content: '{"intervenciones":[' } }] }) })
+    );
+    const res = await generateWithFallback({ prompt: "JSON", exigirCompleta: true });
+    expect(res).toMatchObject({ cortada: true });
+    vi.unstubAllGlobals();
+  });
+
   it("devuelve error si no hay ninguna clave de IA configurada", async () => {
     const res = await generateWithFallback({ prompt: "Hola mundo" });
     expect("error" in res).toBe(true);

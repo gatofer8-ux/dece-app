@@ -175,7 +175,13 @@ export async function generateWithFallback(opts: {
   temperature?: number;
   maxOutputTokens?: number;
   systemInstruction?: string;
-}): Promise<{ text: string } | { error: string }> {
+  /**
+   * Respuesta completa obligatoria (p. ej. JSON): si un modelo corta por el límite de salida (los
+   * modelos que razonan lo gastan pensando), se prueba el siguiente. Si todos cortan, se devuelve la
+   * respuesta más larga con `cortada: true`.
+   */
+  exigirCompleta?: boolean;
+}): Promise<{ text: string; cortada?: boolean } | { error: string }> {
   const groqApiKey = process.env.GROQ_API_KEY?.trim();
   const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
 
@@ -194,6 +200,12 @@ export async function generateWithFallback(opts: {
   const salida = (raw: string) => corregirGeneroEstudiante(sanitizeAiText(raw), genero);
 
   let lastError: any = null;
+  let mejorCortada = "";
+  const cortada = (proveedor: string, raw: string) => {
+    console.warn(`[ai] ${proveedor} respuesta cortada por el límite de salida (${raw.length} caracteres), probando el siguiente...`);
+    if (raw.length > mejorCortada.length) mejorCortada = raw;
+    lastError = new Error("respuesta-cortada");
+  };
 
   // 1. Intentar Groq primero si GROQ_API_KEY está configurada
   if (groqApiKey) {
@@ -233,6 +245,10 @@ export async function generateWithFallback(opts: {
         if (res.ok) {
           const data = (await res.json()) as any;
           const rawText = data?.choices?.[0]?.message?.content;
+          if (opts.exigirCompleta && data?.choices?.[0]?.finish_reason === "length") {
+            cortada(`groq:${model}`, typeof rawText === "string" ? rawText : "");
+            continue;
+          }
           if (typeof rawText === "string" && rawText.trim()) {
             console.log(`[ai] groq:${model}`);
             return { text: salida(rawText) };
@@ -297,6 +313,10 @@ export async function generateWithFallback(opts: {
         });
 
         const rawText = response.text;
+        if (opts.exigirCompleta && String(response.candidates?.[0]?.finishReason || "") === "MAX_TOKENS") {
+          cortada(`gemini:${model}`, typeof rawText === "string" ? rawText : "");
+          continue;
+        }
         if (typeof rawText === "string" && rawText.trim()) {
           console.log(`[ai] gemini:${model}`);
           return { text: salida(rawText) };
@@ -334,6 +354,8 @@ export async function generateWithFallback(opts: {
       }
     }
   }
+
+  if (mejorCortada.trim()) return { text: salida(mejorCortada), cortada: true };
 
   // 3. Si todos los proveedores y modelos fallaron
   console.error(
@@ -2883,16 +2905,16 @@ REGLAS ESTRICTAS:
 - Usa SOLO las fuentes listadas. Cada intervención cita en "fuentes" las referencias exactas (por ejemplo "case_actions:abc").
 - "inicio" y "fin" en dd/mm/aaaa tomadas de las fuentes; actividad de un día: inicio = fin; proceso continuo documentado: fin = "En proceso"; si no consta, "".
 - "beneficiarios": solo números que aparezcan en la fuente, por categoría (estudiantes, docentes, representantes, familiares, autoridades, administrativos, comunidad, otros). Si no consta, {}. En los apartados de la víctima (proc-1, proc-2, proc-5, proc-7) el sistema registra a la estudiante (1); no inventes otras cantidades.
-- "estado": uno de PENDIENTE_VERIFICACION, SERVICIO_NO_RECIBIDO, DERIVACION_REALIZADA, ATENCION_CONFIRMADA, EN_PROCESO, FINALIZADO.
+- "estado": uno de PENDIENTE_VERIFICACION, SERVICIO_NO_RECIBIDO, NO_APLICA, DERIVACION_REALIZADA, ATENCION_CONFIRMADA, EN_PROCESO, FINALIZADO.
 - "descripcion": breve, en el estilo de los EJEMPLOS DE REDACCIÓN: 1 o 2 oraciones cortas, objetivas y en tercera persona. Para el DECE o una instancia, la acción realizada (p. ej. «Participación en la junta de curso en la que se socializa…», «Se realizó…»); para un actor que informa, su declaración atribuida («La representante legal refiere que…», «El docente refiere…»); para un taller o actividad colectiva, el nombre de la actividad y el curso o grupo al que se dirigió. No copies la fuente textualmente ni pegues listas; no añadas objetivos, temas, acuerdos ni resultados que no estén registrados (${REGLAS_REDACCION_BIMENSUAL.slice(3, 7).join(" ")}).
-- Si la fuente documenta que el servicio NO se recibe (no asiste a terapia, no recibe atención médica, sin consentimiento informado), registra la declaración de quien lo refiere con "estado": "SERVICIO_NO_RECIBIDO" y "beneficiarios": {}.
+- Si la fuente documenta que el servicio NO se recibe, registra la declaración de quien lo refiere, con "inicio" y "fin" iguales a la fecha en que lo refirió y "beneficiarios": {}. La "descripcion" empieza por quien lo refiere («Representante legal refiere que…», «Madre refiere que…»). Apartados psicológicos (proc-2, proc-3: no asiste a terapia, sin consentimiento informado) → "estado": "SERVICIO_NO_RECIBIDO". Apartados médicos (proc-5, proc-6: no recibe o no requiere acompañamiento médico) → "estado": "NO_APLICA".
 - No inventes instituciones, fechas, cantidades, diagnósticos ni resultados. No describas el hecho de violencia.
 - "justificacion": una frase breve que explique la clasificación según la evidencia.
 ${opts.instruccion ? `\nINSTRUCCIÓN DEL PROFESIONAL (aplícala sin romper las reglas): ${opts.instruccion.slice(0, 500)}\n` : ""}
 RESPUESTA: ÚNICAMENTE JSON, sin markdown:
 {"intervenciones":[{"proceso":"proc-7","fuentes":["tabla:id"],"inicio":"dd/mm/aaaa","fin":"dd/mm/aaaa","estado":"ATENCION_CONFIRMADA","ejecutor":"Docente tutor/a","actores":"","descripcion":"La docente tutora refiere ...","resultado":"","beneficiarios":{},"tipo_hecho":"declaracion","justificacion":"..."}]}
 Si no hay actuaciones para los apartados pedidos: {"intervenciones":[]}`;
-  return generateWithFallback({ prompt, temperature: 0.1, maxOutputTokens: 12000 });
+  return generateWithFallback({ prompt, temperature: 0.1, maxOutputTokens: 12000, exigirCompleta: true });
 }
 
 /**

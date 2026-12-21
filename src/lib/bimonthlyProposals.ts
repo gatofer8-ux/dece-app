@@ -256,6 +256,8 @@ export function validarPropuestas(opts: {
       if (estado === "SERVICIO_NO_RECIBIDO" || estado === "NO_APLICA") delete beneficiarios.estudiantes;
       else beneficiarios.estudiantes = 1;
     }
+    // Declaración de que no hay acompañamiento: se fecha el día en que se refirió (inicio = fin).
+    if ((estado === "SERVICIO_NO_RECIBIDO" || estado === "NO_APLICA") && inicioIso) fin = aDmy(inicioIso);
     if (tipoHecho === "pendiente") {
       if (estado !== "EN_PROCESO") estado = "PENDIENTE_VERIFICACION";
       avisos.push("No consta informe o constancia de ejecución: verifique que se realizó antes de mantenerla en el informe.");
