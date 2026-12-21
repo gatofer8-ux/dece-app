@@ -378,3 +378,53 @@ describe("llenado por actores de la comunidad educativa", () => {
     expect(filasDeProceso(d.procesos[0])[0].texto).not.toContain(INTRO_ACOMPANAMIENTO_LEGAL);
   });
 });
+
+// Agrupación por temática en «Acciones preventivas». Datos ficticios.
+describe("acciones preventivas agrupadas por temática", () => {
+  const TALLERES: FuenteCandidata[] = [
+    { ref: "activities:curso", fecha: "2026-09-10", fuente: "Taller Relaciones sanas (2do EGB «A», curso de la estudiante)", texto: "35 estudiantes", beneficiarios: { estudiantes: 35 }, alcance: "curso" },
+    { ref: "activities:otro1", fecha: "2026-09-12", fuente: "Taller Relaciones sanas (3ro EGB «B»)", texto: "40 estudiantes", beneficiarios: { estudiantes: 40 }, alcance: "institucional" },
+    { ref: "activities:otro2", fecha: "2026-09-20", fuente: "Taller Relaciones sanas (4to EGB «A»)", texto: "38 estudiantes", beneficiarios: { estudiantes: 38 }, alcance: "institucional" },
+  ];
+  const taller = (proceso: string, fuentes: string[], estudiantes: number, inicio: string, fin: string) => ({
+    proceso,
+    fuentes,
+    inicio,
+    fin,
+    estado: "FINALIZADO",
+    ejecutor: "DECE",
+    descripcion: "Taller «Relaciones sanas».",
+    beneficiarios: { estudiantes },
+    tipo_hecho: "confirmado",
+  });
+
+  it("el tema del curso va en el apartado 4 y, sumado a los demás cursos, una sola vez en el 8", () => {
+    const { aceptadas, rechazadas } = validarPropuestas({
+      propuestas: [
+        taller("proc-4", ["activities:curso"], 35, "10/09/2026", "10/09/2026"),
+        taller("proc-8", ["activities:curso", "activities:otro1", "activities:otro2"], 113, "10/09/2026", "20/09/2026"),
+      ],
+      candidatos: TALLERES,
+      rango: RANGO,
+    });
+    expect(rechazadas).toEqual([]);
+    expect(aceptadas.map((a) => [a.procesoId, a.intervencion.beneficiarios.estudiantes])).toEqual([
+      ["proc-4", 35],
+      ["proc-8", 113],
+    ]);
+    expect(aceptadas[1].intervencion.fin).toBe("20/09/2026");
+  });
+
+  it("no acepta un total que no sea la suma de los cursos ni una entrada del 8 solo con el curso de la estudiante", () => {
+    const { aceptadas } = validarPropuestas({
+      propuestas: [taller("proc-8", ["activities:curso", "activities:otro1", "activities:otro2"], 120, "10/09/2026", "20/09/2026")],
+      candidatos: TALLERES,
+      rango: RANGO,
+    });
+    expect(aceptadas[0].intervencion.beneficiarios).toEqual({});
+    expect(aceptadas[0].avisos.join(" ")).toMatch(/sin respaldo/);
+
+    const solo = validarPropuestas({ propuestas: [taller("proc-8", ["activities:curso"], 35, "10/09/2026", "10/09/2026")], candidatos: TALLERES, rango: RANGO });
+    expect(solo.aceptadas.map((a) => a.procesoId)).toEqual(["proc-4"]);
+  });
+});

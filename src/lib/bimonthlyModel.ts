@@ -21,7 +21,7 @@ export const PROCESOS_BIMENSUALES: { id: string; nombre: string; ayuda: string }
   { id: "proc-5", nombre: "Acompañamiento médico a la o a las víctimas", ayuda: "Atenciones y controles médicos, derivaciones médicas y coordinación con establecimientos de salud." },
   { id: "proc-6", nombre: "Acompañamiento médico a familiares de la o las víctimas", ayuda: "Solo actuaciones médicas de familiares pertinentes al caso." },
   { id: "proc-7", nombre: "Acompañamiento pedagógico a la o a las víctimas", ayuda: "Docentes, tutor, juntas de curso, ajustes razonables, Vicerrectorado, Inspección, seguimiento académico." },
-  { id: "proc-8", nombre: "Acciones preventivas a favor de la comunidad educativa", ayuda: "Talleres, campañas, minutos cívicos, ferias, EIS y socialización de rutas ejecutados por el DECE en el periodo para toda la institución o para cursos distintos del de la estudiante. Las actividades exclusivas de su curso van en «Apoyo psicológico a la comunidad educativa»; los registros individuales del expediente no van aquí." },
+  { id: "proc-8", nombre: "Acciones preventivas a favor de la comunidad educativa", ayuda: "Talleres, campañas, minutos cívicos, ferias, EIS y socialización de rutas ejecutados por el DECE en el periodo para toda la institución o para cursos distintos del de la estudiante. Se agrupa por temática: una sola línea por tema con el total de participantes de todos los cursos donde se trabajó, incluido el de la estudiante si el mismo tema también se dio en otros cursos. Un tema trabajado solo en su curso va únicamente en «Apoyo psicológico a la comunidad educativa»; los registros individuales del expediente no van aquí." },
 ];
 
 /**
@@ -67,8 +67,9 @@ export const DIRECTRICES_LLENADO: Record<string, DirectrizLlenado> = {
   },
   "proc-8": {
     actores: "DECE.",
-    describir: "Las actividades a nivel MACRO (toda la comunidad educativa) realizadas por el DECE.",
-    fechas: "Las fechas de las actividades.",
+    describir:
+      "Las actividades a nivel MACRO (toda la comunidad educativa) realizadas por el DECE, agrupadas por temática: una línea por tema con el total de participantes de todos los cursos (incluido el de la estudiante si el tema también se trabajó en otros cursos), sin una entrada aparte solo para su curso.",
+    fechas: "Las fechas de las actividades (de la primera a la última de cada temática).",
   },
 };
 
@@ -96,6 +97,7 @@ export const EJEMPLOS_REDACCION_BIMENSUAL: { proceso: string; ejecutor: string; 
   { proceso: "proc-7", ejecutor: "Vicerrector/a", descripcion: "Refiere no encontrar novedades en el ámbito académico de la estudiante." },
   { proceso: "proc-7", ejecutor: "Representante legal", descripcion: "Refiere que su representada mantiene un buen rendimiento académico." },
   { proceso: "proc-8", ejecutor: "DECE", descripcion: "Taller de sensibilización sobre acoso escolar." },
+  { proceso: "proc-8", ejecutor: "DECE", descripcion: "Taller «Relaciones sanas» en los cursos de la institución donde se trabajó la temática (total de participantes de todos esos cursos)." },
 ];
 
 /** Ejemplos en texto para la IA. */
