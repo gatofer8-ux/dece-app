@@ -178,6 +178,15 @@ export default function MatrizIntervenciones({
     return s;
   };
 
+  /** Aviso con los apartados que siguen sin registros después de generar (no se inventa su contenido). */
+  const sinRegistrosTras = (propuestos: string[], procesoId?: string) => {
+    const vacios = datos.procesos.filter(
+      (p) => (!procesoId || p.id === procesoId) && p.intervenciones.length === 0 && !p.estado && !propuestos.includes(p.id)
+    );
+    if (vacios.length === 0) return "";
+    return ` Sin registros en el periodo: ${vacios.map((p) => `«${p.nombre}»`).join(", ")}. La IA no inventa su contenido: registre la actuación o, en el apartado, marque «No aplica» o «Servicio no recibido» con el motivo (por ejemplo, lo que refiere el representante legal). Si lo deja así, en el informe saldrá «[COMPLETAR]».`;
+  };
+
   const generar = async (procesoId?: string) => {
     setCargando(procesoId ? `Analizando «${nombreProceso(procesoId)}»…` : "Analizando la documentación del periodo con IA…");
     setError(null);
@@ -197,8 +206,8 @@ export default function MatrizIntervenciones({
       if (!r.error)
         setInfo(
           r.aceptadas.length > 0
-            ? `${r.aceptadas.length} intervención(es) propuesta(s) a partir de ${r.fuentesAnalizadas} fuente(s) (${r.bloques} bloque(s)). Revíselas antes de incorporarlas.`
-            : r.mensaje || SIN_REGISTROS
+            ? `${r.aceptadas.length} intervención(es) propuesta(s) a partir de ${r.fuentesAnalizadas} fuente(s) (${r.bloques} bloque(s)). Revíselas antes de incorporarlas.${sinRegistrosTras(r.aceptadas.map((x) => x.procesoId), procesoId)}`
+            : (r.mensaje || SIN_REGISTROS) + sinRegistrosTras([], procesoId)
         );
     } catch {
       setError("La IA no respondió. El borrador se conserva; puede registrar las intervenciones manualmente.");
