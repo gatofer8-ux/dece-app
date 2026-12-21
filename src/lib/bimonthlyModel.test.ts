@@ -65,14 +65,14 @@ describe("modelo con varias intervenciones por apartado", () => {
     expect(aceptadas.map((a) => textoBeneficiarios(a.intervencion.beneficiarios))).toEqual(["800 estudiantes; 96 docentes", "35 estudiantes; 2 docentes"]);
   });
 
-  it("no acepta cantidades sin respaldo ni asume 1 beneficiario", () => {
+  it("no acepta cantidades sin respaldo; en los apartados de la víctima cuenta solo a la estudiante (1)", () => {
     const { aceptadas } = validarPropuestas({
       propuestas: [{ proceso: "proc-7", fuentes: ["case_actions:a1"], descripcion: "Reunión.", beneficiarios: { estudiantes: 1, docentes: 30 }, tipo_hecho: "confirmado" }],
       candidatos: FUENTES,
       rango: RANGO,
     });
-    expect(aceptadas[0].intervencion.beneficiarios).toEqual({});
-    expect(aceptadas[0].avisos.join(" ")).toMatch(/sin respaldo/);
+    expect(aceptadas[0].intervencion.beneficiarios).toEqual({ estudiantes: 1 });
+    expect(aceptadas[0].avisos.join(" ")).toMatch(/docentes \(30\) sin respaldo/);
   });
 
   it("descarta lo inventado, lo planificado, lo de otro periodo y los duplicados", () => {
@@ -174,7 +174,12 @@ describe("compatibilidad y ausencia de datos de ejemplo", () => {
     const d = datosVacios();
     d.procesos[5].estado = "NO_APLICA";
     d.procesos[5].nota = "Según lo referido por la representante.";
-    expect(filasDeProceso(d.procesos[5])[0].texto).toMatch(/No aplica[\s\S]*representante/);
+    const fila = filasDeProceso(d.procesos[5])[0];
+    expect(fila.texto).toMatch(/^NO APLICA\n[\s\S]*representante/);
+    expect([fila.personas, fila.inicio, fila.fin]).toEqual(["NO APLICA", "NO APLICA", "NO APLICA"]);
+    // Apartado vacío y sin estado: en el informe se marca para completar, no queda en blanco.
+    expect(filasDeProceso(d.procesos[4], { marcarVacios: true })[0].texto).toMatch(/^\[COMPLETAR\]/);
+    expect(filasDeProceso(d.procesos[4])[0].texto).toBe("");
   });
 });
 
@@ -197,11 +202,18 @@ describe("respaldo de cantidades", () => {
     expect(Array.from(c.estudiantes || [])).toEqual([35, 120]);
     expect(Array.from(c.docentes || [])).toEqual([2]);
     const { aceptadas } = validarPropuestas({
-      propuestas: [{ proceso: "proc-2", fuentes: ["case_actions:a1"], descripcion: "Entrevista.", beneficiarios: { estudiantes: 1 }, tipo_hecho: "confirmado" }],
-      candidatos: [{ ref: "case_actions:a1", fecha: "2026-09-01", fuente: "Entrevista 1", texto: "Entrevista del 01/09/2026 a la estudiante" }],
+      propuestas: [{ proceso: "proc-3", fuentes: ["case_actions:a1"], descripcion: "Entrevista.", beneficiarios: { representantes: 1 }, tipo_hecho: "confirmado" }],
+      candidatos: [{ ref: "case_actions:a1", fecha: "2026-09-01", fuente: "Entrevista 1", texto: "Entrevista del 01/09/2026 a la representante" }],
       rango: RANGO,
     });
     expect(aceptadas[0].intervencion.beneficiarios).toEqual({});
+    // Apartado de la víctima con servicio no recibido: sin personas (sale «NO APLICA»).
+    const sin = validarPropuestas({
+      propuestas: [{ proceso: "proc-5", fuentes: ["case_actions:a1"], descripcion: "La estudiante refiere que no recibe atención médica.", estado: "SERVICIO_NO_RECIBIDO", beneficiarios: { estudiantes: 1 }, tipo_hecho: "declaracion" }],
+      candidatos: [{ ref: "case_actions:a1", fecha: "2026-09-01", fuente: "Entrevista 1", texto: "Entrevista del 01/09/2026 a la estudiante" }],
+      rango: RANGO,
+    });
+    expect(sin.aceptadas[0].intervencion.beneficiarios).toEqual({});
   });
 });
 
@@ -426,5 +438,26 @@ describe("acciones preventivas agrupadas por temática", () => {
 
     const solo = validarPropuestas({ propuestas: [taller("proc-8", ["activities:curso"], 35, "10/09/2026", "10/09/2026")], candidatos: TALLERES, rango: RANGO });
     expect(solo.aceptadas.map((a) => a.procesoId)).toEqual(["proc-4"]);
+  });
+});
+
+describe("la IA olvida el taller del curso en la temática agrupada", () => {
+  it("se añade la actividad del curso con el mismo título, se suman sus participantes y se amplían las fechas", () => {
+    const C: FuenteCandidata[] = [
+      { ref: "activities:c", fecha: "2026-09-08", fuente: "Actividad del curso de la estudiante: Taller Relaciones sanas", texto: "35 estudiantes", beneficiarios: { estudiantes: 35 }, alcance: "curso" },
+      { ref: "activities:o1", fecha: "2026-09-10", fuente: "Actividad institucional: Taller Relaciones sanas", texto: "40 estudiantes", beneficiarios: { estudiantes: 40 }, alcance: "institucional" },
+      { ref: "activities:o2", fecha: "2026-09-15", fuente: "Actividad institucional: Taller Relaciones sanas", texto: "38 estudiantes", beneficiarios: { estudiantes: 38 }, alcance: "institucional" },
+      { ref: "activities:x", fecha: "2026-09-09", fuente: "Actividad del curso de la estudiante: Otro taller", texto: "35 estudiantes", beneficiarios: { estudiantes: 35 }, alcance: "curso" },
+    ];
+    const { aceptadas } = validarPropuestas({
+      propuestas: [{ proceso: "proc-8", fuentes: ["activities:o1", "activities:o2"], inicio: "10/09/2026", fin: "15/09/2026", ejecutor: "DECE", descripcion: "Taller «Relaciones sanas» en varios cursos de la institución.", beneficiarios: { estudiantes: 78 }, tipo_hecho: "confirmado" }],
+      candidatos: C,
+      rango: RANGO,
+    });
+    const i = aceptadas[0].intervencion;
+    expect(i.fuentes.map((f) => f.ref).sort()).toEqual(["activities:c", "activities:o1", "activities:o2"]);
+    expect(i.beneficiarios).toEqual({ estudiantes: 113 });
+    expect([i.inicio, i.fin]).toEqual(["08/09/2026", "15/09/2026"]);
+    expect(aceptadas[0].avisos.join(" ")).toMatch(/misma temática/);
   });
 });

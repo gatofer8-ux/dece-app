@@ -30,6 +30,7 @@ import {
   PROCESO_PREVENCION,
   AVISO_NO_EXCLUSIVA,
   AVISO_ES_DEL_CURSO,
+  PROCESOS_VICTIMA,
 } from "./bimonthlyModel";
 
 export interface FuenteCandidata {
@@ -242,6 +243,7 @@ export function validarPropuestas(opts: {
         const n = Number((p.beneficiarios as Record<string, unknown>)[k]);
         if (!Number.isFinite(n) || n <= 0) continue;
         const desdeFuente = fuentes.some((f) => f.beneficiarios?.[k] === n) || (fuentes.length > 1 && suma(k) === Math.round(n));
+        if (k === "estudiantes" && Math.round(n) === 1 && PROCESOS_VICTIMA.includes(procesoId)) continue; // se fija abajo (la víctima)
         if (desdeFuente || cantidades[k]?.has(Math.round(n))) beneficiarios[k] = Math.round(n);
         else avisos.push(`Cantidad de ${k} (${n}) sin respaldo en la fuente: no se incorporó.`);
       }
@@ -249,6 +251,11 @@ export function validarPropuestas(opts: {
     const estadoTxt = txt(p.estado, 40);
     let estado: EstadoIntervencion = estadoTxt in ESTADOS_INTERVENCION ? (estadoTxt as EstadoIntervencion) : "PENDIENTE_VERIFICACION";
     if (fin === "En proceso") estado = "EN_PROCESO";
+    // Apartados de la víctima: la persona acompañada es la estudiante (1), salvo servicio no recibido.
+    if (PROCESOS_VICTIMA.includes(procesoId) && fuentes.every((f) => !colectiva(f))) {
+      if (estado === "SERVICIO_NO_RECIBIDO" || estado === "NO_APLICA") delete beneficiarios.estudiantes;
+      else beneficiarios.estudiantes = 1;
+    }
     if (tipoHecho === "pendiente") {
       if (estado !== "EN_PROCESO") estado = "PENDIENTE_VERIFICACION";
       avisos.push("No consta informe o constancia de ejecución: verifique que se realizó antes de mantenerla en el informe.");
@@ -277,6 +284,7 @@ export function validarPropuestas(opts: {
     vistas.add(clave);
     aceptadas.push({ procesoId, intervencion, avisos });
   }
+  completarTematicasDelCurso(aceptadas, opts.candidatos, opts.rango);
   aceptadas.sort((a, b) => (aIso(a.intervencion.inicio) || "").localeCompare(aIso(b.intervencion.inicio) || ""));
   return { aceptadas, rechazadas };
 }
@@ -336,4 +344,45 @@ export function avisoPropuestasSinIncorporar(propuestas: { elegida: boolean; fue
   if (pendientes === 0)
     return "Quedan propuestas sin revisar en la vista previa. Pulse «Descartar todas» o elija las que quiera incorporar antes de guardar.";
   return `Hay ${pendientes} propuesta(s) de la IA sin incorporar: todavía no forman parte del informe. Pulse «Incorporar seleccionadas» (o «Descartar todas») y luego guarde; si guarda ahora, esos apartados quedarían en blanco.`;
+}
+
+/** Título de una actividad sin el prefijo del módulo («Actividad institucional: X» → «x»). */
+const tituloActividad = (fuente: string) =>
+  fuente
+    .replace(/^[^:]*:\s*/, "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/**
+ * «Acciones preventivas» agrupa por temática con el total de todos los cursos: si la IA dejó fuera
+ * la actividad del curso de la estudiante con el mismo título, se añade a la intervención, se
+ * suman sus participantes y se amplían las fechas.
+ */
+export function completarTematicasDelCurso(aceptadas: PropuestaValidada[], candidatos: FuenteCandidata[], rango: { desde: string; hasta: string }) {
+  for (const a of aceptadas) {
+    if (a.procesoId !== PROCESO_PREVENCION) continue;
+    const i = a.intervencion;
+    const refs = new Set(i.fuentes.map((f) => f.ref));
+    const actuales = candidatos.filter((c) => refs.has(c.ref));
+    const titulos = new Set(actuales.map((c) => tituloActividad(c.fuente)).filter(Boolean));
+    const extra = candidatos.filter(
+      (c) => c.alcance === "curso" && !refs.has(c.ref) && titulos.has(tituloActividad(c.fuente)) && c.fecha.slice(0, 10) >= rango.desde && c.fecha.slice(0, 10) <= rango.hasta
+    );
+    if (extra.length === 0) continue;
+    for (const k of Object.keys(CATEGORIAS_BENEFICIARIOS) as CategoriaBeneficiario[]) {
+      const antes = actuales.reduce((t, f) => t + (f.beneficiarios?.[k] || 0), 0);
+      if (antes > 0 && i.beneficiarios[k] === antes && actuales.every((f) => (f.beneficiarios?.[k] || 0) > 0))
+        i.beneficiarios[k] = antes + extra.reduce((t, f) => t + (f.beneficiarios?.[k] || 0), 0);
+    }
+    i.fuentes.push(...extra.map((f) => ({ ref: f.ref, modulo: f.fuente, fecha: f.fecha.slice(0, 10), enlace: f.enlace, alcance: f.alcance })));
+    const fechas = i.fuentes.map((f) => f.fecha).filter((f) => f >= rango.desde && f <= rango.hasta).sort();
+    const ini = aIso(i.inicio);
+    if (fechas.length && (!ini || fechas[0] < ini)) i.inicio = aDmy(fechas[0]);
+    const fin = aIso(i.fin);
+    if (fin && fechas.length && fechas[fechas.length - 1] > fin) i.fin = aDmy(fechas[fechas.length - 1]);
+    a.avisos.push("Se sumó la actividad del curso de la estudiante con la misma temática (también consta en «Apoyo psicológico a la comunidad educativa»).");
+  }
 }

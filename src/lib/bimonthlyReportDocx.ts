@@ -85,7 +85,7 @@ const FIRMAS = [2837, 3403, 3401];
 
 export async function generateBimonthlyReportDocx(report: BimonthlyReportRow): Promise<Buffer> {
   // Una fila real por intervención; la celda del proceso se combina verticalmente.
-  const procesos = leerDatosBimensuales(report.processes_data).procesos.map(filasDeProceso);
+  const procesos = leerDatosBimensuales(report.processes_data).procesos.map((p) => filasDeProceso(p, { marcarVacios: true }));
   const firmas = parseDocxSignatures(report.signatures_json);
   const buscar = (...ids: string[]) => firmas.find((s) => ids.includes(s.signer_id || "")) || null;
   const tipoFirma = (s: DocxSignerInfo | null) => (s?.tipo === "digital" ? "DIGITAL" : s?.tipo === "fisica" ? "FISICA" : report.signature_type);

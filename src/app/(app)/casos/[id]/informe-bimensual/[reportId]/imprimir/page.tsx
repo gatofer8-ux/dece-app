@@ -42,7 +42,7 @@ export default async function ImprimirInformeBimensualPage({
   const reviewedSig = signatures.reviewed;
   const approvedSig = signatures.approved;
   // Una fila por intervención; la celda del proceso abarca todas sus filas.
-  const procesos = leerDatosBimensuales(report.processes_data).procesos.map(filasDeProceso);
+  const procesos = leerDatosBimensuales(report.processes_data).procesos.map((p) => filasDeProceso(p, { marcarVacios: true }));
 
   return (
     <div className="bg-white min-h-screen py-6 px-4 sm:px-8 text-black text-xs print:py-0 print:px-0">

@@ -92,12 +92,13 @@ export const EJEMPLOS_REDACCION_BIMENSUAL: { proceso: string; ejecutor: string; 
   { proceso: "proc-3", ejecutor: "Representante legal", descripcion: "La representante legal refiere que no asiste a terapia psicológica." },
   { proceso: "proc-4", ejecutor: "DECE (Atención psicosocial)", descripcion: "Círculo restaurativo con el curso de la estudiante (grado y paralelo)." },
   { proceso: "proc-5", ejecutor: "Centro de Salud N.º X", descripcion: "La estudiante refiere que asiste a controles médicos en el centro de salud." },
+  { proceso: "proc-5", ejecutor: "Estudiante", descripcion: "La estudiante refiere que no recibe acompañamiento médico." },
   { proceso: "proc-7", ejecutor: "DECE", descripcion: "Participación en la junta de curso en la que se socializa el acompañamiento psicosocial realizado con la estudiante." },
   { proceso: "proc-7", ejecutor: "Docente", descripcion: "El docente refiere no encontrar novedades en el ámbito académico de la estudiante." },
   { proceso: "proc-7", ejecutor: "Vicerrector/a", descripcion: "Refiere no encontrar novedades en el ámbito académico de la estudiante." },
   { proceso: "proc-7", ejecutor: "Representante legal", descripcion: "Refiere que su representada mantiene un buen rendimiento académico." },
   { proceso: "proc-8", ejecutor: "DECE", descripcion: "Taller de sensibilización sobre acoso escolar." },
-  { proceso: "proc-8", ejecutor: "DECE", descripcion: "Taller «Relaciones sanas» en los cursos de la institución donde se trabajó la temática (total de participantes de todos esos cursos)." },
+  { proceso: "proc-8", ejecutor: "DECE", descripcion: "Taller «Relaciones sanas» en varios cursos de la institución." },
 ];
 
 /** Ejemplos en texto para la IA. */
@@ -148,6 +149,12 @@ export interface FuenteIntervencion {
 
 /** Apartado que solo admite actividades exclusivas del curso de la estudiante (o del expediente). */
 export const PROCESO_CURSO = "proc-4";
+/**
+ * Apartados dirigidos a la víctima: el número de personas que reciben el acompañamiento es la
+ * estudiante (1), como en el ejemplo de llenado, salvo que el servicio no se reciba.
+ */
+export const PROCESOS_VICTIMA = ["proc-1", "proc-2", "proc-5", "proc-7"];
+
 /** Apartado de las acciones preventivas institucionales (no exclusivas del curso). */
 export const PROCESO_PREVENCION = "proc-8";
 export const AVISO_ES_DEL_CURSO =
@@ -439,10 +446,18 @@ export interface FilaExportacion {
   fin: string;
 }
 
-export function filasDeProceso(p: ProcesoBimensual): FilaExportacion[] {
+/** «NO APLICA», como lo escribe el ejemplo de llenado en texto, personas y fechas. */
+export const NO_APLICA = "NO APLICA";
+/** Apartado sin registros ni estado: se marca para completar en lugar de dejar la celda en blanco. */
+export const APARTADO_POR_COMPLETAR = "[COMPLETAR] Sin registros de este proceso en el periodo.";
+const sinServicio = (e: EstadoIntervencion | undefined) => e === "NO_APLICA" || e === "SERVICIO_NO_RECIBIDO";
+
+export function filasDeProceso(p: ProcesoBimensual, opciones: { marcarVacios?: boolean } = {}): FilaExportacion[] {
   const validas = p.intervenciones.filter((i) => i.descripcion.trim() || i.ejecutor.trim());
   if (validas.length === 0) {
-    const texto = p.estado ? ESTADOS_INTERVENCION[p.estado] + (p.nota ? `\n${p.nota}` : "") : p.nota || "";
+    if (sinServicio(p.estado))
+      return [{ proceso: p.nombre, texto: NO_APLICA + (p.nota ? `\n${p.nota}` : ""), personas: NO_APLICA, inicio: NO_APLICA, fin: NO_APLICA }];
+    const texto = p.estado ? ESTADOS_INTERVENCION[p.estado] + (p.nota ? `\n${p.nota}` : "") : p.nota || (opciones.marcarVacios ? APARTADO_POR_COMPLETAR : "");
     return [{ proceso: p.nombre, texto, personas: "", inicio: "", fin: "" }];
   }
   // Acompañamiento legal con instancias externas: se abre con la frase del ejemplo de llenado.
@@ -450,7 +465,7 @@ export function filasDeProceso(p: ProcesoBimensual): FilaExportacion[] {
   return validas.map((i, n) => ({
     proceso: p.nombre,
     texto: (conIntro && n === 0 ? `${INTRO_ACOMPANAMIENTO_LEGAL}\n` : "") + textoIntervencion(i),
-    personas: textoBeneficiarios(i.beneficiarios),
+    personas: sinServicio(i.estado) ? NO_APLICA : textoBeneficiarios(i.beneficiarios),
     inicio: i.inicio,
     fin: i.fin || (i.estado === "EN_PROCESO" ? "En proceso" : ""),
   }));
