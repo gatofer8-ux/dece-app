@@ -21,8 +21,92 @@ export const PROCESOS_BIMENSUALES: { id: string; nombre: string; ayuda: string }
   { id: "proc-5", nombre: "Acompañamiento médico a la o a las víctimas", ayuda: "Atenciones y controles médicos, derivaciones médicas y coordinación con establecimientos de salud." },
   { id: "proc-6", nombre: "Acompañamiento médico a familiares de la o las víctimas", ayuda: "Solo actuaciones médicas de familiares pertinentes al caso." },
   { id: "proc-7", nombre: "Acompañamiento pedagógico a la o a las víctimas", ayuda: "Docentes, tutor, juntas de curso, ajustes razonables, Vicerrectorado, Inspección, seguimiento académico." },
-  { id: "proc-8", nombre: "Acciones preventivas a favor de la comunidad educativa", ayuda: "Talleres, campañas, minutos cívicos, ferias, EIS y socialización de rutas ejecutados por el DECE en el periodo para toda la institución o para cursos distintos del de la estudiante. Las actividades exclusivas de su curso van en «Apoyo psicológico a la comunidad educativa»; los registros individuales del expediente no van aquí." },
+  { id: "proc-8", nombre: "Acciones preventivas a favor de la comunidad educativa", ayuda: "Talleres, campañas, minutos cívicos, ferias, EIS y socialización de rutas ejecutados por el DECE en el periodo para toda la institución o para cursos distintos del de la estudiante. Se agrupa por temática: una sola línea por tema con el total de participantes de todos los cursos donde se trabajó, incluido el de la estudiante si el mismo tema también se dio en otros cursos. Un tema trabajado solo en su curso va únicamente en «Apoyo psicológico a la comunidad educativa»; los registros individuales del expediente no van aquí." },
 ];
+
+/**
+ * Directrices de llenado de cada apartado (columna «¿Quiénes ejecutarán?» y fechas), según el
+ * ejemplo de llenado del «Seguimiento al Plan de Acompañamiento Institucional» (E.D3.C1.DE13).
+ * Solo indican QUÉ escribir y POR QUÉ ACTORES; el formato del informe no cambia.
+ */
+export interface DirectrizLlenado {
+  /** Actores o instancias que encabezan el texto («ejecutor» de cada intervención). */
+  actores: string;
+  /** Qué describir de cada actor. */
+  describir: string;
+  /** Qué fechas registrar en inicio y fin. */
+  fechas: string;
+}
+
+const SALUD = "Instancia de salud (pública o privada) que brinda el servicio.";
+const FECHAS_VICTIMA =
+  "Las fechas en que la estudiante asiste, conforme al certificado o verificable (registro de asistencia o ficha de seguimiento del modelo de gestión).";
+const FECHAS_REPRESENTANTE =
+  "Las fechas en que el/la representante legal asistió al DECE, conforme al verificable (registro de asistencia o ficha de seguimiento del modelo de gestión).";
+
+export const DIRECTRICES_LLENADO: Record<string, DirectrizLlenado> = {
+  "proc-1": {
+    actores: "Fiscalía, Junta Cantonal de Protección de Derechos, Junta Distrital de Resolución de Conflictos u otras instancias judiciales.",
+    describir: "El acompañamiento y seguimiento que brinda cada instancia en el periodo.",
+    fechas:
+      "Inicio: la fecha en que inicia el proceso o la de inicio del año lectivo. Fin: «En proceso»; en el último bimestre del año lectivo (mayo-junio en Sierra-Amazonía, enero-febrero en Costa-Galápagos), la fecha de fin del año lectivo.",
+  },
+  "proc-2": { actores: SALUD, describir: "Lo que la estudiante y/o su representante legal refieren (según la aprobación del consentimiento informado).", fechas: FECHAS_VICTIMA },
+  "proc-3": { actores: SALUD, describir: "Lo que el/la representante legal refiere.", fechas: FECHAS_REPRESENTANTE },
+  "proc-4": {
+    actores: "DECE (Atención psicosocial).",
+    describir: "Las actividades a nivel MICRO (mismo paralelo o año de la estudiante) realizadas por el DECE.",
+    fechas: "Las fechas de las actividades.",
+  },
+  "proc-5": { actores: SALUD, describir: "Lo que la estudiante y/o su representante legal refieren (según la aprobación del consentimiento informado).", fechas: FECHAS_VICTIMA },
+  "proc-6": { actores: SALUD, describir: "Lo que el/la representante legal refiere.", fechas: FECHAS_REPRESENTANTE },
+  "proc-7": {
+    actores: "DECE, Docente, Vicerrector/a, DAI y Representante legal (uno por uno).",
+    describir: "DECE: la acción que realizó. Docente, Vicerrector/a y DAI: lo que refiere cada uno. Representante legal: lo que refiere.",
+    fechas: "Las fechas en que el DECE aborda al docente, al vicerrector/a y al DAI, y la fecha en que el/la representante legal se acercó al DECE.",
+  },
+  "proc-8": {
+    actores: "DECE.",
+    describir:
+      "Las actividades a nivel MACRO (toda la comunidad educativa) realizadas por el DECE, agrupadas por temática: una línea por tema con el total de participantes de todos los cursos (incluido el de la estudiante si el tema también se trabajó en otros cursos), sin una entrada aparte solo para su curso.",
+    fechas: "Las fechas de las actividades (de la primera a la última de cada temática).",
+  },
+};
+
+/** Texto de la directriz de un apartado, para la pantalla y para la IA. */
+export function textoDirectriz(id: string): string {
+  const d = DIRECTRICES_LLENADO[id];
+  return d ? `Actores: ${d.actores} Describir: ${d.describir} Fechas: ${d.fechas}` : "";
+}
+
+/**
+ * Ejemplos de redacción por actor (estilo del ejemplo de llenado del Seguimiento bimensual).
+ * Muestran la FORMA de escribir: la IA no debe copiar sus contenidos.
+ */
+export const EJEMPLOS_REDACCION_BIMENSUAL: { proceso: string; ejecutor: string; descripcion: string }[] = [
+  { proceso: "proc-1", ejecutor: "Fiscalía", descripcion: "(Abre el apartado: «Se brinda el acompañamiento y seguimiento continuo desde las siguientes instancias:»; una viñeta por instancia.)" },
+  { proceso: "proc-2", ejecutor: "Centro de Salud N.º X", descripcion: "La estudiante refiere que asiste de manera mensual a terapia psicológica en el centro de salud." },
+  { proceso: "proc-2", ejecutor: "Representante legal", descripcion: "La madre refiere al DECE institucional que su hija no asiste a terapia psicológica." },
+  { proceso: "proc-2", ejecutor: "Representante legal", descripcion: "No se cuenta con consentimiento informado por parte de los representantes legales." },
+  { proceso: "proc-3", ejecutor: "Centro de Salud N.º X", descripcion: "El representante legal refiere que recibe psicoterapia familiar una vez al mes." },
+  { proceso: "proc-3", ejecutor: "Representante legal", descripcion: "La representante legal refiere que no asiste a terapia psicológica." },
+  { proceso: "proc-4", ejecutor: "DECE (Atención psicosocial)", descripcion: "Círculo restaurativo con el curso de la estudiante (grado y paralelo)." },
+  { proceso: "proc-5", ejecutor: "Centro de Salud N.º X", descripcion: "La estudiante refiere que asiste a controles médicos en el centro de salud." },
+  { proceso: "proc-7", ejecutor: "DECE", descripcion: "Participación en la junta de curso en la que se socializa el acompañamiento psicosocial realizado con la estudiante." },
+  { proceso: "proc-7", ejecutor: "Docente", descripcion: "El docente refiere no encontrar novedades en el ámbito académico de la estudiante." },
+  { proceso: "proc-7", ejecutor: "Vicerrector/a", descripcion: "Refiere no encontrar novedades en el ámbito académico de la estudiante." },
+  { proceso: "proc-7", ejecutor: "Representante legal", descripcion: "Refiere que su representada mantiene un buen rendimiento académico." },
+  { proceso: "proc-8", ejecutor: "DECE", descripcion: "Taller de sensibilización sobre acoso escolar." },
+  { proceso: "proc-8", ejecutor: "DECE", descripcion: "Taller «Relaciones sanas» en los cursos de la institución donde se trabajó la temática (total de participantes de todos esos cursos)." },
+];
+
+/** Ejemplos en texto para la IA. */
+export function textoEjemplosRedaccion(): string {
+  return EJEMPLOS_REDACCION_BIMENSUAL.map((e) => `- ${e.proceso} · ejecutor «${e.ejecutor}» · descripcion «${e.descripcion}»`).join("\n");
+}
+
+/** Apertura del acompañamiento legal cuando actúan instancias externas (ejemplo de llenado). */
+export const INTRO_ACOMPANAMIENTO_LEGAL = "Se brinda el acompañamiento y seguimiento continuo desde las siguientes instancias:";
 
 export const ESTADOS_INTERVENCION = {
   SIN_INFORMACION: "Sin información registrada",
@@ -361,9 +445,11 @@ export function filasDeProceso(p: ProcesoBimensual): FilaExportacion[] {
     const texto = p.estado ? ESTADOS_INTERVENCION[p.estado] + (p.nota ? `\n${p.nota}` : "") : p.nota || "";
     return [{ proceso: p.nombre, texto, personas: "", inicio: "", fin: "" }];
   }
-  return validas.map((i) => ({
+  // Acompañamiento legal con instancias externas: se abre con la frase del ejemplo de llenado.
+  const conIntro = p.id === "proc-1" && validas.some((i) => i.ejecutor.trim() && !/^dece\b/i.test(i.ejecutor.trim()));
+  return validas.map((i, n) => ({
     proceso: p.nombre,
-    texto: textoIntervencion(i),
+    texto: (conIntro && n === 0 ? `${INTRO_ACOMPANAMIENTO_LEGAL}\n` : "") + textoIntervencion(i),
     personas: textoBeneficiarios(i.beneficiarios),
     inicio: i.inicio,
     fin: i.fin || (i.estado === "EN_PROCESO" ? "En proceso" : ""),
@@ -425,9 +511,14 @@ export function validarIntervencion(i: IntervencionBimensual, rango: { desde: st
 }
 
 /** Clave para detectar intervenciones duplicadas (mismo proceso, misma fuente o mismo texto y fecha). */
+/** Actor normalizado para distinguir intervenciones de una misma fuente («Docente tutora» = «docente tutora»). */
+const actorClave = (ejecutor: string) =>
+  ejecutor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
 export function claveDuplicado(procesoId: string, i: IntervencionBimensual): string {
   const refs = i.fuentes.map((f) => f.ref).sort().join(",");
-  if (refs) return `${procesoId}|${refs}`;
+  // Llenado por actores: una misma fuente puede dar una intervención por actor en el mismo apartado.
+  if (refs) return `${procesoId}|${refs}|${actorClave(i.ejecutor)}`;
   return `${procesoId}|${aIso(i.inicio) || ""}|${i.descripcion.trim().toLowerCase().replace(/\s+/g, " ").slice(0, 120)}`;
 }
 

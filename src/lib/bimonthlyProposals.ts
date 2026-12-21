@@ -6,7 +6,8 @@
  *  - la fecha de inicio está en el periodo o, si es anterior, hay una fuente con fecha del periodo
  *    (continuidad documentada); nunca posterior al periodo;
  *  - lo planificado no se incorpora como ejecutado;
- *  - las cantidades de beneficiarios solo se aceptan si el número aparece en la fuente;
+ *  - las cantidades de beneficiarios solo se aceptan si el número aparece en la fuente o es la suma
+ *    de los participantes registrados en las fuentes citadas (actividad agrupada por temática);
  *  - sin duplicados (misma fuente y proceso, o ya incorporada al informe).
  * Módulo puro: sin base de datos ni IA.
  */
@@ -233,12 +234,14 @@ export function validarPropuestas(opts: {
     // Beneficiarios: solo cantidades que constan en la fuente.
     const textoFuentes = fuentes.map((f) => `${f.fuente} ${f.texto}`).join(" ");
     const cantidades = cantidadesEnTexto(textoFuentes);
+    // Una actividad agrupada por temática (varios cursos) suma los participantes de sus fuentes.
+    const suma = (k: CategoriaBeneficiario) => fuentes.reduce((t, f) => t + (f.beneficiarios?.[k] || 0), 0);
     const beneficiarios: Beneficiarios = {};
     if (p.beneficiarios && typeof p.beneficiarios === "object") {
       for (const k of Object.keys(CATEGORIAS_BENEFICIARIOS) as CategoriaBeneficiario[]) {
         const n = Number((p.beneficiarios as Record<string, unknown>)[k]);
         if (!Number.isFinite(n) || n <= 0) continue;
-        const desdeFuente = fuentes.some((f) => f.beneficiarios?.[k] === n);
+        const desdeFuente = fuentes.some((f) => f.beneficiarios?.[k] === n) || (fuentes.length > 1 && suma(k) === Math.round(n));
         if (desdeFuente || cantidades[k]?.has(Math.round(n))) beneficiarios[k] = Math.round(n);
         else avisos.push(`Cantidad de ${k} (${n}) sin respaldo en la fuente: no se incorporó.`);
       }

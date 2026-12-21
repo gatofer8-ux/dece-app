@@ -11,6 +11,7 @@ import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
 import {
   PROCESOS_BIMENSUALES,
+  DIRECTRICES_LLENADO,
   ESTADOS_INTERVENCION,
   CATEGORIAS_BENEFICIARIOS,
   SIN_REGISTROS,
@@ -583,6 +584,14 @@ export default function MatrizIntervenciones({
               {abierto && (
                 <div className="p-3 space-y-2.5">
                   <p className="text-[11px] text-slate-500">{def?.ayuda}</p>
+                  {DIRECTRICES_LLENADO[p.id] && (
+                    <div className="rounded border border-sky-200 bg-sky-50 px-2 py-1.5 text-[11px] text-sky-900 space-y-0.5">
+                      <p className="font-semibold">Cómo se llena</p>
+                      <p><b>Actores:</b> {DIRECTRICES_LLENADO[p.id].actores}</p>
+                      <p><b>Describir:</b> {DIRECTRICES_LLENADO[p.id].describir}</p>
+                      <p><b>Fechas:</b> {DIRECTRICES_LLENADO[p.id].fechas}</p>
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-2 items-center">
                     <input
                       value={instrucciones[p.id] || ""}
