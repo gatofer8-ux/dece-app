@@ -1683,7 +1683,10 @@ export async function draftObservationComment(opts: {
   targetQuestion: string;
   targetQuestionGuidance?: string;
   userDraft?: string;
-}): Promise<{ text: string } | { error: string }> {
+  /** Respuesta que el profesional ya marcó en la fila: la IA la respeta. */
+  respuestaMarcada?: "SI" | "NO" | "";
+}): Promise<{ text: string; respuesta: "SI" | "NO" } | { error: string }> {
+  const marcada = opts.respuestaMarcada === "SI" || opts.respuestaMarcada === "NO" ? opts.respuestaMarcada : "";
   const prompt = `Eres un/a profesional del Departamento de Consejería Estudiantil (DECE) del Ministerio de Educación de Ecuador.
 Estás completando la "FICHA DE OBSERVACIÓN OFICIAL" de un/a estudiante atendido/a en la institución educativa.
 
@@ -1703,22 +1706,73 @@ PREGUNTA DE OBSERVACIÓN CONDUCTUAL A REDACTAR:
 ${opts.targetQuestionGuidance ? `(Pauta técnica orientativa: ${opts.targetQuestionGuidance})` : ""}
 ${opts.userDraft ? `(Borrador iniciado por el profesional: "${opts.userDraft}")` : ""}
 
-DIRECTRICES TÉCNICAS DE REDACCIÓN DECE:
-1. Redacta de 1 a 3 oraciones sumamente profesionales, empáticas, objetivas, técnicas y no revictimizantes ni estigmatizantes.
-2. Articula de forma natural la conducta observada con el impacto emocional derivado de la situación reportada en el expediente y con los demás indicadores marcados en la ficha (ejemplo: "Durante el espacio de observación / entrevista, la estudiante presentó episodios de llanto contenido y visible afectación emocional al abordar la situación referida, evidenciando necesidad de pausas y contención...").
-3. Mantén un tono formal de reporte de observación psicológica-socioeducativa ecuatoriana.
-4. Responde ÚNICAMENTE con el texto final del comentario, sin saludos, sin explicaciones ni comillas envolventes.`;
+RESPUESTA SÍ / NO (casillero de la ficha):
+${marcada
+  ? `- El profesional ya marcó «${marcada}». Tu comentario DEBE ser coherente con esa respuesta.`
+  : `- Decide si la conducta de la pregunta SE EVIDENCIA ("SI") o NO se evidencia ("NO"), solo con lo que consta en el borrador, en las respuestas ya registradas y en el expediente.
+- Marca "SI" únicamente si hay indicios concretos de esa conducta. Si no hay información que la respalde, la respuesta es "NO" (no la supongas por el tipo de caso).`}
 
-  const res = await generateWithFallback({ prompt });
+DIRECTRICES TÉCNICAS DE REDACCIÓN DECE:
+1. Redacta de 1 a 3 oraciones profesionales, objetivas, técnicas y no revictimizantes ni estigmatizantes.
+2. Si la respuesta es "SI", describe la conducta observada y su relación con la situación del expediente (ejemplo: "Durante el espacio de observación, la estudiante presentó episodios de llanto contenido al abordar la situación referida, evidenciando necesidad de pausas y contención.").
+3. Si la respuesta es "NO", indica lo que sí se observó en ese aspecto (ejemplo: "Durante la observación no se evidencian conductas de agresividad; mantiene un trato respetuoso con sus pares y docentes.").
+4. Tono formal de reporte de observación psicosocial ecuatoriana.
+5. Responde ÚNICAMENTE con JSON: {"respuesta":"SI" o "NO","comentario":"texto"}`;
+
+  const res = await generateWithFallback({ prompt, temperature: 0.2, perfil: "precision" });
   if ("error" in res) {
     return { error: res.error };
   }
-  const text = res.text.trim();
-  if (text) {
-    return { text };
-  }
+  const leido = leerComentarioObservacion(res.text);
+  if (!leido) return { error: "No se pudo generar la redacción de la observación." };
+  return { text: leido.comentario, respuesta: marcada || leido.respuesta };
+}
 
-  return { error: "No se pudo generar la redacción de la observación." };
+/**
+ * Lee la respuesta de la IA para una fila de la ficha de observación: JSON {respuesta, comentario}
+ * o, si el modelo respondió solo con texto, deduce el SÍ/NO del propio comentario.
+ */
+const sinTildes = (v: unknown) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+/** "SI"/"sí"/true → SI; "NO"/false → NO; otro valor → el predeterminado. */
+export function siNo(v: unknown, def: "SI" | "NO"): "SI" | "NO" {
+  if (v === true) return "SI";
+  if (v === false) return "NO";
+  const t = sinTildes(v).toUpperCase();
+  return t === "SI" ? "SI" : t === "NO" ? "NO" : def;
+}
+function verdadero(v: unknown): boolean {
+  return v === true || /^(true|si)$/i.test(sinTildes(v));
+}
+function listaPermitida(v: unknown, permitidos: string[]): string[] {
+  if (!Array.isArray(v)) return [];
+  return Array.from(new Set(v.map((x) => sinTildes(x).toLowerCase()).filter((x) => permitidos.includes(x))));
+}
+
+export function leerComentarioObservacion(texto: string): { respuesta: "SI" | "NO"; comentario: string } | null {
+  const crudo = (texto || "").trim();
+  if (!crudo) return null;
+  const m = crudo.match(/\{[\s\S]*\}/);
+  if (m) {
+    try {
+      const o = JSON.parse(m[0]) as { respuesta?: unknown; comentario?: unknown };
+      const comentario = typeof o.comentario === "string" ? o.comentario.trim() : "";
+      if (comentario) {
+        const r = String(o.respuesta || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
+        return { respuesta: r === "SI" ? "SI" : r === "NO" ? "NO" : respuestaPorComentario(comentario), comentario };
+      }
+    } catch {
+      /* cae al texto plano */
+    }
+  }
+  const comentario = crudo.replace(/^["«]|["»]$/g, "").trim();
+  return comentario ? { respuesta: respuestaPorComentario(comentario), comentario } : null;
+}
+
+/** «No se evidencia/observa/identifica…», «sin evidencia de…» → NO; lo demás → SI. */
+export function respuestaPorComentario(comentario: string): "SI" | "NO" {
+  return /\b(no se (evidencia|observa|identifica|aprecia|registra|presenta|detecta)n?|no (evidencia|presenta|muestra|manifiesta)n?|sin (evidencia|indicios|indicadores|presencia)|ausencia de)\b/i.test(comentario)
+    ? "NO"
+    : "SI";
 }
 
 /**
@@ -1756,21 +1810,27 @@ ${lineaGeneroEstudiante(opts.studentGender)}
 RESULTADOS DE LA OBSERVACIÓN CONDUCTUAL (17 preguntas y comentarios):
 ${opts.observationSummary}
 
-Debes responder ÚNICAMENTE con un objeto JSON válido con esta estructura exacta:
+CRITERIOS (cada SÍ/NO debe salir de los resultados de arriba, no del ejemplo):
+- "requires_dece": "SI" si hay indicadores emocionales o conductuales marcados en SÍ que requieran atención psicosocial; "NO" si la observación no los evidencia.
+- "requires_other": "SI" solo si la observación sugiere evaluación psicopedagógica, de lenguaje o médica; si es "NO", "requires_other_detail" va vacío.
+- "internal_referral_suggested" / "external_referral_suggested": true solo si está justificado por lo observado; si es false, su lista va vacía.
+- Valores permitidos: internal_departments ⊂ ["inspeccion","inclusion","medico","otro"]; external_departments ⊂ ["medica","psicologica","udai","otro"].
+
+Debes responder ÚNICAMENTE con un objeto JSON válido con esta estructura (sustituye cada valor según tu análisis):
 {
-  "requires_dece": "SI",
-  "requires_dece_detail": "A partir de la entrevista/observación realizada y de los indicadores emocionales observados, se identifica la necesidad de brindar atención psicosocial desde el Departamento de Consejería Estudiantil, con el fin de proporcionar contención emocional, acompañamiento permanente y seguimiento del bienestar integral de la/el estudiante, garantizando el enfoque de protección y el interés superior de la niñez y adolescencia.",
-  "requires_other": "NO",
+  "requires_dece": "SI" o "NO",
+  "requires_dece_detail": "si es SI: detalle técnico de la atención psicosocial requerida (p. ej. contención emocional, acompañamiento y seguimiento del bienestar integral); si es NO: texto vacío",
+  "requires_other": "SI" o "NO",
   "requires_other_detail": "",
-  "internal_referral_suggested": false,
+  "internal_referral_suggested": true o false,
   "internal_departments": [],
   "internal_other": "",
-  "external_referral_suggested": true,
-  "external_departments": ["psicologica"],
+  "external_referral_suggested": true o false,
+  "external_departments": [],
   "external_other": ""
 }`;
 
-  const res = await generateWithFallback({ prompt });
+  const res = await generateWithFallback({ prompt, temperature: 0.2, perfil: "precision" });
   if ("error" in res) {
     return { error: res.error };
   }
@@ -1779,16 +1839,16 @@ Debes responder ÚNICAMENTE con un objeto JSON válido con esta estructura exact
     try {
       const parsed = JSON.parse(match[0]);
       return {
-        requires_dece: parsed.requires_dece === "NO" ? "NO" : "SI",
+        requires_dece: siNo(parsed.requires_dece, "SI"),
         requires_dece_detail: String(parsed.requires_dece_detail || ""),
-        requires_other: parsed.requires_other === "SI" ? "SI" : "NO",
-        requires_other_detail: String(parsed.requires_other_detail || ""),
-        internal_referral_suggested: Boolean(parsed.internal_referral_suggested),
-        internal_departments: Array.isArray(parsed.internal_departments) ? parsed.internal_departments : [],
-        internal_other: String(parsed.internal_other || ""),
-        external_referral_suggested: Boolean(parsed.external_referral_suggested),
-        external_departments: Array.isArray(parsed.external_departments) ? parsed.external_departments : [],
-        external_other: String(parsed.external_other || ""),
+        requires_other: siNo(parsed.requires_other, "NO"),
+        requires_other_detail: siNo(parsed.requires_other, "NO") === "SI" ? String(parsed.requires_other_detail || "") : "",
+        internal_referral_suggested: verdadero(parsed.internal_referral_suggested),
+        internal_departments: verdadero(parsed.internal_referral_suggested) ? listaPermitida(parsed.internal_departments, ["inspeccion", "inclusion", "medico", "otro"]) : [],
+        internal_other: verdadero(parsed.internal_referral_suggested) ? String(parsed.internal_other || "") : "",
+        external_referral_suggested: verdadero(parsed.external_referral_suggested),
+        external_departments: verdadero(parsed.external_referral_suggested) ? listaPermitida(parsed.external_departments, ["medica", "psicologica", "udai", "otro"]) : [],
+        external_other: verdadero(parsed.external_referral_suggested) ? String(parsed.external_other || "") : "",
       };
     } catch {}
   }
