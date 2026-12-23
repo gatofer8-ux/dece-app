@@ -85,3 +85,39 @@ describe("Modelos para el informe bimensual", () => {
     expect(ordenarPorPrecision(["llama-3.3-70b-versatile", "openai/gpt-oss-120b"])).toEqual(["openai/gpt-oss-120b", "llama-3.3-70b-versatile"]);
   });
 });
+
+describe("Acciones preventivas vinculadas a la violencia sexual", () => {
+  it("conserva las de prevención y descarta conmemoraciones sin vínculo", async () => {
+    const { vinculadaAPrevencionViolenciaSexual: v } = await import("./bimonthlyModel");
+    for (const t of [
+      "Taller «Relaciones sanas y señales de control en el noviazgo» dirigido a la comunidad educativa.",
+      "Minuto Cívico: Día internacional de la eliminación de la violencia contra la mujer.",
+      "Minuto Cívico: Día de los derechos humanos",
+      "Replica del taller del programa Educando en Familia",
+      'ENEIS "Difusión de manga "No eres mi propiedad"',
+      'ENEIS: Difusión de información "Redes sociales con responsabilidad".',
+      "Taller de Prevención de Riesgos Psicosociales, Violencia, Uso y Consumo",
+      "Temática: ACOSO_CIBERACOSO",
+    ])
+      expect(v(t), t).toBe(true);
+    for (const t of [
+      "Minuto Cívico: Día internacional de las personas con discapacidad.",
+      "Minuto cívico: derechos de las personas con discapacidad",
+      "Campaña de reciclaje",
+      "Simulacro de evacuación por sismo",
+      "Feria de ciencias",
+    ])
+      expect(v(t), t).toBe(false);
+  });
+
+  it("la IA no puede poner en «Acciones preventivas» una actividad sin vínculo", () => {
+    const C2 = [{ ref: "activities:d1", fecha: "2026-11-30", fuente: "Actividad institucional: Minuto Cívico día de las personas con discapacidad", texto: "745 estudiantes", alcance: "institucional" as const }];
+    const { aceptadas, rechazadas } = validarPropuestas({
+      propuestas: [{ proceso: "proc-8", fuentes: ["activities:d1"], ejecutor: "DECE", descripcion: "Minuto Cívico: Día internacional de las personas con discapacidad.", tipo_hecho: "confirmado" }] as never,
+      candidatos: C2,
+      rango: RANGO,
+    });
+    expect(aceptadas).toHaveLength(0);
+    expect(rechazadas[0].motivo).toMatch(/violencia sexual/);
+  });
+});

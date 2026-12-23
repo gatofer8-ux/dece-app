@@ -21,7 +21,7 @@ export const PROCESOS_BIMENSUALES: { id: string; nombre: string; ayuda: string }
   { id: "proc-5", nombre: "Acompañamiento médico a la o a las víctimas", ayuda: "Atenciones y controles médicos, derivaciones médicas y coordinación con establecimientos de salud." },
   { id: "proc-6", nombre: "Acompañamiento médico a familiares de la o las víctimas", ayuda: "Solo actuaciones médicas de familiares pertinentes al caso." },
   { id: "proc-7", nombre: "Acompañamiento pedagógico a la o a las víctimas", ayuda: "Docentes, tutor, juntas de curso, ajustes razonables, Vicerrectorado, Inspección, seguimiento académico." },
-  { id: "proc-8", nombre: "Acciones preventivas a favor de la comunidad educativa", ayuda: "Talleres, campañas, minutos cívicos, ferias, EIS y socialización de rutas ejecutados por el DECE en el periodo para toda la institución o para cursos distintos del de la estudiante. Se agrupa por temática: una sola línea por tema con el total de participantes de todos los cursos donde se trabajó, incluido el de la estudiante si el mismo tema también se dio en otros cursos. Un tema trabajado solo en su curso va únicamente en «Apoyo psicológico a la comunidad educativa»; los registros individuales del expediente no van aquí." },
+  { id: "proc-8", nombre: "Acciones preventivas a favor de la comunidad educativa", ayuda: "Talleres, campañas, minutos cívicos, ferias, EIS y socialización de rutas ejecutados por el DECE en el periodo para toda la institución o para cursos distintos del de la estudiante. Se agrupa por temática: una sola línea por tema con el total de participantes de todos los cursos donde se trabajó, incluido el de la estudiante si el mismo tema también se dio en otros cursos. Un tema trabajado solo en su curso va únicamente en «Apoyo psicológico a la comunidad educativa»; los registros individuales del expediente no van aquí. Solo actividades vinculadas a la prevención de la violencia y de la violencia sexual (EIS/ENEIS, relaciones sanas, derechos, autocuidado, rutas y protocolos, violencia de género, acoso); conmemoraciones o temas sin ese vínculo no van." },
 ];
 
 /**
@@ -776,6 +776,8 @@ export function preventivasCopiables(processesData: string | null | undefined): 
   if (!p) return [];
   return p.intervenciones
     .filter((i) => (i.descripcion.trim() || i.ejecutor.trim()) && !sinServicio(i.estado))
+    // Otro informe puede tener actividades sin vínculo con la violencia sexual: no se copian.
+    .filter((i) => vinculoPrevencionViolenciaSexual(`${i.descripcion} ${i.actores}`) !== "no")
     .map((i) =>
       intervencionVacia({
         inicio: i.inicio,
@@ -794,3 +796,34 @@ export function preventivasCopiables(processesData: string | null | undefined): 
       })
     );
 }
+
+/**
+ * «Acciones preventivas» del seguimiento de violencia sexual: solo actividades vinculadas a la
+ * prevención de la violencia y de la violencia sexual (decisión del profesional: p. ej. un minuto
+ * cívico por el día de las personas con discapacidad no va). Se evalúa el título o la descripción de
+ * la actividad, no todo su informe (donde «derechos» o «protección» aparecen en cualquier tema).
+ */
+const VINCULO_FUERTE =
+  /\b(violencias?|sexual(es|idad)?|abusos?|acoso|ciberacoso|grooming|sexting|eneis|eis|noviazgo|enamoramiento|afectividad|consentimiento|g[eé]nero|mujer(es)?|igualdad|trata|explotaci[oó]n|machismo|femicidio|embarazo)\b/i;
+const VINCULO_DEBIL =
+  /\b(relaciones (sanas|saludables)|derechos|protecci[oó]n|autocuidado|cuerpo|buen trato|rutas?|protocolos?|riesgos? psicosociales?|redes sociales|internet seguro|educando en familia|no eres mi propiedad)\b/i;
+const TEMA_AJENO =
+  /\b(discapacidad|medio ambiente|ambiental|reciclaje|agua|[aá]rbol|bandera|himno|independencia|fundaci[oó]n|aniversario|patri[oa]s?|c[ií]vic[oa] patri|salud bucal|alimentaci[oó]n|nutrici[oó]n|tr[aá]nsito|vial|simulacro|sismos?|evacuaci[oó]n|deportes?|lectura|idioma|ciencia|matem[aá]tica|tecnolog[ií]a|interculturalidad|pueblos|navidad|carnaval|reciclar)\b/i;
+
+/** «si»: vinculada; «no»: tema ajeno reconocible; «dudoso»: no se identifica el tema. */
+export function vinculoPrevencionViolenciaSexual(tituloODescripcion: string): "si" | "no" | "dudoso" {
+  const t = (tituloODescripcion || "").replace(/_/g, " ");
+  if (VINCULO_FUERTE.test(t)) return "si";
+  if (TEMA_AJENO.test(t)) return "no";
+  return VINCULO_DEBIL.test(t) ? "si" : "dudoso";
+}
+
+export function vinculadaAPrevencionViolenciaSexual(tituloODescripcion: string): boolean {
+  return vinculoPrevencionViolenciaSexual(tituloODescripcion) === "si";
+}
+
+export const AVISO_VINCULO_DUDOSO =
+  "No se identifica su temática: verifique que esté vinculada a la prevención de la violencia sexual antes de mantenerla.";
+
+export const AVISO_SIN_VINCULO_VS =
+  "Sin vínculo con la prevención de la violencia sexual: no va en «Acciones preventivas» de este seguimiento (si corresponde, incorpórela manualmente).";
