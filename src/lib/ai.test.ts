@@ -72,7 +72,7 @@ describe("generateWithFallback — Groq y fallback automático", () => {
       })
     );
     const res = await generateWithFallback({ prompt: "JSON", exigirCompleta: true });
-    expect(res).toEqual({ text: '{"intervenciones":[]}' });
+    expect(res).toMatchObject({ text: '{"intervenciones":[]}' });
     expect(n).toBe(2);
     vi.unstubAllGlobals();
   });

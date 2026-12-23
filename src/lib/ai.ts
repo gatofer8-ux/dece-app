@@ -38,6 +38,18 @@ import type { ActionPlanItem, OficioType, StrategicBianualAxisItem } from "./typ
 // Cadena de respaldo de Gemini:
 //   Se prioriza gemini-3.6-flash, seguido de gemini-3.7-flash, gemini-3.5-flash-lite y gemini-3.1-flash-lite.
 
+/** Modelos pequeños: rápidos, pero confunden apartados y fechas en tareas de clasificación. */
+export function esModeloPequeno(model: string): boolean {
+  const params = /(?:^|[-/])(\d+)b(?:-|$)/i.exec(model);
+  return (!!params && Number(params[1]) < 30) || /instant|lite|mini|nano/i.test(model);
+}
+
+/** Para precisión: primero los modelos que razonan (gpt-oss-120b) y los más recientes. */
+export function ordenarPorPrecision(modelos: string[]): string[] {
+  const peso = (m: string) => (/gpt-oss-120b/.test(m) ? 0 : /gemini-3\.7/.test(m) ? 1 : /gemini-3\.6/.test(m) ? 2 : /70b/.test(m) ? 3 : 4);
+  return Array.from(new Set(modelos)).sort((a, b) => peso(a) - peso(b));
+}
+
 export const GROQ_FALLBACK_CHAIN = [
   "llama-3.3-70b-versatile",
   "openai/gpt-oss-120b",
@@ -181,7 +193,12 @@ export async function generateWithFallback(opts: {
    * respuesta más larga con `cortada: true`.
    */
   exigirCompleta?: boolean;
-}): Promise<{ text: string; cortada?: boolean } | { error: string }> {
+  /**
+   * «precision»: tareas de clasificación y redacción técnica exigentes (informe bimensual). Solo usa
+   * modelos grandes: nunca cae a los modelos pequeños («8b», «lite»), que mezclan apartados.
+   */
+  perfil?: "precision";
+}): Promise<{ text: string; cortada?: boolean; modelo?: string } | { error: string }> {
   const groqApiKey = process.env.GROQ_API_KEY?.trim();
   const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
 
@@ -210,9 +227,10 @@ export async function generateWithFallback(opts: {
   // 1. Intentar Groq primero si GROQ_API_KEY está configurada
   if (groqApiKey) {
     const preferredGroq = process.env.GROQ_MODEL?.trim();
-    const groqModelsToTry = preferredGroq
+    const groqBase = preferredGroq
       ? [preferredGroq, ...GROQ_FALLBACK_CHAIN.filter((m) => m !== preferredGroq)]
       : GROQ_FALLBACK_CHAIN;
+    const groqModelsToTry = opts.perfil === "precision" ? ordenarPorPrecision(groqBase.filter((m) => !esModeloPequeno(m))) : groqBase;
 
     for (const model of groqModelsToTry) {
       try {
@@ -251,7 +269,7 @@ export async function generateWithFallback(opts: {
           }
           if (typeof rawText === "string" && rawText.trim()) {
             console.log(`[ai] groq:${model}`);
-            return { text: salida(rawText) };
+            return { text: salida(rawText), modelo: model };
           }
           lastError = new Error("empty-response");
           continue;
@@ -289,8 +307,9 @@ export async function generateWithFallback(opts: {
     const geminiModelsToTry = preferredGemini
       ? [preferredGemini, ...MODEL_FALLBACK_CHAIN.filter((m) => m !== preferredGemini)]
       : MODEL_FALLBACK_CHAIN;
+    const geminiOrden = opts.perfil === "precision" ? ordenarPorPrecision(geminiModelsToTry.filter((m) => !esModeloPequeno(m))) : geminiModelsToTry;
 
-    for (const model of geminiModelsToTry) {
+    for (const model of geminiOrden) {
       try {
         const config: Record<string, any> = {};
         if (typeof opts.temperature === "number") {
@@ -319,7 +338,7 @@ export async function generateWithFallback(opts: {
         }
         if (typeof rawText === "string" && rawText.trim()) {
           console.log(`[ai] gemini:${model}`);
-          return { text: salida(rawText) };
+          return { text: salida(rawText), modelo: model };
         }
         lastError = new Error("empty-response");
       } catch (err: any) {
@@ -2896,6 +2915,24 @@ PROCEDIMIENTO:
 6e. Las actividades colectivas (talleres, campañas, EIS) NUNCA van en los apartados individuales (proc-1, proc-2, proc-3, proc-5, proc-6, proc-7), y los registros individuales del expediente (entrevistas, atenciones, derivaciones o reuniones sobre la estudiante o su familia) NUNCA van en "proc-8".
 6f. "proc-2" y "proc-3" llevan SOLO información psicológica (terapia, atención psicológica, estado emocional, contención). Lo académico (tareas, calificaciones, rendimiento, adaptaciones curriculares, asistencia a clases, comportamiento en el aula) va SOLO en "proc-7". Si una fuente mezcla ambos, genera una intervención para cada apartado con la parte que le corresponde.
 7. Distingue lo realizado por el DECE de lo realizado por entidades externas; una solicitud u oficio enviado no es una diligencia realizada por la entidad.
+
+PUREZA DE APARTADOS (lo más importante; un error aquí invalida el informe):
+- Cada intervención contiene SOLO información de su apartado. Antes de escribir cada "descripcion", relee cada frase y pregúntate a qué apartado pertenece.
+- Si una fuente (p. ej. una ficha de seguimiento o una entrevista) mezcla temas, DIVIDE: genera una intervención por apartado con solo la parte que le corresponde.
+- proc-2 / proc-3: solo lo emocional y psicológico (estado emocional, si recibe o no atención psicológica y dónde, contención, derivación psicológica). NUNCA notas, promedios, calificaciones, tareas, asistencia ni lo que digan docentes, tutor, Vicerrectorado o la junta de curso: eso es proc-7.
+- proc-3: solo lo que el/la representante o los familiares refieren sobre SU propia atención psicológica, o la atención psicológica individual que reciben. Conversatorios, charlas o talleres con varios representantes NO van aquí.
+- proc-5 / proc-6: solo atención médica. Si refieren que no reciben o no requieren atención médica, escríbelo así y usa "estado":"SERVICIO_NO_RECIBIDO".
+- proc-7: notas, rendimiento, asistencia, ajustes y lo que refieren docentes, tutor, Vicerrectorado, DAI o la junta de curso; un actor por intervención.
+- proc-1: "ejecutor" es SOLO el nombre de la instancia (Fiscalía; Junta Cantonal de Protección de Derechos; Junta Distrital de Resolución de Conflictos; Unidad Judicial…). "descripcion": una frase breve; no transcribas lo que comunica la familia.
+
+FECHAS: nunca escribas fechas dentro de "descripcion" (van en "inicio" y "fin"). Si la fuente relata algo ocurrido FUERA del periodo (por ejemplo, «el 23/10 la madre refirió…» en un informe de noviembre-diciembre), NO lo uses.
+
+REDACCIÓN (como el profesional del DECE): frases completas y correctas, tercera persona, sin repetir el sujeto ni dejar palabras sueltas («el se brindó» es un error). Modelos:
+- proc-2: «La estudiante refiere al DECE que no recibe atención psicológica externa, que se encuentra bien actualmente y que percibe a la institución como un lugar seguro.»
+- proc-3: «Representante legal refiere al DECE que no asiste a terapia psicológica.»
+- proc-5: «La estudiante indica que no mantiene atención médica debido a que actualmente no es necesario.»
+- proc-7 (Docente): «El personal docente y Vicerrectorado, en junta de curso, refieren que la estudiante no presenta indicadores de dificultad académica ni de asistencia y mantiene un desempeño satisfactorio.»
+- proc-7 (DECE): «Se realizó entrevista a la estudiante, recabando información sobre su desempeño académico.»
 8. LLENADO POR ACTORES DE LA COMUNIDAD EDUCATIVA (directrices «Cómo se llena»): cada intervención corresponde a UN actor o UNA instancia. En "ejecutor" escribe solo ese actor o instancia con el nombre que conste en la fuente (p. ej. «Fiscalía», «Junta Cantonal de Protección de Derechos», «Centro de Salud …», «DECE», «Docente tutor/a», «Vicerrector/a», «DAI», «Representante legal»). Si una misma fuente recoge lo que refieren varios actores, genera una intervención por actor citando esa fuente. Cuando la descripción es una declaración, "ejecutor" es QUIEN la refiere (si refiere la estudiante, «Estudiante»; si refiere la madre, «Representante legal»).
 8b. En "descripcion" escribe lo que pide la directriz del apartado: para el DECE y las instancias, la acción realizada; para la estudiante, el/la representante legal, docentes, vicerrector/a o DAI, lo que REFIERE cada uno, atribuido («La representante legal refiere…», «La docente tutora refiere…», «El vicerrector refiere…»), solo si la fuente recoge su declaración.
 8c. EJEMPLOS DE REDACCIÓN (muestran SOLO la forma; NO copies sus contenidos ni los uses si no constan en las fuentes):
@@ -2915,7 +2952,7 @@ ${opts.instruccion ? `\nINSTRUCCIÓN DEL PROFESIONAL (aplícala sin romper las r
 RESPUESTA: ÚNICAMENTE JSON, sin markdown:
 {"intervenciones":[{"proceso":"proc-7","fuentes":["tabla:id"],"inicio":"dd/mm/aaaa","fin":"dd/mm/aaaa","estado":"ATENCION_CONFIRMADA","ejecutor":"Docente tutor/a","actores":"","descripcion":"La docente tutora refiere ...","resultado":"","beneficiarios":{},"tipo_hecho":"declaracion","justificacion":"..."}]}
 Si no hay actuaciones para los apartados pedidos: {"intervenciones":[]}`;
-  return generateWithFallback({ prompt, temperature: 0.1, maxOutputTokens: 12000, exigirCompleta: true });
+  return generateWithFallback({ prompt, temperature: 0.1, maxOutputTokens: 12000, exigirCompleta: true, perfil: "precision" });
 }
 
 /**
@@ -2941,7 +2978,7 @@ Ejemplos de redacción (solo la forma; no copies contenidos):
 ${textoEjemplosRedaccion()}
 RESPUESTA: solo JSON:
 {"intervenciones":[{"proceso":"proc-7","dia":15,"mes":10,"anio":null,"ejecutor":"DECE","actores":"representante legal y docente tutora","descripcion":"Se realizó una reunión de seguimiento de los ajustes razonables establecidos.","resultado":"","beneficiarios":{},"justificacion":"..."}]}`;
-  return generateWithFallback({ prompt, temperature: 0.1 });
+  return generateWithFallback({ prompt, temperature: 0.1, perfil: "precision" });
 }
 
 /**
@@ -2977,5 +3014,5 @@ ${opts.filas.map((f) => JSON.stringify({ id: f.id, actor: f.ejecutor, descripcio
 </filas>
 
 Responde SOLO con JSON: {"filas":[{"id":"...","descripcion":"..."}]}`;
-  return generateWithFallback({ prompt, temperature: 0.1, maxOutputTokens: 4000, exigirCompleta: true });
+  return generateWithFallback({ prompt, temperature: 0.1, maxOutputTokens: 4000, exigirCompleta: true, perfil: "precision" });
 }

@@ -11,7 +11,7 @@ import { lineaGeneroEstudiante, corregirGeneroEstudiante, generoDe } from "@/lib
 import { analizarPeriodoBimensual, leerAdjuntosPendientes, esCasoVS, type Candidato, type Descartado } from "@/lib/bimonthlyEvidence";
 import { PROCESOS_BIMENSUALES, intervencionVacia, preventivasCopiables, aDmy, SIN_REGISTROS, fechasAcompanamientoLegal, textoDirectriz, EJEMPLOS_REDACCION_BIMENSUAL, type IntervencionBimensual, type Beneficiarios } from "@/lib/bimonthlyModel";
 import { fechasDelAnioLectivo, rangoDelPeriodo, mesInicioDeInstitucion } from "@/lib/bimonthlyContext";
-import { validarPropuestas, leerRespuestaIA, leerRespuestaIAConEstado, fechaDeDictado, leerRefinado, type Refinado, type PropuestaValidada, type Rechazo } from "@/lib/bimonthlyProposals";
+import { validarPropuestas, leerRespuestaIA, leerRespuestaIAConEstado, fechaDeDictado, leerRefinado, separarPorApartado, quitarFechasDelTexto, type Refinado, type PropuestaValidada, type Rechazo } from "@/lib/bimonthlyProposals";
 import type { CaseFileRow, StudentRow } from "@/lib/types";
 
 export interface PeriodoElegido {
@@ -235,6 +235,17 @@ export async function dictadoAIntervenciones(
   if ("error" in res) return { propuestas: [], error: `La IA no respondió (${res.error}). El texto dictado se conserva.` };
   const ids = new Set(PROCESOS_BIMENSUALES.map((p) => p.id));
   const propuestas = leerRespuestaIA(res.text)
+    .flatMap((p) => {
+      const o0 = p as Record<string, unknown>;
+      if (typeof o0.proceso !== "string" || typeof o0.descripcion !== "string") return [p];
+      // Lo dictado también se reparte por apartado (lo pedagógico fuera de lo psicológico o médico).
+      return separarPorApartado(o0.proceso, quitarFechasDelTexto(o0.descripcion)).map((x) => ({
+        ...p,
+        proceso: x.procesoId,
+        descripcion: x.descripcion,
+        ...(x.procesoId !== o0.proceso ? { ejecutor: x.docente ? "Docente" : "DECE" } : {}),
+      }));
+    })
     .map((p) => {
       const o = p as Record<string, unknown>;
       const procesoId = typeof o.proceso === "string" && ids.has(o.proceso) ? o.proceso : "";
