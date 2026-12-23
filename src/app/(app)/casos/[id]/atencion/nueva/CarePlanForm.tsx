@@ -9,6 +9,7 @@ import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
 import DualSignatureModal, { type DualSignatureData } from "@/components/DualSignatureModal";
 import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
+import AccionesPlanEditor from "../AccionesPlanEditor";
 
 const initialState: ActionState = { error: null };
 
@@ -25,7 +26,6 @@ export default function CarePlanForm({ caseId, studentName }: { caseId: string; 
   const createForThisCase = createCarePlan.bind(null, caseId);
   const [state, formAction] = useFormState(createForThisCase, initialState);
   useToastOnChange(state.error, "error");
-  const [rowCount, setRowCount] = useState(3);
 
   // Estados de firma dual y respaldo físico
   const [deceSig, setDeceSig] = useState<DualSignatureData | null>(null);
@@ -107,24 +107,7 @@ export default function CarePlanForm({ caseId, studentName }: { caseId: string; 
         </div>
       </div>
 
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <h3 className="text-xs font-semibold text-slate-500 uppercase">Acciones para implementar</h3>
-          <button type="button" onClick={() => setRowCount((n) => n + 1)} className="text-xs text-brand-700 hover:underline">
-            + Agregar acción
-          </button>
-        </div>
-        <div className="space-y-3">
-          {Array.from({ length: rowCount }).map((_, i) => (
-            <div key={i} className="grid grid-cols-1 sm:grid-cols-4 gap-2 border border-slate-200 rounded-lg p-3">
-              <input name="accion" placeholder="Acción a implementar" className="input sm:col-span-2" />
-              <input name="accion_profesional" placeholder="Profesional que ejecutará" className="input" />
-              <input name="accion_tiempo" placeholder="Tiempo (días/semanas/meses)" className="input" />
-              <input name="accion_observaciones" placeholder="Observaciones" className="input sm:col-span-4" />
-            </div>
-          ))}
-        </div>
-      </div>
+      <AccionesPlanEditor caseId={caseId} />
 
       {/* Firma de Responsabilidad Profesional DECE */}
       <div className="border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50/50">
