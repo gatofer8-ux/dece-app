@@ -39,3 +39,24 @@ describe("Acciones del plan de atención generadas con IA", () => {
     );
   });
 });
+
+describe("Acciones alcanzables y dentro de las competencias del DECE", () => {
+  it("quita frecuencias insostenibles y descarta lo que no compete al DECE", () => {
+    const r = leerAccionesPlan(
+      JSON.stringify({ acciones: [
+        { accion: "Psicoterapia individual para el manejo de la tristeza.", profesional: "Profesional DECE", observaciones: "Sesiones semanales." },
+        { accion: "Derivación al MSP para tratamiento psicológico.", profesional: "Profesional DECE", observaciones: "Seguimiento de certificados de asistencia." },
+        { accion: "Contención emocional y orientación psicosocial.", profesional: "Profesional DECE", observaciones: "Sesiones semanales con técnicas de regulación emocional." },
+        { accion: "Registro de asistencia e información de novedades al DECE.", profesional: "Docente tutor/a", observaciones: "Control diario en la planilla de asistencia." },
+      ] }),
+      OPTS
+    );
+    expect(r.map((a) => a.accion)).toEqual([
+      "Derivación al MSP para tratamiento psicológico.",
+      "Contención emocional y orientación psicosocial.",
+      "Registro de asistencia e información de novedades al DECE.",
+    ]);
+    expect(r[1].observaciones).toBe("Sesiones con técnicas de regulación emocional.");
+    expect(r[2].observaciones).toBe("Control en la planilla de asistencia.");
+  });
+});

@@ -78,6 +78,22 @@ function hitosDelExpediente(caseId: string, caseFile: CaseFileRow): HitoExpedien
   return hitos;
 }
 
+/** Estudiantes por profesional DECE activo (referencia de carga para planificar acciones alcanzables). */
+function cargaPorProfesional(institutionId: string): number | undefined {
+  try {
+    const p = (db.prepare("SELECT COUNT(*) AS n FROM users WHERE institution_id = ? AND role = 'DECE' AND active = 1 AND deleted_at IS NULL").get(institutionId) as { n: number }).n;
+    let e: number;
+    try {
+      e = (db.prepare("SELECT COUNT(*) AS n FROM students WHERE institution_id = ? AND deleted_at IS NULL").get(institutionId) as { n: number }).n;
+    } catch {
+      e = (db.prepare("SELECT COUNT(*) AS n FROM students WHERE institution_id = ?").get(institutionId) as { n: number }).n;
+    }
+    return p > 0 && e > 0 ? Math.round(e / p) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Fin del año lectivo activo; si no está configurado, junio siguiente (régimen Sierra-Amazonía). */
 async function finDelAnioLectivo(institutionId: string, fechaPlan: string): Promise<string> {
   try {
@@ -123,6 +139,7 @@ export async function generarAccionesPlanAtencion(params: {
     mesPlan: mesAnio(fechaPlan),
     rangoAnio: rangoMeses(inicio < fechaPlan ? inicio : fechaPlan, fin),
     lineaGenero: lineaGeneroEstudiante(student?.gender),
+    cargaPorProfesional: cargaPorProfesional(institutionId),
   });
   if ("error" in res) {
     logger.warn("plan-atencion-ia", "la IA no respondió");
