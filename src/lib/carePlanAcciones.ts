@@ -41,6 +41,13 @@ export function textoHitos(hitos: HitoExpediente[]): string {
 const CODIGO_DOC = /(?:(?:\bNro|N°|\bNo)\.?\s*)?\b(\d{1,4}-CZ\d+[A-Z0-9/-]*|Mineduc-[A-Z0-9/-]+)/gi;
 
 /**
+ * Acciones que no son competencia del DECE cuando él las ejecuta (terapia, diagnóstico clínico,
+ * tutoría académica, sanciones). Derivar o coordinar esas atenciones sí lo es.
+ */
+const ACCION_FUERA_DE_COMPETENCIA =
+  /^(?!.*\b(deriva|coordina|gesti[oó]n|solicitud|seguimiento|verificaci[oó]n)).*\b(psicoterapia|terapia|tratamiento psicol[oó]gico|diagn[oó]stico cl[ií]nico|test psicom[eé]trico|bater[ií]a psicom[eé]trica|tutor[ií]as? acad[eé]micas?|refuerzo acad[eé]mico|recuperaci[oó]n acad[eé]mica|sanci[oó]n)\b/i;
+
+/**
  * Lee la respuesta de la IA ({"acciones":[…]}) y la deja lista para la tabla:
  * - descarta filas vacías y duplicadas, y limita la cantidad;
  * - quita números de documento que no constan en el expediente (la IA no puede inventarlos);
@@ -68,21 +75,33 @@ export function leerAccionesPlan(
       .replace(/\s+([;,.])/g, "$1")
       .replace(/\s{2,}/g, " ")
       .trim();
+  const sostenible = (t: string) =>
+    t
+      .replace(/\s*\b(cada semana|todas las semanas|todos los días|a diario|cada (?:15|quince) días)\b/gi, "")
+      .replace(/\s+\b(semanal(?:es|mente)?|diari(?:[oa]s?|amente)|quincenal(?:es|mente)?)\b/gi, "")
+      .replace(/\s+([;,.])/g, "$1")
+      .replace(/\s{2,}/g, " ")
+      .trim();
   const vistas = new Set<string>();
   const out: CarePlanAction[] = [];
   for (const it of lista) {
     if (!it || typeof it !== "object") continue;
     const o = it as Record<string, unknown>;
-    const accion = sinCodigosAjenos(limpiar(o.accion));
+    const profesional = limpiar(o.profesional) || opts.profesionalPorDefecto;
+    // Ni el DECE ni los docentes pueden sostener frecuencias semanales o diarias con su carga.
+    const esDece = /DECE/i.test(profesional);
+    const ajustar = sostenible;
+    const accion = ajustar(sinCodigosAjenos(limpiar(o.accion)));
+    if (esDece && ACCION_FUERA_DE_COMPETENCIA.test(accion)) continue;
     if (!accion) continue;
     const clave = accion.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
     if (vistas.has(clave)) continue;
     vistas.add(clave);
     out.push({
       accion: /[.!?]$/.test(accion) ? accion : `${accion}.`,
-      profesional: limpiar(o.profesional) || opts.profesionalPorDefecto,
+      profesional,
       tiempo: limpiar(o.tiempo) || opts.tiempoPorDefecto,
-      observaciones: sinCodigosAjenos(limpiar(o.observaciones)),
+      observaciones: ajustar(sinCodigosAjenos(limpiar(o.observaciones))),
     });
     if (out.length >= (opts.max ?? 16)) break;
   }
