@@ -15,8 +15,8 @@ import type { BimonthlyProcessItem } from "./types";
 
 export const PROCESOS_BIMENSUALES: { id: string; nombre: string; ayuda: string }[] = [
   { id: "proc-1", nombre: "Acompañamiento legal", ayuda: "Fiscalía, Junta Cantonal de Protección de Derechos, unidades judiciales, medidas de protección, oficios y respuestas." },
-  { id: "proc-2", nombre: "Acompañamiento psicológico a la o a las víctimas", ayuda: "Atención psicológica externa, acompañamiento psicosocial del DECE, entrevistas y derivaciones psicológicas dirigidas a la estudiante. No incluye talleres ni actividades colectivas." },
-  { id: "proc-3", nombre: "Apoyo psicológico a familiares de la o las víctimas", ayuda: "Entrevistas, orientación y contención a representantes y familiares; derivaciones para la familia." },
+  { id: "proc-2", nombre: "Acompañamiento psicológico a la o a las víctimas", ayuda: "Atención psicológica externa, acompañamiento psicosocial del DECE, entrevistas y derivaciones psicológicas dirigidas a la estudiante. No incluye talleres ni actividades colectivas, ni notas o lo que refieren docentes o la junta de curso (va en «Acompañamiento pedagógico»)." },
+  { id: "proc-3", nombre: "Apoyo psicológico a familiares de la o las víctimas", ayuda: "Lo que el/la representante o los familiares refieren sobre su propia atención psicológica; orientación y contención individual a la familia; derivaciones para la familia. No incluye conversatorios, charlas ni talleres con varios representantes." },
   { id: "proc-4", nombre: "Apoyo psicológico a la comunidad educativa", ayuda: "Solo talleres o actividades de prevención y apoyo realizados EXCLUSIVAMENTE en el curso de la estudiante (su grado y paralelo). Las actividades de toda la institución o de varios cursos van en «Acciones preventivas»." },
   { id: "proc-5", nombre: "Acompañamiento médico a la o a las víctimas", ayuda: "Atenciones y controles médicos, derivaciones médicas y coordinación con establecimientos de salud." },
   { id: "proc-6", nombre: "Acompañamiento médico a familiares de la o las víctimas", ayuda: "Solo actuaciones médicas de familiares pertinentes al caso." },
@@ -671,6 +671,8 @@ export function validarIntervencion(i: IntervencionBimensual, rango: { desde: st
       /* sin aviso */
     } else if (ini && ini < rango.desde && !fuenteEnPeriodo && i.origen !== "manual" && i.origen !== "anterior")
       avisos.push("Inició antes del periodo y no tiene una actuación documentada en el bimestre.");
+    if (procesoId !== "proc-1" && i.origen === "anterior" && ini && ini < rango.desde)
+      avisos.push("Viene del informe anterior y su fecha es de fuera del periodo: reemplácela con información del bimestre o quítela.");
     if (procesoId !== "proc-1" && ini && ini < rango.desde && (i.origen === "manual" || i.origen === "dictado") && !fuenteEnPeriodo)
       avisos.push("Inició antes del periodo: confirme que hubo actuación durante el bimestre.");
   }

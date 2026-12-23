@@ -151,8 +151,24 @@ export function validarPropuestas(opts: {
   const aceptadas: PropuestaValidada[] = [];
   const rechazadas: Rechazo[] = [];
 
-  for (const p of opts.propuestas) {
-    const descripcion = txt(p.descripcion);
+  // Una propuesta que mezcla apartados se parte: lo pedagógico de un apartado psicológico o médico
+  // pasa a «Acompañamiento pedagógico» como intervención aparte (con las mismas fuentes).
+  const avisoDe = new Map<PropuestaIA, string>();
+  const expandidas: PropuestaIA[] = opts.propuestas.flatMap((p) => {
+    const partes = separarPorApartado(txt(p.proceso, 20), txt(p.descripcion));
+    if (partes.length === 1 && partes[0].procesoId === txt(p.proceso, 20)) return [p];
+    return partes.map((x) => {
+      const nueva: PropuestaIA = { ...p, proceso: x.procesoId, descripcion: x.descripcion };
+      if (x.procesoId === PROCESO_PEDAGOGICO && x.procesoId !== txt(p.proceso, 20)) {
+        nueva.ejecutor = x.docente ? "Docente" : "DECE";
+        avisoDe.set(nueva, `Se separó información académica o pedagógica de «${nombreDe(txt(p.proceso, 20))}»: va en «${nombreDe(PROCESO_PEDAGOGICO)}».`);
+      }
+      return nueva;
+    });
+  });
+
+  for (const p of expandidas) {
+    let descripcion = txt(p.descripcion);
     const rechazar = (motivo: string) => rechazadas.push({ motivo, descripcion: descripcion.slice(0, 160) });
     let procesoId = txt(p.proceso, 20);
     if (!permitidos.has(procesoId)) {
@@ -169,7 +185,19 @@ export function validarPropuestas(opts: {
       rechazar("No cita ninguna fuente recuperada del periodo (posible información inventada).");
       continue;
     }
-    const avisos: string[] = [];
+    const avisos: string[] = avisoDe.has(p) ? [avisoDe.get(p)!] : [];
+    // Fechas dentro del texto: si relata un hecho de fuera del periodo, no corresponde a este informe;
+    // las del periodo se quitan (van en las columnas de fecha).
+    const fueraDelPeriodo = fechasEnTexto(descripcion).filter((d) => d < opts.rango.desde || d > opts.rango.hasta);
+    if (fueraDelPeriodo.length > 0 && procesoId !== "proc-1") {
+      rechazar(`Relata un hecho con fecha fuera del periodo (${aDmy(fueraDelPeriodo[0])}): no corresponde a este informe.`);
+      continue;
+    }
+    descripcion = quitarFechasDelTexto(descripcion);
+    if (procesoId === "proc-3" && GRUPAL_CON_FAMILIAS.test(descripcion)) {
+      rechazar("Actividad grupal con representantes (conversatorio, taller, charla): no es apoyo psicológico a la familia de la víctima.");
+      continue;
+    }
     // Apartado según el alcance de las fuentes (regla fija, aunque la IA se equivoque):
     // - actividad exclusiva del curso de la estudiante → «Apoyo psicológico a la comunidad educativa»;
     // - taller o actividad institucional / de otros cursos → «Acciones preventivas»;
@@ -260,10 +288,17 @@ export function validarPropuestas(opts: {
     const estadoTxt = txt(p.estado, 40);
     let estado: EstadoIntervencion = estadoTxt in ESTADOS_INTERVENCION ? (estadoTxt as EstadoIntervencion) : "PENDIENTE_VERIFICACION";
     if (fin === "En proceso") estado = "EN_PROCESO";
+    // Médico: si declara que no recibe o no requiere atención, es servicio no recibido («NO APLICA» en personas).
+    const sinAtencionMedica = (procesoId === "proc-5" || procesoId === "proc-6") && SIN_ATENCION.test(descripcion);
+    if (sinAtencionMedica) estado = "SERVICIO_NO_RECIBIDO";
     // Apartados de la víctima: la persona acompañada es la estudiante (1), salvo servicio no recibido.
     if (PROCESOS_VICTIMA.includes(procesoId) && fuentes.every((f) => !colectiva(f))) {
       if (estado === "SERVICIO_NO_RECIBIDO" || estado === "NO_APLICA") delete beneficiarios.estudiantes;
-      else beneficiarios.estudiantes = 1;
+      else {
+        // Solo la víctima: nada de «1 otra persona» por quien refiere el dato.
+        for (const k of Object.keys(beneficiarios) as CategoriaBeneficiario[]) delete beneficiarios[k];
+        beneficiarios.estudiantes = 1;
+      }
     }
     // Declaración de que no hay acompañamiento: se fecha el día en que se refirió (inicio = fin).
     if ((estado === "SERVICIO_NO_RECIBIDO" || estado === "NO_APLICA") && inicioIso) fin = aDmy(inicioIso);
@@ -276,7 +311,7 @@ export function validarPropuestas(opts: {
       inicio: inicioIso ? aDmy(inicioIso) : "",
       fin,
       estado,
-      ejecutor: txt(p.ejecutor, 300),
+      ejecutor: procesoId === "proc-1" ? instanciaLegal(txt(p.ejecutor, 300)) : txt(p.ejecutor, 300).split("\n")[0].trim(),
       actores: txt(p.actores, 300),
       descripcion,
       resultado: txt(p.resultado, 800),
@@ -287,6 +322,7 @@ export function validarPropuestas(opts: {
       revisada: false,
       justificacion: txt(p.justificacion, 300) || undefined,
     });
+    if (sinAtencionMedica) intervencion.personasNoAplica = true;
     const clave = claveDuplicado(procesoId, intervencion);
     if (vistas.has(clave)) {
       rechazar("Duplicada: ya existe una intervención con las mismas fuentes en este apartado.");
@@ -438,3 +474,96 @@ export function leerRefinado(texto: string, originales: { id: string; descripcio
     return { id: o.id, original: o.descripcion, propuesta: p };
   });
 }
+
+// ---------------------------------------------------------------------------------------------
+// Pureza de los apartados (reglas fijas, aunque la IA se equivoque). Según las correcciones del
+// profesional: cada apartado lleva SOLO lo suyo, nada de fechas dentro del texto y nada que relate
+// hechos de fuera del periodo.
+// ---------------------------------------------------------------------------------------------
+
+const FECHA_EN_TEXTO = /\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b/g;
+
+/** Fechas dd/mm/aaaa que aparecen en un texto, en ISO (las imposibles se ignoran). */
+export function fechasEnTexto(t: string): string[] {
+  const out: string[] = [];
+  for (const m of Array.from((t || "").matchAll(FECHA_EN_TEXTO))) {
+    let a = Number(m[3]);
+    if (a < 100) a += 2000;
+    const iso = aIso(`${m[1].padStart(2, "0")}/${m[2].padStart(2, "0")}/${a}`);
+    if (iso) out.push(iso);
+  }
+  return out;
+}
+
+/** Quita las fechas del texto (van en las columnas de fecha), cuidando la puntuación. */
+export function quitarFechasDelTexto(t: string): string {
+  const F = String.raw`\d{1,2}[/.-]\d{1,2}[/.-](?:\d{4}|\d{2})`;
+  let s = t;
+  s = s.replace(new RegExp(String.raw`\s*\(\s*(?:el\s+|del\s+)?${F}\s*\)`, "gi"), "");
+  s = s.replace(new RegExp(String.raw`^\s*(?:con fecha|en fecha|de fecha|el|fecha)?\s*${F}\s*[,.:;-]?\s*`, "i"), "");
+  s = s.replace(new RegExp(String.raw`,?\s*(?:en (?:el )?(?:seguimiento|entrevista|atención|reunión) )?(?:con fecha|en fecha|de fecha|del|el)\s+${F}\s*,?`, "gi"), " ");
+  s = s.replace(new RegExp(String.raw`\s*${F}\s*`, "g"), " ");
+  s = s.replace(/\s+([,.;:])/g, "$1").replace(/,\s*,/g, ",").replace(/\s{2,}/g, " ").replace(/^[,;:\s]+/, "").trim();
+  return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
+const ACTOR_PEDAGOGICO = /\b(juntas? de curso|personal docente|docentes?|tutor(?:a|es)?|vicerrector(?:a|ado)?|inspecci[oó]n|inspector(?:a)?|DAI)\b/i;
+const ACADEMICO_CLAUSULA = /\b(notas?|calificaci[oó]n(es)?|promedios?|rendimiento|acad[eé]mic[oa]s?|asignaturas?|materias?|tareas?|deberes|ex[aá]men(es)?|evaluaciones?|aprendizajes?|sobresalientes?|supletorio|refuerzo|asistencia a clases|desempeño escolar|superiores? a \d+|inferiores? a \d+)\b/i;
+const VERBO_REFERIR =
+  /^(.*?\b(?:refiere|refieren|refirió|manifiesta|manifiestan|manifestó|indica|indican|indicó|menciona|mencionan|mencionó|informa|informan|informó|señala|señalan|señaló|comenta|comentan|comentó|expresa|expresan|expresó)(?:\s+al\s+DECE)?\s+que)\s+(.+)$/i;
+
+const unirLista = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
+
+/**
+ * Separa una descripción de un apartado psicológico o médico en lo que es de ese apartado y lo que
+ * es pedagógico (notas, rendimiento, lo que refieren docentes o la junta de curso). Una frase mixta
+ * («refiere que tiene notas superiores a 7 y percibe la institución como un lugar seguro») se parte
+ * por cláusulas conservando el sujeto. No inventa texto: solo reparte el que hay.
+ */
+export function separarPorApartado(procesoId: string, descripcion: string): { procesoId: string; descripcion: string; docente: boolean }[] {
+  if (!["proc-2", "proc-3", "proc-5", "proc-6"].includes(procesoId)) return [{ procesoId, descripcion, docente: false }];
+  const propio: string[] = [];
+  const pedagogico: string[] = [];
+  let docente = false;
+  const frases = descripcion.split(/(?<=[.;])\s+/).map((f) => f.trim()).filter(Boolean);
+  for (const frase of frases) {
+    if (ACTOR_PEDAGOGICO.test(frase.slice(0, 90)) || /juntas? de curso/i.test(frase)) {
+      pedagogico.push(frase);
+      docente = true;
+      continue;
+    }
+    if (!ACADEMICO_CLAUSULA.test(frase)) {
+      propio.push(frase);
+      continue;
+    }
+    const m = VERBO_REFERIR.exec(frase.replace(/[.;]\s*$/, ""));
+    if (m) {
+      const clausulas = m[2].split(/,\s*|\s+y\s+(?=\S)/).map((c) => c.trim()).filter(Boolean);
+      const acad = clausulas.filter((c) => ACADEMICO_CLAUSULA.test(c));
+      const resto = clausulas.filter((c) => !ACADEMICO_CLAUSULA.test(c));
+      if (resto.length) propio.push(`${m[1]} ${unirLista(resto)}.`);
+      if (acad.length) pedagogico.push(`${m[1]} ${unirLista(acad)}.`);
+      continue;
+    }
+    (PSICOLOGICO.test(frase) ? propio : pedagogico).push(frase);
+  }
+  const out: { procesoId: string; descripcion: string; docente: boolean }[] = [];
+  if (propio.length) out.push({ procesoId, descripcion: propio.join(" "), docente: false });
+  if (pedagogico.length) out.push({ procesoId: PROCESO_PEDAGOGICO, descripcion: pedagogico.join(" "), docente });
+  return out.length ? out : [{ procesoId, descripcion, docente: false }];
+}
+
+/** «Instancia» del acompañamiento legal: solo el nombre, sin relato. */
+export function instanciaLegal(ejecutor: string): string {
+  const e = (ejecutor || "").split(/\n|[:;.(]| - /)[0].trim();
+  if (/fiscal/i.test(e)) return "Fiscalía";
+  if (/junta\s+cantonal/i.test(e)) return "Junta Cantonal de Protección de Derechos";
+  if (/junta\s+distrital/i.test(e)) return "Junta Distrital de Resolución de Conflictos";
+  return e.slice(0, 80);
+}
+
+/** Actividad grupal (conversatorio, taller…): no es apoyo psicológico individual a la familia. */
+export const GRUPAL_CON_FAMILIAS = /\b(conversatorios?|talleres?|charlas?|capacitaci[oó]n(es)?|socializaci[oó]n|escuela para padres|educando en familia|minuto c[ií]vico)\b/i;
+
+/** «No recibe / no requiere / no mantiene atención médica…». */
+export const SIN_ATENCION = /\bno\s+(?:recibe|reciben|mantiene|mantienen|requiere|requieren|asiste|asisten|cuenta|cuentan|tiene|tienen|ha recibido|han recibido|necesita|necesitan)\b/i;

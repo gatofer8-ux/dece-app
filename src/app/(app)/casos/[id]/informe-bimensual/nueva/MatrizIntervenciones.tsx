@@ -270,7 +270,9 @@ export default function MatrizIntervenciones({
         const nuevas = elegidas.filter((e) => e.procesoId === p.id).map((e) => e.intervencion);
         if (nuevas.length === 0) return p;
         // Regenerar un apartado: se reemplazan solo las intervenciones automáticas sin revisar.
-        const conservadas = reemplazarApartado === p.id ? p.intervenciones.filter((i) => i.revisada || i.origen === "manual" || i.origen === "dictado" || i.origen === "anterior") : p.intervenciones;
+        // Las declaraciones traídas del informe anterior se sustituyen por lo documentado en el bimestre.
+        const previas = reemplazarApartado === p.id ? p.intervenciones.filter((i) => i.revisada || i.origen === "manual" || i.origen === "dictado") : p.intervenciones;
+        const conservadas = previas.filter((i) => i.origen !== "anterior");
         return { ...p, intervenciones: [...conservadas, ...nuevas] };
       }),
     }));
