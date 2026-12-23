@@ -137,7 +137,9 @@ export async function generateObservationCommentAi(params: {
   userDraft?: string;
   currentObservationContext?: string;
   answeredQuestionsSummary?: string;
-}): Promise<{ text?: string; error?: string }> {
+  /** SÍ/NO ya marcado por el profesional en esa fila (la IA lo respeta). */
+  currentAnswer?: "SI" | "NO" | "";
+}): Promise<{ text?: string; answer?: "SI" | "NO"; error?: string }> {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
 
@@ -175,10 +177,11 @@ export async function generateObservationCommentAi(params: {
     targetQuestion: params.targetQuestion,
     targetQuestionGuidance: params.targetQuestionGuidance,
     userDraft: params.userDraft,
+    respuestaMarcada: params.currentAnswer,
   });
 
   if ("error" in res) return { error: res.error };
-  return { text: res.text };
+  return { text: res.text, answer: res.respuesta };
 }
 
 /**

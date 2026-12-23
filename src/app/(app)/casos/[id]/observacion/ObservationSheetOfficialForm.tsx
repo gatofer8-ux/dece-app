@@ -247,15 +247,15 @@ export default function ObservationSheetOfficialForm({
         userDraft: qItem.comment,
         currentObservationContext: `Duración: ${duration || "No especificada"}; Espacio: ${contextSpaces || "Institucional"}`,
         answeredQuestionsSummary: answeredSummary,
+        currentAnswer: qItem.answer,
       });
 
       if (res.error) {
         setAiError(res.error);
       } else if (res.text) {
         updateQuestionComment(qItem.id, res.text);
-        if (!qItem.answer) {
-          updateQuestionAnswer(qItem.id, "SI");
-        }
+        // El casillero sigue a lo que concluye la IA (si el profesional ya marcó, la IA lo respetó).
+        if (!qItem.answer && res.answer) updateQuestionAnswer(qItem.id, res.answer);
       }
     } catch (err: any) {
       setAiError(err?.message || "Ocurrió un error al consultar a la IA.");
@@ -280,32 +280,27 @@ export default function ObservationSheetOfficialForm({
       if ("error" in res && res.error) {
         setAiError(res.error);
       } else if (!("error" in res)) {
-        if (res.requires_dece) setRequiresDece(res.requires_dece);
-        if (res.requires_dece_detail) setDeceDetail(res.requires_dece_detail);
-        if (res.requires_other) setRequiresOther(res.requires_other);
-        if (res.requires_other_detail) setOtherDetail(res.requires_other_detail);
+        // Cada casillero SÍ/NO y cada opción queda exactamente como lo concluye la IA.
+        setRequiresDece(res.requires_dece);
+        setDeceDetail(res.requires_dece_detail);
+        setRequiresOther(res.requires_other);
+        setOtherDetail(res.requires_other_detail);
 
-        if (res.internal_referral_suggested) {
-          setDerivarInterna("SI");
-          if (res.internal_departments.includes("inspeccion")) setInternaInspeccion(true);
-          if (res.internal_departments.includes("inclusion")) setInternaInclusion(true);
-          if (res.internal_departments.includes("medico")) setInternaMedico(true);
-          if (res.internal_departments.includes("otro") || res.internal_other) {
-            setInternaOtro(true);
-            if (res.internal_other) setInternaOtroDetail(res.internal_other);
-          }
-        }
+        const interna = res.internal_departments;
+        setDerivarInterna(res.internal_referral_suggested ? "SI" : "NO");
+        setInternaInspeccion(interna.includes("inspeccion"));
+        setInternaInclusion(interna.includes("inclusion"));
+        setInternaMedico(interna.includes("medico"));
+        setInternaOtro(interna.includes("otro") || !!res.internal_other);
+        setInternaOtroDetail(res.internal_other);
 
-        if (res.external_referral_suggested) {
-          setDerivarExterna("SI");
-          if (res.external_departments.includes("medica")) setExternaMedica(true);
-          if (res.external_departments.includes("psicologica")) setExternaPsicologica(true);
-          if (res.external_departments.includes("udai")) setExternaUdai(true);
-          if (res.external_departments.includes("otro") || res.external_other) {
-            setExternaOtro(true);
-            if (res.external_other) setExternaOtroDetail(res.external_other);
-          }
-        }
+        const externa = res.external_departments;
+        setDerivarExterna(res.external_referral_suggested ? "SI" : "NO");
+        setExternaMedica(externa.includes("medica"));
+        setExternaPsicologica(externa.includes("psicologica"));
+        setExternaUdai(externa.includes("udai"));
+        setExternaOtro(externa.includes("otro") || !!res.external_other);
+        setExternaOtroDetail(res.external_other);
       }
     } catch (err: any) {
       setAiError(err?.message || "Ocurrió un error al generar el análisis global.");
