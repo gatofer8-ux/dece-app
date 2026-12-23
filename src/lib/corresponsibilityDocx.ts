@@ -11,6 +11,7 @@ const MONTH_NAMES = [
 ];
 
 export interface CorresponsibilityDocxData {
+  ciudad: string;
   dia: string;
   mes: string;
   anio_2_digitos: string;
@@ -70,7 +71,11 @@ export function formatCorresponsibilityTemplateData(
     ""
   ).trim() || "No se especificaron acuerdos y compromisos.";
 
+  // Ciudad del acta; sin dato, el renglón punteado del formato (nunca una ciudad por defecto).
+  const ciudad = (act.city || "").trim() || "…………………";
+
   return {
+    ciudad,
     dia,
     mes,
     anio_2_digitos,

@@ -41,6 +41,24 @@ export function textoHitos(hitos: HitoExpediente[]): string {
 const CODIGO_DOC = /(?:(?:\bNro|N°|\bNo)\.?\s*)?\b(\d{1,4}-CZ\d+[A-Z0-9/-]*|Mineduc-[A-Z0-9/-]+)/gi;
 
 /**
+ * Quita frecuencias que el DECE, los docentes o las familias no pueden sostener con su carga
+ * («semanal», «diario», «cada 15 días»…). Conserva los saltos de línea.
+ */
+export function sinFrecuenciasExigentes(t: string): string {
+  return t
+    .split("\n")
+    .map((l) =>
+      l
+        .replace(/\s*\b(cada semana|todas las semanas|todos los días|a diario|cada (?:15|quince) días)\b/gi, "")
+        .replace(/\s+\b(semanal(?:es|mente)?|diari(?:[oa]s?|amente)|quincenal(?:es|mente)?)\b/gi, "")
+        .replace(/\s+([;,.])/g, "$1")
+        .replace(/[ \t]{2,}/g, " ")
+        .trim()
+    )
+    .join("\n");
+}
+
+/**
  * Acciones que no son competencia del DECE cuando él las ejecuta (terapia, diagnóstico clínico,
  * tutoría académica, sanciones). Derivar o coordinar esas atenciones sí lo es.
  */
@@ -75,13 +93,7 @@ export function leerAccionesPlan(
       .replace(/\s+([;,.])/g, "$1")
       .replace(/\s{2,}/g, " ")
       .trim();
-  const sostenible = (t: string) =>
-    t
-      .replace(/\s*\b(cada semana|todas las semanas|todos los días|a diario|cada (?:15|quince) días)\b/gi, "")
-      .replace(/\s+\b(semanal(?:es|mente)?|diari(?:[oa]s?|amente)|quincenal(?:es|mente)?)\b/gi, "")
-      .replace(/\s+([;,.])/g, "$1")
-      .replace(/\s{2,}/g, " ")
-      .trim();
+  const sostenible = sinFrecuenciasExigentes;
   const vistas = new Set<string>();
   const out: CarePlanAction[] = [];
   for (const it of lista) {
