@@ -10,6 +10,7 @@ import type { CaseCarePlanRow } from "@/lib/types";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
 import DualSignatureModal, { type DualSignatureData } from "@/components/DualSignatureModal";
+import AccionesPlanEditor from "../../AccionesPlanEditor";
 
 const initialState: ActionState = { error: null };
 
@@ -40,11 +41,6 @@ export default function CarePlanEditForm({
   const initialActions = parseCarePlanActions(plan.actions);
   const selectedInterventionTypes = parseStringList(plan.intervention_types);
 
-  const [actions, setActions] = useState(
-    initialActions.length > 0
-      ? initialActions
-      : [{ accion: "", profesional: "", tiempo: "", observaciones: "" }]
-  );
 
   // Estados de firmas duales y respaldo físico
   const initialSignatures: DualSignatureData[] = (() => {
@@ -78,14 +74,6 @@ export default function CarePlanEditForm({
 
   const currentSignatures = deceSig ? [{ ...deceSig, signer_id: "dece" }] : [];
   const signatureType = deceSig ? deceSig.tipo : (plan.signature_type || "digital");
-
-  const addActionRow = () => {
-    setActions([...actions, { accion: "", profesional: "", tiempo: "", observaciones: "" }]);
-  };
-
-  const removeActionRow = (index: number) => {
-    setActions(actions.filter((_, i) => i !== index));
-  };
 
   return (
     <form action={formAction} className="card p-6 space-y-6 max-w-3xl">
@@ -160,34 +148,11 @@ export default function CarePlanEditForm({
         </div>
       </div>
 
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <h3 className="text-xs font-semibold text-slate-500 uppercase">Acciones para implementar</h3>
-          <button type="button" onClick={addActionRow} className="text-xs text-brand-700 hover:underline">
-            + Agregar acción
-          </button>
-        </div>
-        <div className="space-y-3">
-          {actions.map((act, i) => (
-            <div key={i} className="grid grid-cols-1 sm:grid-cols-4 gap-2 border border-slate-200 rounded-lg p-3 relative">
-              {actions.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => removeActionRow(i)}
-                  className="absolute -top-2 -right-2 bg-red-100 text-red-600 rounded-full w-5 h-5 flex items-center justify-center text-xs hover:bg-red-200"
-                  title="Eliminar acción"
-                >
-                  ✕
-                </button>
-              )}
-              <input name="accion" defaultValue={act.accion} placeholder="Acción a implementar" className="input sm:col-span-2" />
-              <input name="accion_profesional" defaultValue={act.profesional || defaultProfessionalName || ""} placeholder="Profesional que ejecutará" className="input" />
-              <input name="accion_tiempo" defaultValue={act.tiempo} placeholder="Tiempo (días/semanas/meses)" className="input" />
-              <input name="accion_observaciones" defaultValue={act.observaciones} placeholder="Observaciones" className="input sm:col-span-4" />
-            </div>
-          ))}
-        </div>
-      </div>
+      <AccionesPlanEditor
+        caseId={caseId}
+        inicial={initialActions.map((a) => ({ ...a, profesional: a.profesional || defaultProfessionalName || "" }))}
+        profesionalPorDefecto={defaultProfessionalName || ""}
+      />
 
       {/* Firma de Responsabilidad Profesional DECE */}
       <div className="border border-slate-200 rounded-xl p-4 space-y-3 bg-slate-50/50">
