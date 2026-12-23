@@ -2923,6 +2923,7 @@ PUREZA DE APARTADOS (lo más importante; un error aquí invalida el informe):
 - proc-3: solo lo que el/la representante o los familiares refieren sobre SU propia atención psicológica, o la atención psicológica individual que reciben. Conversatorios, charlas o talleres con varios representantes NO van aquí.
 - proc-5 / proc-6: solo atención médica. Si refieren que no reciben o no requieren atención médica, escríbelo así y usa "estado":"SERVICIO_NO_RECIBIDO".
 - proc-7: notas, rendimiento, asistencia, ajustes y lo que refieren docentes, tutor, Vicerrectorado, DAI o la junta de curso; un actor por intervención.
+- proc-8: SOLO actividades vinculadas a la prevención de la violencia y de la violencia sexual (EIS/ENEIS, relaciones sanas y noviazgo, derechos, autocuidado, rutas y protocolos, violencia de género, acoso, riesgos psicosociales). Conmemoraciones o temas sin ese vínculo (p. ej. día de las personas con discapacidad, medio ambiente, fechas patrias) NO van, aunque sean institucionales.
 - proc-1: "ejecutor" es SOLO el nombre de la instancia (Fiscalía; Junta Cantonal de Protección de Derechos; Junta Distrital de Resolución de Conflictos; Unidad Judicial…). "descripcion": una frase breve; no transcribas lo que comunica la familia.
 
 FECHAS: nunca escribas fechas dentro de "descripcion" (van en "inicio" y "fin"). Si la fuente relata algo ocurrido FUERA del periodo (por ejemplo, «el 23/10 la madre refirió…» en un informe de noviembre-diciembre), NO lo uses.

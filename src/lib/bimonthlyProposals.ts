@@ -31,6 +31,9 @@ import {
   AVISO_NO_EXCLUSIVA,
   AVISO_ES_DEL_CURSO,
   PROCESOS_VICTIMA,
+  vinculoPrevencionViolenciaSexual,
+  AVISO_SIN_VINCULO_VS,
+  AVISO_VINCULO_DUDOSO,
 } from "./bimonthlyModel";
 
 export interface FuenteCandidata {
@@ -235,6 +238,13 @@ export function validarPropuestas(opts: {
       rechazar("Registro individual del expediente: no es una acción preventiva a favor de la comunidad educativa.");
       continue;
     }
+    // Acciones preventivas: solo lo vinculado a la prevención de la violencia sexual (título o descripción).
+    const vinculo = procesoId === PROCESO_PREVENCION ? vinculoPrevencionViolenciaSexual(`${descripcion} ${fuentes.map((f) => f.fuente).join(" ")}`) : "si";
+    if (vinculo === "no") {
+      rechazar(AVISO_SIN_VINCULO_VS);
+      continue;
+    }
+    if (vinculo === "dudoso") avisos.push(AVISO_VINCULO_DUDOSO);
     if (opts.incorporadas && fuentes.every((f) => opts.incorporadas!.has(f.ref)) && !(opts.procesos && opts.procesos.length === 1)) {
       rechazar("Sus fuentes ya están incorporadas al informe.");
       continue;
