@@ -18,3 +18,23 @@ describe("Informe de cierre y no autorización", () => {
     expect(avisoNoAutorizacion({ decision: "AUTORIZO", fecha: "2026-12-17" }, "Acompañamiento psicosocial.")).toBeUndefined();
   });
 });
+
+describe("Acta de corresponsabilidad sin autorización (Art. 21, Acuerdo 00044-A)", () => {
+  it("el enunciado cita el acuerdo, la fecha y la ruta por negligencia", async () => {
+    const { enunciadoNoAutorizacionActa } = await import("./consentimientoCaso");
+    const e = enunciadoNoAutorizacionActa(NO, "la estudiante");
+    expect(e).toMatch(/MINEDEC-MINEDEC-2026-00044-A/);
+    expect(e).toMatch(/17\/12\/2026/);
+    expect(e).toMatch(/informar, mensualmente, del acompañamiento psicológico externo/);
+    expect(e).toMatch(/ruta por negligencia/);
+  });
+
+  it("garantiza el compromiso de informar mensualmente del acompañamiento externo", async () => {
+    const { conCompromisoInformeMensual } = await import("./consentimientoCaso");
+    expect(conCompromisoInformeMensual("1. Asistir a las convocatorias del DECE.\n2. Mantener comunicación con el docente tutor.", "la estudiante")).toBe(
+      "1. Informar mensualmente al DECE del acompañamiento psicológico externo que recibe la estudiante, con el respaldo de la institución que lo brinda.\n2. Asistir a las convocatorias del DECE.\n3. Mantener comunicación con el docente tutor."
+    );
+    const ya = "1. Informar mensualmente al DECE de la atención psicológica externa.";
+    expect(conCompromisoInformeMensual(ya)).toBe(ya);
+  });
+});

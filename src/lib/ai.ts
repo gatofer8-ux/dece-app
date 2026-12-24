@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { REGLA_SIN_INVENTAR } from "./sinInventar";
 import { pseudonymize } from "./aiPrivacy";
 import { generoEnTexto, reglaGeneroSistema, corregirGeneroEstudiante, lineaGeneroEstudiante } from "./generoEstudiante";
 import { REPRESENTATIVE_AWARENESS_NOTE } from "./interviewDefaults";
@@ -2078,6 +2079,8 @@ export async function draftCorresponsibilityCommitments(opts: {
   studentGender?: string | null;
   conflictType: CorresponsibilityConflictType;
   detectedDifficulty: string;
+  /** Instrucción por la decisión del representante en el consentimiento ("" si autorizó o no hay registro). */
+  reglaConsentimiento?: string;
 }): Promise<{
   representativeCommitments?: string;
   deceCommitments?: string;
@@ -2108,7 +2111,11 @@ CRITERIOS (obligatorios):
 - Competencias del DECE: seguimiento psicosocial según necesidad o en las fechas de seguimiento, orientación y acompañamiento no clínico, coordinación con el docente tutor y la autoridad, derivación a instancias externas y verificación de su cumplimiento, activación de protocolos. El DECE NO se compromete a psicoterapia, diagnóstico clínico, refuerzo académico, sanciones ni a resolver lo que corresponde a otras instancias.
 - Lo que corresponda a docentes, debe caber en sus funciones habituales (informar novedades de asistencia y comportamiento al DECE, ajustes en el aula según indicación).
 - Lenguaje respetuoso, en infinitivo («Garantizar…», «Acudir…», «Informar…»), una idea por compromiso.
-
+- ${REGLA_SIN_INVENTAR}
+${opts.reglaConsentimiento ? `
+${opts.reglaConsentimiento}
+- En el acta: el representante se compromete a informar MENSUALMENTE al DECE del acompañamiento psicológico externo que recibe el o la estudiante (Art. 21 del Acuerdo MINEDEC-MINEDEC-2026-00044-A). El DECE se compromete a verificar esos informes mensuales, al seguimiento institucional y a brindar contención solo en situación de crisis; no a atención psicosocial directa. La activación de protocolos y las medidas de protección no dependen de la autorización del representante: no lo pongas como algo que él autoriza.
+` : ""}
 CANTIDAD:
 1. Representante legal: 3 a 5 compromisos numerados.
 2. Profesional DECE e institución: 2 a 3 compromisos numerados.
