@@ -92,3 +92,14 @@ describe("Plan sin autorización del representante", () => {
 it("las fechas ISO pasan a dd/mm/aaaa", () => {
   expect(leerAccionesPlan(JSON.stringify({ acciones: [{ accion: "Entrevista.", observaciones: "Documentada el 2026-12-22." }] }), OPTS)[0].observaciones).toBe("Documentada el 22/12/2026.");
 });
+
+it("sin autorización se conserva la contención en situación de crisis", () => {
+  const r = leerAccionesPlan(
+    JSON.stringify({ acciones: [
+      { accion: "Contención emocional en situación de crisis, cuando se presente." },
+      { accion: "Actividades de contención emocional y fortalecimiento socioemocional." },
+    ] }),
+    { ...OPTS, sinAutorizacion: true }
+  );
+  expect(r.map((a) => a.accion)).toEqual(["Contención emocional en situación de crisis, cuando se presente."]);
+});
