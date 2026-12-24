@@ -11,13 +11,12 @@ import { lineaGeneroEstudiante } from "@/lib/generoEstudiante";
 import { getSelectedSchoolYear } from "@/lib/schoolYear";
 import { NUMBERED_REPORT_TYPES } from "@/lib/reportNumberingShared";
 import { INTERVENTION_TYPE_OPTIONS, type CarePlanAction } from "@/lib/carePlan";
-import { leerAccionesPlan, mesAnio, rangoMeses, textoHitos, type HitoExpediente } from "@/lib/carePlanAcciones";
+import { leerAccionesPlan, mesAnio, rangoMeses, textoHitos, AVISO_CONSENTIMIENTO, ETIQUETA_DECISION, type DecisionPlan, type HitoExpediente } from "@/lib/carePlanAcciones";
 import type { CaseFileRow, StudentRow } from "@/lib/types";
 
 /** Documentos del expediente: tabla, nombre y columnas candidatas de fecha y número. */
 const FUENTES: { tabla: string; tipo: string; fechas: string[]; detalle?: string[] }[] = [
   { tabla: "case_alert_notifications", tipo: "Ficha de notificación de alerta", fechas: ["fecha_entrega_dece", "created_at"] },
-  { tabla: "psychosocial_consents", tipo: "Consentimiento informado para la atención psicosocial", fechas: ["consent_date", "signed_at", "created_at"] },
   { tabla: "case_interviews", tipo: "Entrevista semiestructurada", fechas: ["application_date", "created_at"] },
   { tabla: "student_question_interviews", tipo: "Entrevista al estudiante", fechas: ["interview_date", "created_at"] },
   { tabla: "case_observation_sheets", tipo: "Ficha de observación", fechas: ["observation_date", "created_at"] },
@@ -34,8 +33,28 @@ const FUENTES: { tabla: string; tipo: string; fechas: string[]; detalle?: string
 ];
 const COLUMNAS_NUMERO = ["report_number", "report_code", "referral_number", "document_number"];
 
-function hitosDelExpediente(caseId: string, caseFile: CaseFileRow): HitoExpediente[] {
+/** Última decisión del representante en el consentimiento informado (o SIN_REGISTRO). */
+function consentimientoDelCaso(caseId: string): { decision: DecisionPlan; fecha?: string; motivo?: string } {
+  try {
+    const c = db
+      .prepare("SELECT decision, reason, consent_date, created_at FROM psychosocial_consents WHERE case_file_id = ? ORDER BY COALESCE(consent_date, created_at) DESC, created_at DESC LIMIT 1")
+      .get(caseId) as { decision: string; reason: string | null; consent_date: string | null; created_at: string } | undefined;
+    if (!c) return { decision: "SIN_REGISTRO" };
+    const decision: DecisionPlan = c.decision === "AUTORIZO" || c.decision === "NO_AUTORIZO" ? c.decision : "PENDIENTE";
+    return { decision, fecha: c.consent_date || c.created_at, motivo: c.reason || undefined };
+  } catch {
+    return { decision: "SIN_REGISTRO" };
+  }
+}
+
+function hitosDelExpediente(caseId: string, caseFile: CaseFileRow, consentimiento: ReturnType<typeof consentimientoDelCaso>): HitoExpediente[] {
   const hitos: HitoExpediente[] = [];
+  if (consentimiento.fecha)
+    hitos.push({
+      fecha: consentimiento.fecha,
+      tipo: `Consentimiento informado para la atención psicosocial: ${ETIQUETA_DECISION[consentimiento.decision]}`,
+      detalle: consentimiento.motivo ? `motivo: ${consentimiento.motivo.slice(0, 200)}` : undefined,
+    });
   if (caseFile.detection_date)
     hitos.push({ fecha: caseFile.detection_date, tipo: "Detección del caso", detalle: caseFile.detection_source || undefined });
   for (const f of FUENTES) {
@@ -112,7 +131,7 @@ export async function generarAccionesPlanAtencion(params: {
   diagnostico: string;
   tiposIntervencion: string[];
   fechaPlan: string;
-}): Promise<{ acciones?: CarePlanAction[]; error?: string }> {
+}): Promise<{ acciones?: CarePlanAction[]; aviso?: string; error?: string }> {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
   if (!isAiConfigured()) return { error: "La ayuda de IA todavía no está configurada en este sistema." };
@@ -127,7 +146,8 @@ export async function generarAccionesPlanAtencion(params: {
 
   const fechaPlan = /^\d{4}-\d{2}-\d{2}$/.test(params.fechaPlan) ? params.fechaPlan : new Date().toISOString().slice(0, 10);
   const fin = await finDelAnioLectivo(institutionId, fechaPlan);
-  const hitos = hitosDelExpediente(params.caseId, caseFile);
+  const consentimiento = consentimientoDelCaso(params.caseId);
+  const hitos = hitosDelExpediente(params.caseId, caseFile, consentimiento);
   const tipos = params.tiposIntervencion.map((v) => INTERVENTION_TYPE_OPTIONS.find((o) => o.value === v)?.label || v);
   const inicio = hitos.map((h) => h.fecha).sort()[0] || fechaPlan;
 
@@ -140,6 +160,7 @@ export async function generarAccionesPlanAtencion(params: {
     rangoAnio: rangoMeses(inicio < fechaPlan ? inicio : fechaPlan, fin),
     lineaGenero: lineaGeneroEstudiante(student?.gender),
     cargaPorProfesional: cargaPorProfesional(institutionId),
+    consentimiento: consentimiento.decision,
   });
   if ("error" in res) {
     logger.warn("plan-atencion-ia", "la IA no respondió");
@@ -149,7 +170,8 @@ export async function generarAccionesPlanAtencion(params: {
     numerosValidos: hitos.map((h) => h.numero).filter((n): n is string => !!n),
     profesionalPorDefecto: "Profesional DECE",
     tiempoPorDefecto: rangoMeses(fechaPlan, fin),
+    sinAutorizacion: consentimiento.decision === "NO_AUTORIZO",
   });
   if (acciones.length === 0) return { error: "La IA no devolvió acciones válidas. Intente de nuevo." };
-  return { acciones };
+  return { acciones, aviso: AVISO_CONSENTIMIENTO[consentimiento.decision] };
 }

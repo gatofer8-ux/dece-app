@@ -60,3 +60,35 @@ describe("Acciones alcanzables y dentro de las competencias del DECE", () => {
     expect(r[2].observaciones).toBe("Control en la planilla de asistencia.");
   });
 });
+
+describe("Plan sin autorización del representante", () => {
+  it("quita la atención psicosocial directa y conserva registro, derivación, seguimiento y protección", () => {
+    const r = leerAccionesPlan(
+      JSON.stringify({ acciones: [
+        { accion: "Registro de la no autorización de la atención psicosocial y su motivo." },
+        { accion: "Actividades de contención emocional y fortalecimiento socioemocional." },
+        { accion: "Intervención familiar y acta de compromiso con la representante legal." },
+        { accion: "Orientación en proyecto de vida y orientación vocacional." },
+        { accion: "Derivación a atención psicológica externa, si el representante lo acepta." },
+        { accion: "Activación del protocolo y notificación a la autoridad institucional." },
+        { accion: "Seguimiento institucional de asistencia y convivencia con el docente tutor." },
+      ] }),
+      { ...OPTS, sinAutorizacion: true }
+    );
+    expect(r.map((a) => a.accion)).toEqual([
+      "Registro de la no autorización de la atención psicosocial y su motivo.",
+      "Derivación a atención psicológica externa, si el representante lo acepta.",
+      "Activación del protocolo y notificación a la autoridad institucional.",
+      "Seguimiento institucional de asistencia y convivencia con el docente tutor.",
+    ]);
+  });
+
+  it("con autorización no se quita nada de eso", () => {
+    const r = leerAccionesPlan(JSON.stringify({ acciones: [{ accion: "Actividades de contención emocional." }] }), OPTS);
+    expect(r).toHaveLength(1);
+  });
+});
+
+it("las fechas ISO pasan a dd/mm/aaaa", () => {
+  expect(leerAccionesPlan(JSON.stringify({ acciones: [{ accion: "Entrevista.", observaciones: "Documentada el 2026-12-22." }] }), OPTS)[0].observaciones).toBe("Documentada el 22/12/2026.");
+});
