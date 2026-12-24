@@ -12,6 +12,8 @@ import { str, getAllStr } from "@/lib/formData";
 import { assignNextReportNumber } from "@/lib/reportNumbering";
 import { autoMarkChecklistItems } from "@/lib/checklistAutoMark";
 import { draftText, isAiConfigured } from "@/lib/ai";
+import { ultimoConsentimiento, reglaNoAutorizacion, avisoNoAutorizacion } from "@/lib/consentimientoCaso";
+import { REGLA_SIN_INVENTAR, controlarInventos } from "@/lib/sinInventar";
 import {
   ACCOMPANIMENT_AI_LABELS,
   PSYCHOSOCIAL_REFERRAL_OPTIONS,
@@ -148,7 +150,7 @@ export async function draftAccompanimentField(
   caseId: string,
   fieldKey: keyof typeof ACCOMPANIMENT_AI_LABELS,
   currentText: string
-): Promise<{ text?: string; error?: string }> {
+): Promise<{ text?: string; aviso?: string; error?: string }> {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
   if (!isAiConfigured()) return { error: "La ayuda de IA todavía no está configurada." };
@@ -226,8 +228,15 @@ export async function draftAccompanimentField(
 
   // Sin caso cargado no se envía el texto del usuario (podría contener datos identificativos).
   const safeCurrent = caseFile ? accompanimentTextForAi(currentText || "", caseFile, student) : "";
-  const result = await draftText({ fieldLabel: label, context, currentText: safeCurrent });
+  // Consentimiento (no autorización) y sin plazos ni cargos que no consten en el expediente.
+  const consentimiento = caseFile ? ultimoConsentimiento(caseId) : null;
+  const regla = reglaNoAutorizacion(consentimiento);
+  const contextoIA = `${context}${regla ? `\n\n${regla}` : ""}\n\n${REGLA_SIN_INVENTAR}`;
+  const result = await draftText({ fieldLabel: label, context: contextoIA, currentText: safeCurrent });
   if ("error" in result) return { error: result.error };
   // Los marcadores se cambian por referencias neutras y luego se ajustan al género de la ficha.
-  return { text: corregirGeneroEstudiante(restorePlaceholders(result.text), generoDe(student?.gender)) };
+  const texto = corregirGeneroEstudiante(restorePlaceholders(result.text), generoDe(student?.gender));
+  const control = controlarInventos(texto, context);
+  const aviso = [control.aviso, avisoNoAutorizacion(consentimiento, control.texto)].filter(Boolean).join(" ");
+  return { text: control.texto, aviso: aviso || undefined };
 }

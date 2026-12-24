@@ -77,10 +77,37 @@ export const REGLA_SIN_INVENTAR =
   "NO INVENTES PLAZOS NI CARGOS: no pongas fechas límite (p. ej. «antes del …», «hasta el …») ni fechas que no consten en el contexto; usa expresiones sin fecha («durante el año lectivo», «de forma periódica», «cuando se presente»). Como responsables usa solo actores que existen en toda institución o que constan en el contexto: el DECE, el/la docente tutor/a, los docentes, la autoridad institucional y el representante legal. No crees cargos, comités ni equipos (p. ej. «Coordinador de Convivencia», «Equipo Pedagógico») que no aparezcan en el contexto.";
 
 /** Aplica los controles y devuelve el texto limpio y un aviso para el profesional (si hace falta). */
+/**
+ * En frases que relatan hechos con fecha, quita «en situación de crisis» si el expediente no
+ * habla de crisis (la IA reetiqueta así atenciones ya realizadas). Las recomendaciones sin fecha
+ * («contención en situación de crisis, cuando se presente») no se tocan.
+ */
+export function quitarCrisisNoRegistrada(texto: string, contexto: string): { texto: string; quitadas: number } {
+  if (/crisis/i.test(contexto)) return { texto, quitadas: 0 };
+  let quitadas = 0;
+  const conFecha = /\b\d{1,2}\/\d{1,2}(?:\/\d{4})?\b|\b\d{4}-\d{2}-\d{2}\b/;
+  const out = texto
+    .split(/(?<=[.;\n])/)
+    .map((frase) => {
+      if (!conFecha.test(frase)) return frase;
+      return frase.replace(/,?\s*(?:en|ante(?:\s+una)?)\s+(?:(?:una\s+)?situaci[oó]n\s+de\s+)?crisis\b/gi, () => {
+        quitadas++;
+        return "";
+      });
+    })
+    .join("");
+  return { texto: out, quitadas };
+}
+
+/** Fechas ISO (aaaa-mm-dd) que la IA copia del contexto → dd/mm/aaaa, como en los formatos. */
+export const fechasIsoADmy = (t: string) => t.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$3/$2/$1");
+
 export function controlarInventos(texto: string, contexto: string): { texto: string; aviso?: string } {
-  const p = quitarPlazosInventados(texto, contexto);
+  const crisis = quitarCrisisNoRegistrada(fechasIsoADmy(texto), contexto);
+  const p = quitarPlazosInventados(crisis.texto, contexto);
   const cargos = cargosNoRegistrados(p.texto, contexto);
   const partes: string[] = [];
+  if (crisis.quitadas) partes.push("Se quitó «en situación de crisis» de hechos que el expediente no describe así.");
   if (p.quitadas.length) partes.push(`Se quitaron plazos que no constan en el expediente (${p.quitadas.join(", ")}).`);
   if (p.sinRegistro.length) partes.push(`Revise estas fechas, que no constan en el expediente: ${p.sinRegistro.join(", ")}.`);
   if (cargos.length) partes.push(`Revise estos cargos o instancias, que no constan en el expediente: ${cargos.join(", ")}.`);
