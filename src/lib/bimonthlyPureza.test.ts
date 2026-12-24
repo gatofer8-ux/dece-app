@@ -121,3 +121,27 @@ describe("Acciones preventivas vinculadas a la violencia sexual", () => {
     expect(rechazadas[0].motivo).toMatch(/violencia sexual/);
   });
 });
+
+describe("Representante que no autoriza la atención psicosocial", () => {
+  const sinAut = (propuestas: Record<string, unknown>[]) =>
+    validarPropuestas({ propuestas: propuestas as never, candidatos: C, rango: RANGO, sinAutorizacionDesde: "2026-11-20" });
+
+  it("no registra atención psicosocial brindada por el DECE después de la negativa", () => {
+    const r = sinAut([{ proceso: "proc-2", ejecutor: "DECE", descripcion: "Sesiones de contención emocional y acompañamiento psicosocial a la estudiante.", fuentes: ["case_actions:s1"], tipo_hecho: "confirmado" }]);
+    expect(r.aceptadas).toHaveLength(0);
+    expect(r.rechazadas[0].motivo).toMatch(/no autorizó/);
+  });
+
+  it("conserva la contención en crisis, la decisión del representante y lo previo a la negativa", () => {
+    const r = sinAut([
+      { proceso: "proc-2", ejecutor: "DECE", descripcion: "Contención emocional en situación de crisis en el aula.", fuentes: ["case_actions:s1"], tipo_hecho: "confirmado" },
+      { proceso: "proc-3", ejecutor: "DECE", descripcion: "Representante legal refirió al DECE la decisión de no otorgar autorización para la intervención psicosocial.", fuentes: ["case_actions:j1"], tipo_hecho: "declaracion" },
+      { proceso: "proc-3", ejecutor: "DECE", descripcion: "Intervención familiar con la representante.", fuentes: ["case_actions:r1"], tipo_hecho: "confirmado" },
+    ]);
+    expect(r.aceptadas).toHaveLength(3);
+  });
+
+  it("sin negativa registrada no cambia nada", () => {
+    expect(validar([{ proceso: "proc-2", ejecutor: "DECE", descripcion: "Sesiones de contención emocional a la estudiante.", fuentes: ["case_actions:s1"], tipo_hecho: "confirmado" }]).aceptadas).toHaveLength(1);
+  });
+});

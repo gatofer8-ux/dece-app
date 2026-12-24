@@ -35,6 +35,7 @@ import {
   AVISO_SIN_VINCULO_VS,
   AVISO_VINCULO_DUDOSO,
 } from "./bimonthlyModel";
+import { esAtencionPsicosocialDirecta } from "./carePlanAcciones";
 
 export interface FuenteCandidata {
   ref: string;
@@ -147,6 +148,8 @@ export function validarPropuestas(opts: {
   /** Fuentes ya incorporadas al informe (no se vuelven a proponer). */
   incorporadas?: Set<string>;
   origen?: OrigenIntervencion;
+  /** Fecha (ISO) desde la que el representante NO autoriza la atención psicosocial del DECE. */
+  sinAutorizacionDesde?: string;
 }): { aceptadas: PropuestaValidada[]; rechazadas: Rechazo[] } {
   const porRef = new Map(opts.candidatos.map((c) => [c.ref, c]));
   const permitidos = new Set(opts.procesos && opts.procesos.length > 0 ? opts.procesos : PROCESOS_BIMENSUALES.map((p) => p.id));
@@ -273,6 +276,17 @@ export function validarPropuestas(opts: {
     }
     if (inicioIso && inicioIso < opts.rango.desde) avisos.push("Proceso iniciado antes del periodo, con actuación documentada en el bimestre.");
     if (!inicioIso) inicioIso = fechasFuentes.find((f) => f >= opts.rango.desde) || null;
+    // Sin autorización del representante, el DECE no registra atención psicosocial brindada
+    // (salvo contención en crisis); sí lo que refieren la estudiante o la familia.
+    if (
+      opts.sinAutorizacionDesde &&
+      (procesoId === "proc-2" || procesoId === "proc-3") &&
+      (inicioIso || fechasFuentes[fechasFuentes.length - 1]) >= opts.sinAutorizacionDesde &&
+      esAtencionPsicosocialDirecta(descripcion, txt(p.ejecutor, 200))
+    ) {
+      rechazar(`El representante no autorizó la atención psicosocial (${aDmy(opts.sinAutorizacionDesde)}): no se registra como brindada por el DECE, salvo contención en situación de crisis.`);
+      continue;
+    }
     let fin = txt(p.fin, 20);
     if (/^en proceso$/i.test(fin)) fin = "En proceso";
     else {
