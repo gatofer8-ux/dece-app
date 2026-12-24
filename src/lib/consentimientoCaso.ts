@@ -51,3 +51,29 @@ export function avisoNoAutorizacion(c: ConsentimientoCaso | null, texto: string)
   if (frases.length === 0) return undefined;
   return `El representante no autorizó la atención psicosocial (${aDmy(c.fecha)}). Revise que el texto no presente como brindada o recomendada atención directa del DECE posterior a esa fecha (salvo contención en crisis): «${frases[0].slice(0, 120)}».`;
 }
+
+/**
+ * Acuerdo Ministerial Nro. MINEDEC-MINEDEC-2026-00044-A (20 de mayo de 2026), Artículo 21
+ * («Corresponsabilidad de las familias»), tercer inciso, transcrito del texto oficial.
+ */
+export const ART21_ACUERDO_44A =
+  "En caso de haber juicios razonables para la negativa por parte de las madres, padres, representantes legales y/o adultos cuidadores del estudiante, estos deberán firmar un acta de compromiso e informar, mensualmente, del acompañamiento psicológico externo que debe recibir el o la estudiante. Si el representante legal no acepta firmar el acta de compromiso o no informe mensualmente del acompañamiento externo que recibe su representado, se deberá elaborar el reporte de hecho de violencia y remitir a la máxima autoridad institucional para activar inmediatamente la ruta por negligencia.";
+
+/** Enunciado que abre los acuerdos del acta de corresponsabilidad cuando el representante no autoriza. */
+export function enunciadoNoAutorizacionActa(c: ConsentimientoCaso, refEstudiante = "el/la estudiante"): string {
+  return `Ante la decisión del representante legal de no autorizar la atención psicosocial del Departamento de Consejería Estudiantil para ${refEstudiante}, registrada en el consentimiento informado del ${aDmy(c.fecha)}, y de conformidad con el Artículo 21 del Acuerdo Ministerial Nro. MINEDEC-MINEDEC-2026-00044-A, que dispone: «${ART21_ACUERDO_44A}», el representante legal suscribe la presente acta de compromiso.`;
+}
+
+const COMPROMISO_INFORME_MENSUAL = /mensual/i;
+const COMPROMISO_EXTERNO = /extern/i;
+
+/** Garantiza el compromiso del Art. 21: informar mensualmente del acompañamiento psicológico externo. */
+export function conCompromisoInformeMensual(compromisos: string, refEstudiante = "el/la estudiante"): string {
+  const lineas = compromisos.split("\n").map((l) => l.trim()).filter(Boolean);
+  if (lineas.some((l) => COMPROMISO_INFORME_MENSUAL.test(l) && COMPROMISO_EXTERNO.test(l))) return lineas.join("\n");
+  const items = [
+    `Informar mensualmente al DECE del acompañamiento psicológico externo que recibe ${refEstudiante}, con el respaldo de la institución que lo brinda.`,
+    ...lineas.map((l) => l.replace(/^\d+[.)]\s*/, "")),
+  ];
+  return items.map((t, i) => `${i + 1}. ${t}`).join("\n");
+}

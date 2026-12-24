@@ -2,7 +2,7 @@
 
 import { generoDe } from "@/lib/generoEstudiante";
 import { REGLA_SIN_INVENTAR, controlarInventos } from "@/lib/sinInventar";
-import { ultimoConsentimiento, reglaNoAutorizacion, avisoNoAutorizacion } from "@/lib/consentimientoCaso";
+import { ultimoConsentimiento, reglaNoAutorizacion, avisoNoAutorizacion, enunciadoNoAutorizacionActa, conCompromisoInformeMensual } from "@/lib/consentimientoCaso";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { requireOwnedCase } from "@/lib/scopedDb";
@@ -338,12 +338,41 @@ export async function generateCorresponsibilityCommitmentsAi(params: {
     const student = db.prepare("SELECT * FROM students WHERE id = ?").get(caseFile.student_id) as StudentRow | undefined;
     if (!student) return { error: "Estudiante no encontrado." };
 
-    return await draftCorresponsibilityCommitments({
-      studentName: refEstudiante(student?.gender),
-    studentGender: student?.gender,
+    // Consentimiento: si el representante no autorizó, Art. 21 del Acuerdo MINEDEC-MINEDEC-2026-00044-A.
+    const consentimiento = ultimoConsentimiento(params.caseId);
+    const noAutoriza = consentimiento?.decision === "NO_AUTORIZO";
+    const ref = refEstudiante(student?.gender);
+    const res = await draftCorresponsibilityCommitments({
+      studentName: ref,
+      studentGender: student?.gender,
       conflictType: params.conflictType,
       detectedDifficulty: params.detectedDifficulty,
+      reglaConsentimiento: reglaNoAutorizacion(consentimiento),
     });
+    if (res.error) return res;
+    // Sin plazos, cargos ni crisis que no consten (se compara con la dificultad registrada).
+    const avisos: string[] = [];
+    const limpiar = (t?: string) => {
+      if (!t) return t;
+      const c = controlarInventos(t, params.detectedDifficulty || "");
+      if (c.aviso) avisos.push(c.aviso);
+      return c.texto;
+    };
+    let representativeCommitments = limpiar(res.representativeCommitments);
+    const deceCommitments = limpiar(res.deceCommitments);
+    const studentCommitments = limpiar(res.studentCommitments);
+    if (noAutoriza) {
+      representativeCommitments = conCompromisoInformeMensual(representativeCommitments || "", ref);
+      const a = avisoNoAutorizacion(consentimiento, deceCommitments || "");
+      if (a) avisos.push(a);
+    }
+    return {
+      representativeCommitments,
+      deceCommitments,
+      studentCommitments,
+      enunciado: noAutoriza && consentimiento ? enunciadoNoAutorizacionActa(consentimiento, ref) : undefined,
+      aviso: avisos.length ? [...new Set(avisos)].join(" ") : undefined,
+    };
   } catch (err: any) {
     console.error("[generateCorresponsibilityCommitmentsAi]", err);
     return { error: err?.message || "Ocurrió un error al consultar la IA." };

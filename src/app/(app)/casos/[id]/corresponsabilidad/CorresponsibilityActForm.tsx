@@ -215,6 +215,8 @@ export default function CorresponsibilityActForm({
         setAiMessage("⚠️ " + res.error);
       } else if (res) {
         const parts: string[] = [];
+        // Representante que no autorizó la atención: enunciado del Art. 21 (Acuerdo 00044-A).
+        if ("enunciado" in res && res.enunciado) parts.push(res.enunciado);
         if ("representativeCommitments" in res && res.representativeCommitments) {
           parts.push(res.representativeCommitments);
         }
@@ -226,7 +228,9 @@ export default function CorresponsibilityActForm({
         }
         if (parts.length > 0) {
           setAgreementsAndCommitments(parts.join("\n\n"));
-          setAiMessage("✨ Acuerdos estructurados claramente en base a la situación del estudiante.");
+          const aviso = "aviso" in res && res.aviso ? ` ⚠️ ${res.aviso}` : "";
+          const nota = "enunciado" in res && res.enunciado ? " El representante no autorizó la atención psicosocial: se incluyó lo que dispone el Art. 21 del Acuerdo MINEDEC-MINEDEC-2026-00044-A." : "";
+          setAiMessage(`✨ Acuerdos estructurados claramente en base a la situación del estudiante.${nota}${aviso}`);
         }
       }
     } catch (err: any) {
