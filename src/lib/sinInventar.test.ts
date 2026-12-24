@@ -38,3 +38,14 @@ describe("Sin plazos ni cargos inventados", () => {
 it("reconoce fechas del expediente escritas sin año («25/11 y 02/12/2026»)", () => {
   expect(quitarPlazosInventados("Sesiones del 25/11/2026 y del 02/12/2026.", "Sesiones el 25/11 y 02/12/2026.").sinRegistro).toEqual([]);
 });
+
+it("los controles aplican al informe de cierre y al técnico situacional", async () => {
+  const { esInformeControlado } = await import("./sinInventar");
+  expect(esInformeControlado("Recomendaciones del informe técnico situacional, dirigidas a autoridad institucional")).toBe(true);
+  expect(esInformeControlado("Eje de Consejería en informe de cierre")).toBe(true);
+  expect(esInformeControlado("Tema de la entrevista")).toBe(false);
+});
+
+it("no avisa palabras genéricas como «Equipo docente»", () => {
+  expect(cargosNoRegistrados("Equipo docente (tutor y docentes de aula)", CTX)).toEqual([]);
+});

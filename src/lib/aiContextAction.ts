@@ -1,7 +1,7 @@
 "use server";
 
 import { requireRole, requireInstitutionId } from "./session";
-import { REGLA_SIN_INVENTAR, controlarInventos } from "./sinInventar";
+import { REGLA_SIN_INVENTAR, controlarInventos, esInformeControlado } from "./sinInventar";
 import { ultimoConsentimiento, reglaNoAutorizacion } from "./consentimientoCaso";
 import { runAiContextEngine, type AiContextEngineInput, type AiContextEngineResult } from "./aiContextEngine";
 import { buildCaseContext } from "./caseContext";
@@ -34,7 +34,8 @@ export async function executeAiContextEngineAction(
   const institutionId = requireInstitutionId(session);
 
   let fullCaseContext = params.customContext || "";
-  const esCierre = /cierre/i.test(`${params.documentType || ""} ${params.section || ""}`);
+  // Informes de cierre y técnico situacional: consentimiento y sin plazos ni cargos inventados.
+  const esCierre = esInformeControlado(`${params.documentType || ""} ${params.section || ""}`);
   let isDelicate = false;
 
   if (params.caseId) {
@@ -51,7 +52,7 @@ export async function executeAiContextEngineAction(
         if (built) {
           fullCaseContext = fullCaseContext ? `${fullCaseContext}\n\n${built}` : built;
         }
-        // Informe de cierre: respeta la no autorización de la atención psicosocial.
+        // Respeta la no autorización de la atención psicosocial.
         if (esCierre) {
           const regla = reglaNoAutorizacion(ultimoConsentimiento(params.caseId));
           if (regla) fullCaseContext = `${fullCaseContext}\n\n${regla}`;
@@ -77,7 +78,7 @@ export async function executeAiContextEngineAction(
   const contextoSinRegla = fullCaseContext;
   if (esCierre) engineInput.caseContext = `${fullCaseContext}\n\n${REGLA_SIN_INVENTAR}`;
   const result = await runAiContextEngine(engineInput);
-  // Informe de cierre: sin plazos ni cargos que no consten en el expediente.
+  // Sin plazos ni cargos que no consten en el expediente.
   if (esCierre && result.text && !result.error) {
     const control = controlarInventos(result.text, contextoSinRegla);
     result.text = control.texto;

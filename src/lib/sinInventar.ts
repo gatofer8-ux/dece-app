@@ -67,7 +67,8 @@ const CARGO = /\b(?:Coordinador(?:a)?|Coordinaci[oó]n|Comit[eé]|Equipo|Jef(?:e
 
 export function cargosNoRegistrados(texto: string, contexto: string): string[] {
   const ctx = contexto.toLowerCase();
-  const encontrados = [...texto.matchAll(CARGO)].map((m) => m[0].trim()).filter((c) => !ctx.includes(c.toLowerCase()));
+  // Una palabra sola («Equipo docente», «Inspector») es genérica: solo se avisan nombres de instancias.
+  const encontrados = [...texto.matchAll(CARGO)].map((m) => m[0].trim()).filter((c) => /\s/.test(c) && !ctx.includes(c.toLowerCase()));
   return [...new Set(encontrados)];
 }
 
@@ -84,4 +85,9 @@ export function controlarInventos(texto: string, contexto: string): { texto: str
   if (p.sinRegistro.length) partes.push(`Revise estas fechas, que no constan en el expediente: ${p.sinRegistro.join(", ")}.`);
   if (cargos.length) partes.push(`Revise estos cargos o instancias, que no constan en el expediente: ${cargos.join(", ")}.`);
   return { texto: p.texto, aviso: partes.length ? partes.join(" ") : undefined };
+}
+
+/** Documentos cuya IA aplica estos controles y la regla del consentimiento (cierre y técnico situacional). */
+export function esInformeControlado(etiqueta: string): boolean {
+  return /cierre|informe\s+t[eé]cnico\s+situacional/i.test(etiqueta);
 }
