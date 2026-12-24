@@ -1,6 +1,7 @@
 "use server";
 
 import { requireRole, requireInstitutionId } from "./session";
+import { ultimoConsentimiento, reglaNoAutorizacion } from "./consentimientoCaso";
 import { runAiContextEngine, type AiContextEngineInput, type AiContextEngineResult } from "./aiContextEngine";
 import { buildCaseContext } from "./caseContext";
 import { buildBimonthlyContext } from "./bimonthlyContext";
@@ -47,6 +48,11 @@ export async function executeAiContextEngineAction(
           : buildCaseContext(params.caseId, institutionId);
         if (built) {
           fullCaseContext = fullCaseContext ? `${fullCaseContext}\n\n${built}` : built;
+        }
+        // Informe de cierre: respeta la no autorización de la atención psicosocial.
+        if (/cierre/i.test(`${params.documentType || ""} ${params.section || ""}`)) {
+          const regla = reglaNoAutorizacion(ultimoConsentimiento(params.caseId));
+          if (regla) fullCaseContext = `${fullCaseContext}\n\n${regla}`;
         }
       }
     } catch {

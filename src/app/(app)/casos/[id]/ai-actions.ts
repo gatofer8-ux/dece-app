@@ -1,6 +1,7 @@
 "use server";
 
 import { generoDe } from "@/lib/generoEstudiante";
+import { ultimoConsentimiento, reglaNoAutorizacion, avisoNoAutorizacion } from "@/lib/consentimientoCaso";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { requireOwnedCase } from "@/lib/scopedDb";
@@ -356,7 +357,7 @@ export async function generateClosureReportAiDraft(params: {
   field: "closure_reasons" | "conclusions" | "recommendations" | "psychosocial_summary";
   closureType: string;
   currentText: string;
-}): Promise<{ text?: string; error?: string }> {
+}): Promise<{ text?: string; aviso?: string; error?: string }> {
   try {
     const session = await requireRole(["ADMIN", "DECE"]);
     const institutionId = requireInstitutionId(session);
@@ -374,9 +375,12 @@ export async function generateClosureReportAiDraft(params: {
       psychosocial_summary: "Resumen de Acciones Psicosociales Realizadas por el DECE",
     };
 
+    const consentimiento = ultimoConsentimiento(params.caseId);
+    const regla = reglaNoAutorizacion(consentimiento);
     const caseContext =
       buildCaseContext(params.caseId, institutionId) +
-      `\nTipo de informe: ${params.closureType}. Asegurar enfoque de derechos, interés superior del niño, protección integral, restitución de derechos y no revictimización. No uses palabras resaltadas ni formato informal.`;
+      `\nTipo de informe: ${params.closureType}. Asegurar enfoque de derechos, interés superior del niño, protección integral, restitución de derechos y no revictimización. No uses palabras resaltadas ni formato informal.` +
+      (regla ? `\n\n${regla}` : "");
 
     const result = await draftText({
       fieldLabel: fieldLabels[params.field] || params.field,
@@ -385,7 +389,7 @@ export async function generateClosureReportAiDraft(params: {
     });
 
     if ("error" in result) return { error: result.error };
-    return { text: result.text };
+    return { text: result.text, aviso: avisoNoAutorizacion(consentimiento, result.text) };
   } catch (err: any) {
     console.error("[generateClosureReportAiDraft]", err);
     return { error: err?.message || "Ocurrió un error al consultar el asistente de IA." };
