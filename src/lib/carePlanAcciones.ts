@@ -34,7 +34,7 @@ export const ETIQUETA_DECISION: Record<DecisionPlan, string> = {
 export const AVISO_CONSENTIMIENTO: Record<DecisionPlan, string | undefined> = {
   AUTORIZO: undefined,
   NO_AUTORIZO:
-    "El representante NO autorizó la atención psicosocial: el plan se limita a registrar la decisión, orientar sobre servicios externos, el seguimiento institucional y las obligaciones de protección. Se omitió la intervención psicosocial directa del DECE.",
+    "El representante NO autorizó la atención psicosocial: el plan se limita a registrar la decisión, orientar sobre servicios externos, la contención solo en situación de crisis, el seguimiento institucional y las obligaciones de protección. Se omitió la intervención psicosocial programada del DECE.",
   PENDIENTE: "El consentimiento informado está pendiente de firma: la atención psicosocial directa queda sujeta a que el representante la autorice.",
   SIN_REGISTRO: "No hay consentimiento informado registrado: la atención psicosocial directa queda sujeta a que el representante la autorice.",
 };
@@ -47,7 +47,8 @@ export const AVISO_CONSENTIMIENTO: Record<DecisionPlan, string | undefined> = {
  */
 const ATENCION_DIRECTA =
   /\b(contenci[oó]n|acompañamiento psicosocial|fortalecimiento (socio)?emocional|habilidades socioemocionales|orientaci[oó]n (psicosocial|individual|en proyecto de vida|para (la )?(construcci[oó]n|definici[oó]n) de(l)? proyecto)|proyecto de vida|intervenci[oó]n (individual|familiar|psicosocial)|sesiones? (individual|de acompañamiento|psicosocial))/i;
-const NO_ES_ATENCION_DIRECTA = /\b(deriva|coordina|registro|regist|informa|socializa|notifica|protocolo|seguimiento institucional|verifica|solicitud)/i;
+// La contención en situación de crisis se permite sin autorización (criterio confirmado por el profesional).
+const NO_ES_ATENCION_DIRECTA = /\b(deriva|coordina|registro|regist|informa|socializa|notifica|protocolo|seguimiento institucional|verifica|solicitud|crisis)/i;
 
 /** Un documento o actuación ya registrado en el expediente (fuente de fechas y números). */
 export interface HitoExpediente {

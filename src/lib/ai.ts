@@ -1796,7 +1796,8 @@ export async function draftCarePlanActions(opts: {
   const reglaConsentimiento =
     opts.consentimiento === "NO_AUTORIZO"
       ? `CONSENTIMIENTO INFORMADO: el representante NO AUTORIZÓ la atención psicosocial del DECE. Es lo que define el plan:
-- NO incluyas atención psicosocial directa del DECE al estudiante ni a la familia: ni contención, ni orientación o acompañamiento psicosocial, ni fortalecimiento socioemocional, ni proyecto de vida, ni intervención individual o familiar.
+- NO incluyas atención psicosocial programada del DECE al estudiante ni a la familia: ni sesiones de contención, ni orientación o acompañamiento psicosocial, ni fortalecimiento socioemocional, ni proyecto de vida, ni intervención individual o familiar.
+- Excepción: la contención emocional EN SITUACIÓN DE CRISIS sí se permite sin autorización. Inclúyela como una acción «Contención emocional en situación de crisis, cuando se presente», con tiempo del año lectivo y sin frecuencia; en observaciones, que se informa al representante.
 - Sí corresponde: registrar la no autorización y su motivo en el expediente; informar al representante sobre la importancia de la atención y sobre servicios externos disponibles, respetando su decisión; derivar a atención externa si el representante lo acepta; seguimiento institucional de asistencia, rendimiento y convivencia con el docente tutor dentro de sus funciones; participación del estudiante en las actividades preventivas generales de su curso.
 - La decisión del representante NO suspende las obligaciones de protección: si el expediente registra indicios de violencia o vulneración de derechos, incluye la activación del protocolo y la notificación a la autoridad o instancia que corresponda.`
       : opts.consentimiento === "PENDIENTE" || opts.consentimiento === "SIN_REGISTRO"
