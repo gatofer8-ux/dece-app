@@ -54,7 +54,7 @@ export default function AccionesPlanEditor({
       if (res.error || !res.acciones) setError(res.error || "No se pudieron generar las acciones.");
       else {
         setAcciones(res.acciones);
-        setAviso(`Se propusieron ${res.acciones.length} acciones. Revíselas y ajústelas antes de guardar.`);
+        setAviso(`Se propusieron ${res.acciones.length} acciones. Revíselas y ajústelas antes de guardar.${res.aviso ? ` ${res.aviso}` : ""}`);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ocurrió un error al consultar la IA.");

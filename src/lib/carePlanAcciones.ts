@@ -20,6 +20,35 @@ export function rangoMeses(desde: string, hasta: string): string {
   return `${a} - ${b}`;
 }
 
+/** Decisión del representante en el consentimiento informado para la atención psicosocial. */
+export type DecisionPlan = "AUTORIZO" | "NO_AUTORIZO" | "PENDIENTE" | "SIN_REGISTRO";
+
+export const ETIQUETA_DECISION: Record<DecisionPlan, string> = {
+  AUTORIZO: "el representante AUTORIZA la atención",
+  NO_AUTORIZO: "el representante NO AUTORIZA la atención psicosocial del DECE",
+  PENDIENTE: "registrado, PENDIENTE de la firma y decisión del representante",
+  SIN_REGISTRO: "sin registro",
+};
+
+/** Aviso para el profesional cuando la atención no está autorizada (o aún no se sabe). */
+export const AVISO_CONSENTIMIENTO: Record<DecisionPlan, string | undefined> = {
+  AUTORIZO: undefined,
+  NO_AUTORIZO:
+    "El representante NO autorizó la atención psicosocial: el plan se limita a registrar la decisión, orientar sobre servicios externos, el seguimiento institucional y las obligaciones de protección. Se omitió la intervención psicosocial directa del DECE.",
+  PENDIENTE: "El consentimiento informado está pendiente de firma: la atención psicosocial directa queda sujeta a que el representante la autorice.",
+  SIN_REGISTRO: "No hay consentimiento informado registrado: la atención psicosocial directa queda sujeta a que el representante la autorice.",
+};
+
+/**
+ * Sin autorización del representante, el DECE no brinda atención psicosocial directa al estudiante
+ * ni a la familia (contención, orientación, acompañamiento, fortalecimiento socioemocional…). Se
+ * mantiene lo que no es ese servicio: registro, información al representante, derivación,
+ * coordinación, seguimiento institucional y protección.
+ */
+const ATENCION_DIRECTA =
+  /\b(contenci[oó]n|acompañamiento psicosocial|fortalecimiento (socio)?emocional|habilidades socioemocionales|orientaci[oó]n (psicosocial|individual|en proyecto de vida|para (la )?(construcci[oó]n|definici[oó]n) de(l)? proyecto)|proyecto de vida|intervenci[oó]n (individual|familiar|psicosocial)|sesiones? (individual|de acompañamiento|psicosocial))/i;
+const NO_ES_ATENCION_DIRECTA = /\b(deriva|coordina|registro|regist|informa|socializa|notifica|protocolo|seguimiento institucional|verifica|solicitud)/i;
+
 /** Un documento o actuación ya registrado en el expediente (fuente de fechas y números). */
 export interface HitoExpediente {
   fecha: string; // ISO
@@ -73,7 +102,7 @@ const ACCION_FUERA_DE_COMPETENCIA =
  */
 export function leerAccionesPlan(
   texto: string,
-  opts: { numerosValidos: string[]; profesionalPorDefecto: string; tiempoPorDefecto: string; max?: number }
+  opts: { numerosValidos: string[]; profesionalPorDefecto: string; tiempoPorDefecto: string; max?: number; sinAutorizacion?: boolean }
 ): CarePlanAction[] {
   const m = (texto || "").match(/\{[\s\S]*\}|\[[\s\S]*\]/);
   if (!m) return [];
@@ -85,7 +114,12 @@ export function leerAccionesPlan(
   }
   const lista = Array.isArray(crudo) ? crudo : Array.isArray((crudo as { acciones?: unknown })?.acciones) ? (crudo as { acciones: unknown[] }).acciones : [];
   const validos = new Set(opts.numerosValidos.map((n) => n.trim().toUpperCase()));
-  const limpiar = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
+  // Fechas ISO que la IA copia de los hitos → dd/mm/aaaa, como en el formato.
+  const limpiar = (v: unknown) =>
+    String(v ?? "")
+      .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, "$3/$2/$1")
+      .replace(/\s+/g, " ")
+      .trim();
   const sinCodigosAjenos = (t: string) =>
     t
       .replace(CODIGO_DOC, (todo, codigo: string) => (validos.has(codigo.toUpperCase()) ? todo : ""))
@@ -105,6 +139,7 @@ export function leerAccionesPlan(
     const ajustar = sostenible;
     const accion = ajustar(sinCodigosAjenos(limpiar(o.accion)));
     if (esDece && ACCION_FUERA_DE_COMPETENCIA.test(accion)) continue;
+    if (opts.sinAutorizacion && ATENCION_DIRECTA.test(accion) && !NO_ES_ATENCION_DIRECTA.test(accion)) continue;
     if (!accion) continue;
     const clave = accion.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
     if (vistas.has(clave)) continue;
