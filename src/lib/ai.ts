@@ -598,7 +598,7 @@ A. Aporta contenido sustantivo y específico, NO frases genéricas ni de relleno
 B. Integra activamente TODOS los datos disponibles del contexto (tipo de riesgo, curso y nivel del estudiante, antecedentes, entrevistas, observaciones, acciones previas, fechas). Conecta los hechos entre sí; no te limites a repetirlos.
 C. Usa terminología técnica precisa del enfoque psicosocial y de derechos del MinEduc (factores de riesgo y protectores, corresponsabilidad, interés superior, no revictimización, restitución de derechos, acompañamiento socioemocional).
 D. Cuando el campo lo permita, desarrolla el contenido con la profundidad propia de un documento oficial: 1 a 3 párrafos bien articulados o una lista de puntos concretos y accionables; evita respuestas de una sola línea salvo que la regla específica lo pida.
-E. Sé preciso y realista: propuestas y compromisos verificables, con responsables y plazos cuando corresponda. No inventes datos, nombres, fechas ni hechos que no aparezcan en el contexto.
+E. Sé preciso y realista: propuestas y compromisos verificables, con responsables que existan en la institución o consten en el contexto, y plazos solo si constan en el contexto. No inventes datos, nombres, cargos, fechas ni hechos que no aparezcan en el contexto.
 
   ${socializationRule}
   ${socializationAgreementsRule}
