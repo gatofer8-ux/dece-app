@@ -1,6 +1,7 @@
 "use server";
 
 import { generoDe } from "@/lib/generoEstudiante";
+import { REGLA_SIN_INVENTAR, controlarInventos } from "@/lib/sinInventar";
 import { ultimoConsentimiento, reglaNoAutorizacion, avisoNoAutorizacion } from "@/lib/consentimientoCaso";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
@@ -380,7 +381,8 @@ export async function generateClosureReportAiDraft(params: {
     const caseContext =
       buildCaseContext(params.caseId, institutionId) +
       `\nTipo de informe: ${params.closureType}. Asegurar enfoque de derechos, interés superior del niño, protección integral, restitución de derechos y no revictimización. No uses palabras resaltadas ni formato informal.` +
-      (regla ? `\n\n${regla}` : "");
+      (regla ? `\n\n${regla}` : "") +
+      `\n\n${REGLA_SIN_INVENTAR}`;
 
     const result = await draftText({
       fieldLabel: fieldLabels[params.field] || params.field,
@@ -389,7 +391,10 @@ export async function generateClosureReportAiDraft(params: {
     });
 
     if ("error" in result) return { error: result.error };
-    return { text: result.text, aviso: avisoNoAutorizacion(consentimiento, result.text) };
+    // Sin plazos ni cargos que no consten en el expediente.
+    const control = controlarInventos(result.text, caseContext.replace(REGLA_SIN_INVENTAR, ""));
+    const aviso = [control.aviso, avisoNoAutorizacion(consentimiento, control.texto)].filter(Boolean).join(" ");
+    return { text: control.texto, aviso: aviso || undefined };
   } catch (err: any) {
     console.error("[generateClosureReportAiDraft]", err);
     return { error: err?.message || "Ocurrió un error al consultar el asistente de IA." };
