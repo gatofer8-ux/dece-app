@@ -142,7 +142,8 @@ export async function proponerIntervenciones(
   }
   if (actual.length) bloques.push(actual);
 
-  const encabezado = `EXPEDIENTE: ${caseFile.code} | PERIODO: ${periodo.meses} (${periodo.anioLectivo}), del ${aDmy(a.rango.desde)} al ${aDmy(a.rango.hasta)}. Solo existen las actuaciones de las fuentes listadas.${student?.gender ? `\n${lineaGeneroEstudiante(student.gender)}` : ""}`;
+  const noAutoriza = noAutorizaDesde(caseId, a.rango.hasta);
+  const encabezado = `EXPEDIENTE: ${caseFile.code} | PERIODO: ${periodo.meses} (${periodo.anioLectivo}), del ${aDmy(a.rango.desde)} al ${aDmy(a.rango.hasta)}. Solo existen las actuaciones de las fuentes listadas.${student?.gender ? `\n${lineaGeneroEstudiante(student.gender)}` : ""}${noAutoriza ? `\nCONSENTIMIENTO INFORMADO: desde el ${aDmy(noAutoriza)} el representante NO AUTORIZA la atención psicosocial del DECE.` : ""}`;
   const propuestas = [];
   let incompleta = false;
   for (const b of bloques) {
@@ -170,6 +171,7 @@ export async function proponerIntervenciones(
     existentes: new Set(opts.existentes || []),
     incorporadas: regenerando ? undefined : incorporadas,
     origen: "ia",
+    sinAutorizacionDesde: noAutoriza || undefined,
   });
   // Los avisos fijos concuerdan con el género de la ficha.
   const genero = generoDe(student?.gender);
@@ -192,6 +194,20 @@ export async function proponerIntervenciones(
       ? "La IA respondió de forma incompleta (se cortó antes de terminar): pueden faltar apartados. Revise las propuestas y vuelva a pulsar «Generar con IA» para completar lo que falte."
       : undefined,
   };
+}
+
+/** Fecha del último consentimiento hasta el fin del periodo, si su decisión es NO AUTORIZO. */
+function noAutorizaDesde(caseId: string, hasta: string): string | null {
+  try {
+    const c = db
+      .prepare(
+        "SELECT decision, COALESCE(consent_date, substr(created_at, 1, 10)) AS fecha FROM psychosocial_consents WHERE case_file_id = ? AND COALESCE(consent_date, substr(created_at, 1, 10)) <= ? ORDER BY fecha DESC, created_at DESC LIMIT 1"
+      )
+      .get(caseId, hasta) as { decision: string; fecha: string } | undefined;
+    return c?.decision === "NO_AUTORIZO" ? c.fecha : null;
+  } catch {
+    return null;
+  }
 }
 
 function fechasLegales(institutionId: string, caseFile: CaseFileRow, periodo: PeriodoElegido, rango: { desde: string; hasta: string }) {

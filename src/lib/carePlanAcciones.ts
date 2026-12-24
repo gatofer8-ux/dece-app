@@ -50,6 +50,17 @@ const ATENCION_DIRECTA =
 // La contención en situación de crisis se permite sin autorización (criterio confirmado por el profesional).
 const NO_ES_ATENCION_DIRECTA = /\b(deriva|coordina|registro|regist|informa|socializa|notifica|protocolo|seguimiento institucional|verifica|solicitud|crisis)/i;
 
+/**
+ * ¿Describe atención psicosocial directa brindada por el DECE (no permitida sin autorización)?
+ * No lo es: lo que refieren o deciden otras personas, la derivación, el registro, la protección ni
+ * la contención en situación de crisis.
+ */
+export function esAtencionPsicosocialDirecta(texto: string, ejecutor = ""): boolean {
+  if (ejecutor && !/DECE|profesional|psic[oó]log|consejer/i.test(ejecutor)) return false;
+  if (/\b(refier|refiri|indic|manifiest|comunic|solicit|decisi[oó]n|autoriz|otorg)/i.test(texto)) return false;
+  return ATENCION_DIRECTA.test(texto) && !NO_ES_ATENCION_DIRECTA.test(texto);
+}
+
 /** Un documento o actuación ya registrado en el expediente (fuente de fechas y números). */
 export interface HitoExpediente {
   fecha: string; // ISO
