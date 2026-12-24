@@ -245,6 +245,7 @@ export default function CaseClosureReportForm({
         setAiError(res.error);
       } else if (res.text) {
         setter(res.text);
+        if (res.aviso) setAiError(res.aviso);
       }
     } catch {
       setAiError("Ocurrió un error al consultar el asistente de IA.");
