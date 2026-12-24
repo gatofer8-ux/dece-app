@@ -34,6 +34,7 @@ export async function executeAiContextEngineAction(
   const institutionId = requireInstitutionId(session);
 
   let fullCaseContext = params.customContext || "";
+  let reglaConsentimiento = "";
   // Informes de cierre y técnico situacional: consentimiento y sin plazos ni cargos inventados.
   const esCierre = esInformeControlado(`${params.documentType || ""} ${params.section || ""}`);
   let isDelicate = false;
@@ -53,10 +54,7 @@ export async function executeAiContextEngineAction(
           fullCaseContext = fullCaseContext ? `${fullCaseContext}\n\n${built}` : built;
         }
         // Respeta la no autorización de la atención psicosocial.
-        if (esCierre) {
-          const regla = reglaNoAutorizacion(ultimoConsentimiento(params.caseId));
-          if (regla) fullCaseContext = `${fullCaseContext}\n\n${regla}`;
-        }
+        if (esCierre) reglaConsentimiento = reglaNoAutorizacion(ultimoConsentimiento(params.caseId));
       }
     } catch {
       // Ignorar fallo de lectura de caso si no existe o no tiene permisos
@@ -75,8 +73,9 @@ export async function executeAiContextEngineAction(
     institutionalRules: params.institutionalRules,
   };
 
+  // Los controles comparan con el expediente, sin las reglas añadidas para la IA.
   const contextoSinRegla = fullCaseContext;
-  if (esCierre) engineInput.caseContext = `${fullCaseContext}\n\n${REGLA_SIN_INVENTAR}`;
+  if (esCierre) engineInput.caseContext = `${fullCaseContext}${reglaConsentimiento ? `\n\n${reglaConsentimiento}` : ""}\n\n${REGLA_SIN_INVENTAR}`;
   const result = await runAiContextEngine(engineInput);
   // Sin plazos ni cargos que no consten en el expediente.
   if (esCierre && result.text && !result.error) {

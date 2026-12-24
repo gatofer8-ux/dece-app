@@ -378,11 +378,10 @@ export async function generateClosureReportAiDraft(params: {
 
     const consentimiento = ultimoConsentimiento(params.caseId);
     const regla = reglaNoAutorizacion(consentimiento);
-    const caseContext =
+    const expediente =
       buildCaseContext(params.caseId, institutionId) +
-      `\nTipo de informe: ${params.closureType}. Asegurar enfoque de derechos, interés superior del niño, protección integral, restitución de derechos y no revictimización. No uses palabras resaltadas ni formato informal.` +
-      (regla ? `\n\n${regla}` : "") +
-      `\n\n${REGLA_SIN_INVENTAR}`;
+      `\nTipo de informe: ${params.closureType}. Asegurar enfoque de derechos, interés superior del niño, protección integral, restitución de derechos y no revictimización. No uses palabras resaltadas ni formato informal.`;
+    const caseContext = expediente + (regla ? `\n\n${regla}` : "") + `\n\n${REGLA_SIN_INVENTAR}`;
 
     const result = await draftText({
       fieldLabel: fieldLabels[params.field] || params.field,
@@ -392,7 +391,7 @@ export async function generateClosureReportAiDraft(params: {
 
     if ("error" in result) return { error: result.error };
     // Sin plazos ni cargos que no consten en el expediente.
-    const control = controlarInventos(result.text, caseContext.replace(REGLA_SIN_INVENTAR, ""));
+    const control = controlarInventos(result.text, expediente);
     const aviso = [control.aviso, avisoNoAutorizacion(consentimiento, control.texto)].filter(Boolean).join(" ");
     return { text: control.texto, aviso: aviso || undefined };
   } catch (err: any) {

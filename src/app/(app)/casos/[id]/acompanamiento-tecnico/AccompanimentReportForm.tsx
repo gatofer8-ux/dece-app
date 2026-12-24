@@ -34,16 +34,19 @@ type AiKey = keyof typeof ACCOMPANIMENT_AI_LABELS;
 function AiBtn({ caseId, fieldKey, targetId }: { caseId: string; fieldKey: AiKey; targetId: string }) {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
   async function go() {
     const el = document.getElementById(targetId) as HTMLTextAreaElement | null;
     if (!el) return;
     setLoading(true);
     setErr(null);
+    setAviso(null);
     try {
       const res = await draftAccompanimentField(caseId, fieldKey, el.value);
       if (res.error) setErr(res.error);
       else if (res.text) {
         el.value = res.text;
+        setAviso(res.aviso || null);
         el.dispatchEvent(new Event("input", { bubbles: true }));
       }
     } catch {
@@ -58,6 +61,7 @@ function AiBtn({ caseId, fieldKey, targetId }: { caseId: string; fieldKey: AiKey
         ✨ {loading ? "Redactando…" : "IA"}
       </button>
       {err && <span className="text-[11px] text-red-600">{err}</span>}
+      {aviso && <span className="text-[11px] text-amber-700">{aviso}</span>}
     </span>
   );
 }

@@ -49,3 +49,19 @@ it("los controles aplican al informe de cierre y al técnico situacional", async
 it("no avisa palabras genéricas como «Equipo docente»", () => {
   expect(cargosNoRegistrados("Equipo docente (tutor y docentes de aula)", CTX)).toEqual([]);
 });
+
+describe("Hechos registrados: sin crisis inventada y fechas dd/mm/aaaa", () => {
+  it("quita «en situación de crisis» de un hecho con fecha si el expediente no habla de crisis", async () => {
+    const { controlarInventos } = await import("./sinInventar");
+    const ctx = "• [Fecha: 2026-11-25] Contención emocional a la estudiante.";
+    const r = controlarInventos("4. 2026-11-25: Se brindó contención emocional a la estudiante en situación de crisis, con apoyo inmediato.", ctx);
+    expect(r.texto).toBe("4. 25/11/2026: Se brindó contención emocional a la estudiante, con apoyo inmediato.");
+    expect(r.aviso).toMatch(/crisis/);
+  });
+
+  it("conserva la crisis si el expediente la registra o si es una recomendación sin fecha", async () => {
+    const { controlarInventos } = await import("./sinInventar");
+    expect(controlarInventos("El 25/11/2026 se brindó contención en situación de crisis.", "25/11/2026 contención en crisis").texto).toMatch(/crisis/);
+    expect(controlarInventos("Brindar contención emocional en situación de crisis, cuando se presente.", "sin datos").texto).toMatch(/crisis/);
+  });
+});
