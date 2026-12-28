@@ -1,9 +1,19 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { sincronizarMatriz, cambiarBloqueoMatriz, type Resultado } from "./actions";
+import { sincronizarMatriz, cambiarBloqueoMatriz, restaurarQuitadas, type Resultado } from "./actions";
 
-export default function AccionesMatriz({ matrixId, bloqueada, ultimaSync }: { matrixId: string; bloqueada: boolean; ultimaSync: string | null }) {
+export default function AccionesMatriz({
+  matrixId,
+  bloqueada,
+  ultimaSync,
+  excluidas,
+}: {
+  matrixId: string;
+  bloqueada: boolean;
+  ultimaSync: string | null;
+  excluidas: number;
+}) {
   const [msg, setMsg] = useState<Resultado>({});
   const [pendiente, start] = useTransition();
   const run = (fn: () => Promise<Resultado>) => start(async () => setMsg(await fn()));
@@ -31,10 +41,15 @@ export default function AccionesMatriz({ matrixId, bloqueada, ultimaSync }: { ma
         >
           {bloqueada ? "🔓 Desbloquear matriz" : "🔒 Bloquear matriz"}
         </button>
+        {excluidas > 0 && !bloqueada && (
+          <button type="button" disabled={pendiente} onClick={() => run(() => restaurarQuitadas(matrixId))} className="btn-secondary text-sm">
+            ↩ Restaurar casos quitados ({excluidas})
+          </button>
+        )}
       </div>
       <p className="text-xs text-slate-500">
         {bloqueada ? "Matriz bloqueada: solo lectura y descarga. " : ""}
-        «Actualizar» llena las filas con los expedientes vigentes en el año lectivo y no cambia las filas bloqueadas ni la clasificación que ya ajustó.
+        La matriz se actualiza sola con los expedientes vigentes en el año lectivo cada vez que se abre o se descarga; no cambia las filas bloqueadas, los casos quitados ni la clasificación que ya ajustó.
         {ultimaSync ? ` Última actualización: ${ultimaSync.replace("T", " ").slice(0, 16)} (UTC).` : " Aún no se ha actualizado desde los expedientes."}
       </p>
       {(msg.ok || msg.error) && <p className={`text-sm ${msg.error ? "text-red-700" : "text-emerald-700"}`}>{msg.error || msg.ok}</p>}

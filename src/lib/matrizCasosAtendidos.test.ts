@@ -168,6 +168,25 @@ describe("Matriz de casos atendidos (base de datos)", () => {
     expect(mod.accesoPorCodigo("' OR 1=1 --")).toBeNull();
   });
 
+  it("un caso de SADEX quitado no reaparece al actualizar y se puede restaurar", () => {
+    const m = mod.obtenerOCrearMatriz(INST, { id: "sy-m", name: "2026-2027" });
+    const dos = mod.listarFilas(m.id).find((f) => f.case_file_id === "c-2")!;
+    expect(mod.eliminarFila(dos.id, INST)).toBe(true);
+    mod.matrizAlDia(m);
+    expect(mod.listarFilas(m.id).some((f) => f.case_file_id === "c-2")).toBe(false);
+    expect(mod.contarExcluidas(m.id)).toBe(1);
+    expect(mod.restaurarExcluidas(m.id, INST)).toBe(1);
+    expect(mod.listarFilas(m.id).some((f) => f.case_file_id === "c-2")).toBe(true);
+  });
+
+  it("al abrirla se agregan sola los casos nuevos del mes", () => {
+    const m = mod.obtenerOCrearMatriz(INST, { id: "sy-m", name: "2026-2027" });
+    db.prepare("INSERT INTO students (id, institution_id, full_name, course) VALUES ('s-3', ?, 'Estudiante Tres Ficticio', '10MO EGB')").run(INST);
+    db.prepare("INSERT INTO case_files (id, institution_id, code, student_id, opened_by_id, risk_type, description, detection_date) VALUES ('c-3', ?, 'C-3', 's-3', 'u-m', 'EMBARAZO_ADOLESCENTE', 'Caso ficticio', '2026-12-20 09:00:00')").run(INST);
+    mod.matrizAlDia(m);
+    expect(mod.listarFilas(m.id).find((f) => f.case_file_id === "c-3")?.caso).toBe("VULNERABILIDAD");
+  });
+
   it("valida las filas con las listas del formato", () => {
     expect(mod.validarFila({ student_name: "" }).error).toMatch(/estudiante/);
     expect(mod.validarFila({ student_name: "x", caso: "OTRA COSA" }).error).toMatch(/tipo de caso/);
