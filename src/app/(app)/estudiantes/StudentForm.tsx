@@ -21,6 +21,52 @@ import {
   detectDocumentType,
 } from "@/lib/documentId";
 
+/** Valor guardado para el Bachillerato General Unificado en Ciencias (lo reconoce studentCourse). */
+const VALOR_BGU = "Ciencias";
+const esValorBgu = (v: string) => /^(en\s+)?ciencias$|^(bgu|general|general unificado|bachillerato general unificado)(\s+en\s+ciencias)?$/i.test(v.trim());
+
+/**
+ * Tipo de bachillerato: BGU en Ciencias o Técnico (con su figura profesional). Se guarda en el
+ * mismo campo bachillerato_specialty de siempre: "Ciencias" para BGU o la figura técnica.
+ */
+function TipoBachillerato({ defaultValue }: { defaultValue: string }) {
+  const [tipo, setTipo] = useState<"" | "BGU" | "TECNICO">(() => (!defaultValue.trim() ? "" : esValorBgu(defaultValue) ? "BGU" : "TECNICO"));
+  const [figura, setFigura] = useState(tipo === "TECNICO" ? defaultValue : "");
+  return (
+    <>
+      <div>
+        <label className="label">Tipo de bachillerato (si aplica)</label>
+        <select value={tipo} onChange={(e) => setTipo(e.target.value as "" | "BGU" | "TECNICO")} className="select">
+          <option value="">No aplica / EGB</option>
+          <option value="BGU">Bachillerato General Unificado (BGU) en Ciencias</option>
+          <option value="TECNICO">Bachillerato Técnico</option>
+        </select>
+        {tipo !== "TECNICO" && <input type="hidden" name="bachillerato_specialty" value={tipo === "BGU" ? VALOR_BGU : ""} />}
+      </div>
+      {tipo === "TECNICO" && (
+        <div>
+          <label className="label">Figura profesional del Bachillerato Técnico</label>
+          <input
+            name="bachillerato_specialty"
+            list="official-technical-figures"
+            placeholder="Selecciona o escribe la figura profesional oficial MINEDUC..."
+            value={figura}
+            onChange={(e) => setFigura(e.target.value)}
+            className="input"
+          />
+          <datalist id="official-technical-figures">
+            {OFFICIAL_TECHNICAL_FIGURES.map((fig) => (
+              <option key={fig.id} value={fig.name}>
+                {fig.name} ({fig.family})
+              </option>
+            ))}
+          </datalist>
+        </div>
+      )}
+    </>
+  );
+}
+
 function ParentDocumentInput({
   name,
   label,
@@ -295,23 +341,7 @@ export default function StudentForm({
             ))}
           </select>
         </div>
-        <div>
-          <label className="label">Especialidad / Figura Profesional de Bachillerato (si aplica)</label>
-          <input
-            name="bachillerato_specialty"
-            list="official-technical-figures"
-            placeholder="Selecciona o escribe la especialidad oficial MINEDUC..."
-            defaultValue={student?.bachillerato_specialty || ""}
-            className="input"
-          />
-          <datalist id="official-technical-figures">
-            {OFFICIAL_TECHNICAL_FIGURES.map((fig) => (
-              <option key={fig.id} value={fig.name}>
-                {fig.name} ({fig.family})
-              </option>
-            ))}
-          </datalist>
-        </div>
+        <TipoBachillerato defaultValue={student?.bachillerato_specialty || ""} />
       </div>
 
       <hr className="border-slate-100" />
