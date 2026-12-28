@@ -92,6 +92,9 @@ export default async function ReportesPage({
             <Link href="/reportes/desde-plantilla" className="btn-secondary flex items-center gap-1.5">
               <span>📄</span> Plantillas Distritales
             </Link>
+            <Link href="/reportes/matriz-casos" className="btn-secondary">
+              🗂️ Matriz de casos atendidos
+            </Link>
             <Link href="/reportes/matriz-riesgos" className="btn-secondary">
               📋 Matriz de Riesgos
             </Link>
