@@ -208,6 +208,37 @@ const aDmy = (iso: string) => {
 };
 
 /** Texto del oficio de entrega de la matriz a la autoridad institucional (sin datos de estudiantes). */
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+/** "2026-12" válido (o null). */
+export function mesValido(mes: string | null | undefined): string | null {
+  const m = String(mes || "").trim();
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : null;
+}
+
+/** "2026-12" → "diciembre de 2026". */
+export function etiquetaMes(mes: string): string {
+  const [a, m] = mes.split("-");
+  return `${MESES[Number(m) - 1]} de ${a}`;
+}
+
+/** Meses del año lectivo hasta el mes actual (el más reciente primero), para el filtro. */
+export function mesesDelAnio(inicio: string | null, fin: string | null, hoy = new Date().toISOString().slice(0, 10)): string[] {
+  if (!inicio) return [];
+  const tope = (fin && fin < hoy ? fin : hoy).slice(0, 7);
+  const out: string[] = [];
+  let [a, m] = inicio.slice(0, 7).split("-").map(Number);
+  while (`${a}-${String(m).padStart(2, "0")}` <= tope && out.length < 24) {
+    out.push(`${a}-${String(m).padStart(2, "0")}`);
+    m++;
+    if (m > 12) {
+      m = 1;
+      a++;
+    }
+  }
+  return out.reverse();
+}
+
 export function textoOficioMatriz(opts: {
   institucion: string;
   anioLectivo: string;
@@ -215,16 +246,19 @@ export function textoOficioMatriz(opts: {
   filas: FilaMatriz[];
   /** Solo el profesional que firma (enlace externo) o toda la matriz. */
   alcance?: string;
+  /** "2026-12": solo los casos gestionados en ese mes; sin valor, todo el año lectivo. */
+  mes?: string | null;
 }): { asunto: string; cuerpo: string } {
+  const periodo = opts.mes ? `casos gestionados en ${etiquetaMes(opts.mes)}, año lectivo ${opts.anioLectivo}` : `año lectivo ${opts.anioLectivo}`;
   const r = resumen(opts.filas);
   const grupos = agruparPorProfesional(opts.filas);
   const lineasProf = grupos.map(
     (g) =>
       `${g.profesional}: ${g.filas.length} caso(s) (${g.porTipo.VULNERABILIDAD} de vulnerabilidad, ${g.porTipo.PSICOSOCIAL} de riesgo psicosocial, ${g.porTipo.NEE} de NEE no asociadas a la discapacidad${g.porTipo.SIN_TIPO ? `, ${g.porTipo.SIN_TIPO} sin clasificar` : ""}).`
   );
-  const asunto = `Entrega del Registro de Casos de Riesgo Psicosocial atendidos por el DECE, año lectivo ${opts.anioLectivo}, actualizado al ${aDmy(opts.fechaCorte)}`;
+  const asunto = `Entrega del Registro de Casos de Riesgo Psicosocial atendidos por el DECE, ${periodo}, actualizado al ${aDmy(opts.fechaCorte)}`;
   const cuerpo = [
-    `En cumplimiento del estándar de calidad ${ESTANDAR_MATRIZ.codigo} «${ESTANDAR_MATRIZ.nombre}» del Departamento de Consejería Estudiantil, que establece que el DECE «${ESTANDAR_MATRIZ.descripcion.replace(/\.$/, "")}», remito a usted la matriz de casos atendidos por el DECE de ${opts.institucion}${opts.alcance ? ` (${opts.alcance})` : ""}, correspondiente al año lectivo ${opts.anioLectivo} y actualizada al ${aDmy(opts.fechaCorte)}.`,
+    `En cumplimiento del estándar de calidad ${ESTANDAR_MATRIZ.codigo} «${ESTANDAR_MATRIZ.nombre}» del Departamento de Consejería Estudiantil, que establece que el DECE «${ESTANDAR_MATRIZ.descripcion.replace(/\.$/, "")}», remito a usted la matriz de casos atendidos por el DECE de ${opts.institucion}${opts.alcance ? ` (${opts.alcance})` : ""}, correspondiente ${opts.mes ? "a los" : "al"} ${periodo} y actualizada al ${aDmy(opts.fechaCorte)}.`,
     `La matriz registra un total de ${r.total} caso(s): ${r.porTipo.VULNERABILIDAD} en situaciones de vulnerabilidad, ${r.porTipo.PSICOSOCIAL} de riesgo psicosocial y ${r.porTipo.NEE} de necesidades educativas especiales no asociadas a la discapacidad${r.porTipo.SIN_TIPO ? `; ${r.porTipo.SIN_TIPO} caso(s) aún sin clasificar` : ""}.`,
     `Distribución por profesional DECE responsable:`,
     ...lineasProf,

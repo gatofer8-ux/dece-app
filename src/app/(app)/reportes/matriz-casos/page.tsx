@@ -3,8 +3,9 @@ import { requireRole, requireInstitutionId } from "@/lib/session";
 import { getSelectedSchoolYear, ensureDefaultSchoolYear } from "@/lib/schoolYear";
 import { PageHeader } from "@/components/ui";
 import MatrizCasosEditor, { type FilaVista } from "@/components/matriz-casos/MatrizCasosEditor";
-import { ESTANDAR_MATRIZ, filasIncompletas, resumen } from "@/lib/matrizCasosAtendidos";
-import { obtenerOCrearMatriz, matrizAlDia, contarExcluidas, listarFilas, listarAccesos, cursosDeInstitucion, profesionalesDeMatriz } from "@/lib/matrizCasosAtendidosDb";
+import { ESTANDAR_MATRIZ, filasIncompletas, resumen, mesValido, etiquetaMes } from "@/lib/matrizCasosAtendidos";
+import SelectorPeriodo from "@/components/matriz-casos/SelectorPeriodo";
+import { obtenerOCrearMatriz, matrizAlDia, contarExcluidas, filasDelPeriodo, mesesDeMatriz, listarAccesos, cursosDeInstitucion, profesionalesDeMatriz } from "@/lib/matrizCasosAtendidosDb";
 import { guardarFila, quitarFila, cambiarBloqueoFila } from "./actions";
 import AccionesMatriz from "./AccionesMatriz";
 import EnlacesMatriz from "./EnlacesMatriz";
@@ -12,7 +13,8 @@ import EnlacesMatriz from "./EnlacesMatriz";
 export const metadata = { title: "Matriz de casos atendidos" };
 export const dynamic = "force-dynamic";
 
-export default async function MatrizCasosPage() {
+export default async function MatrizCasosPage({ searchParams }: { searchParams: { mes?: string } }) {
+  const mes = mesValido(searchParams.mes);
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
   // Con «Todos los años» se trabaja la matriz del año lectivo activo.
@@ -30,7 +32,7 @@ export default async function MatrizCasosPage() {
   // Se actualiza sola con los expedientes al abrirla (si no está bloqueada).
   const m = matrizAlDia(obtenerOCrearMatriz(institutionId, { id: anio.id, name: anio.name }));
   const excluidas = contarExcluidas(m.id);
-  const filas = listarFilas(m.id);
+  const filas = filasDelPeriodo(m.id, mes);
   const vista: FilaVista[] = filas.map((f) => ({ ...f, editable: true }));
   const r = resumen(filas);
   const incompletas = filasIncompletas(filas);
@@ -48,7 +50,16 @@ export default async function MatrizCasosPage() {
         }
       />
 
-      <AccionesMatriz matrixId={m.id} bloqueada={!!m.locked} ultimaSync={m.last_sync_at} excluidas={excluidas} />
+      <AccionesMatriz matrixId={m.id} bloqueada={!!m.locked} ultimaSync={m.last_sync_at} excluidas={excluidas} mes={mes} />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <SelectorPeriodo meses={mesesDeMatriz(m)} mes={mes} />
+        <p className="text-xs text-slate-500">
+          {mes
+            ? `Casos gestionados en ${etiquetaMes(mes)}: detectados, con acciones o atenciones registradas en el mes (los registrados a mano, si se agregaron o actualizaron en el mes). La descarga y el oficio usan este periodo.`
+            : "Todos los casos del año lectivo. La descarga y el oficio usan este periodo."}
+        </p>
+      </div>
 
       <div className="grid gap-3 sm:grid-cols-4">
         {[

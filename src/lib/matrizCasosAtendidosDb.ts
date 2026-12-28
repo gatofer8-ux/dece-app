@@ -5,7 +5,7 @@
 import { randomBytes, randomUUID } from "crypto";
 import { db } from "./db";
 import { RISK_TYPE_LABELS, CASE_STATUS_LABELS, type CaseStatus, type RiskType } from "./types";
-import { clasificacionDesdeRiesgo, detalleValido, esTipoCaso, normalizar, type FilaMatriz } from "./matrizCasosAtendidos";
+import { mesesDelAnio, clasificacionDesdeRiesgo, detalleValido, esTipoCaso, normalizar, type FilaMatriz } from "./matrizCasosAtendidos";
 
 export interface MatrizRow {
   id: string;
@@ -78,6 +78,32 @@ export function bloquearMatriz(id: string, institutionId: string, bloquear: bool
 
 export function listarFilas(matrixId: string): FilaRow[] {
   return db.prepare("SELECT * FROM vulnerability_matrix_rows WHERE matrix_id = ? AND excluded = 0").all(matrixId) as FilaRow[];
+}
+
+/**
+ * Filas del periodo: sin mes, todo el año lectivo. Con mes ("2026-12"), los casos gestionados
+ * en ese mes: de SADEX, si el caso se detectó, tuvo acciones registradas o atenciones diarias en
+ * ese mes; los registrados a mano o por enlace, si se agregaron o actualizaron en ese mes.
+ */
+export function filasDelPeriodo(matrixId: string, mes: string | null): FilaRow[] {
+  if (!mes) return listarFilas(matrixId);
+  return db
+    .prepare(
+      `SELECT r.* FROM vulnerability_matrix_rows r
+        WHERE r.matrix_id = ? AND r.excluded = 0 AND (
+          (r.case_file_id IS NOT NULL AND (
+             EXISTS (SELECT 1 FROM case_files cf WHERE cf.id = r.case_file_id AND substr(cf.detection_date, 1, 7) = ?)
+             OR EXISTS (SELECT 1 FROM case_actions a WHERE a.case_file_id = r.case_file_id AND substr(a.date, 1, 7) = ?)
+             OR EXISTS (SELECT 1 FROM daily_attentions d WHERE d.case_file_id = r.case_file_id AND substr(d.attention_date, 1, 7) = ?)))
+          OR (r.case_file_id IS NULL AND (substr(r.created_at, 1, 7) = ? OR substr(r.updated_at, 1, 7) = ?)))`
+    )
+    .all(matrixId, mes, mes, mes, mes, mes) as FilaRow[];
+}
+
+/** Meses del año lectivo de la matriz (para el filtro por mes). */
+export function mesesDeMatriz(m: MatrizRow): string[] {
+  const { inicio, fin } = rangoAnio(m);
+  return mesesDelAnio(inicio, fin);
 }
 
 /** Casos de SADEX que el DECE quitó de la matriz (no reaparecen al actualizar). */

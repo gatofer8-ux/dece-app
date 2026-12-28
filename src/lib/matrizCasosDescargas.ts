@@ -1,6 +1,6 @@
 // Archivos de la matriz de casos atendidos: Excel calcado y oficio en Word para la autoridad.
 import { db } from "./db";
-import { listarFilas, cursosDeInstitucion, profesionalesDeMatriz, matrizAlDia, type MatrizRow } from "./matrizCasosAtendidosDb";
+import { filasDelPeriodo, cursosDeInstitucion, profesionalesDeMatriz, matrizAlDia, type MatrizRow } from "./matrizCasosAtendidosDb";
 import { construirExcelMatriz } from "./matrizCasosAtendidosExcel";
 import { textoOficioMatriz, normalizar } from "./matrizCasosAtendidos";
 import { generateOficioDocx } from "./oficioDocx";
@@ -10,20 +10,21 @@ import type { InstitutionRow, OficioRow } from "./types";
 const hoy = () => new Date().toISOString().slice(0, 10);
 const institucionDe = (id: string) => db.prepare("SELECT * FROM institutions WHERE id = ?").get(id) as InstitutionRow | undefined;
 
-export function nombreArchivo(m: MatrizRow, ext: string, extra = "") {
-  return `MATRIZ_CASOS_ATENDIDOS_DECE_${m.school_year_name.replace(/[^\w-]+/g, "-")}${extra}_${hoy()}.${ext}`;
+export function nombreArchivo(m: MatrizRow, ext: string, extra = "", mes: string | null = null) {
+  return `MATRIZ_CASOS_ATENDIDOS_DECE_${mes ? `${mes}_` : ""}${m.school_year_name.replace(/[^\w-]+/g, "-")}${extra}_${hoy()}.${ext}`;
 }
 
-export async function excelDeMatriz(matriz: MatrizRow): Promise<Buffer> {
+export async function excelDeMatriz(matriz: MatrizRow, mes: string | null = null): Promise<Buffer> {
   const m = matrizAlDia(matriz);
   const inst = institucionDe(m.institution_id);
   return construirExcelMatriz({
-    filas: listarFilas(m.id),
+    filas: filasDelPeriodo(m.id, mes),
     cursos: cursosDeInstitucion(m.institution_id, m.id),
     profesionales: profesionalesDeMatriz(m.institution_id, m.id),
     institucion: inst?.name || "",
     anioLectivo: m.school_year_name,
     fechaCorte: hoy(),
+    mes,
   });
 }
 
@@ -31,10 +32,10 @@ export async function excelDeMatriz(matriz: MatrizRow): Promise<Buffer> {
  * Oficio de entrega (para el enlace externo, que no usa el módulo de oficios de SADEX). El número
  * queda punteado: lo asigna el profesional según la numeración de su institución.
  */
-export async function oficioDeMatriz(matriz: MatrizRow, firmante: string, soloProfesional?: string): Promise<Buffer> {
+export async function oficioDeMatriz(matriz: MatrizRow, firmante: string, soloProfesional?: string, mes: string | null = null): Promise<Buffer> {
   const m = matrizAlDia(matriz);
   const inst = institucionDe(m.institution_id);
-  const todas = listarFilas(m.id);
+  const todas = filasDelPeriodo(m.id, mes);
   const filas = soloProfesional ? todas.filter((f) => normalizar(f.profesional).toUpperCase() === soloProfesional) : todas;
   const t = textoOficioMatriz({
     institucion: inst?.name || "la institución educativa",
@@ -42,6 +43,7 @@ export async function oficioDeMatriz(matriz: MatrizRow, firmante: string, soloPr
     fechaCorte: hoy(),
     filas,
     alcance: soloProfesional ? `casos a cargo de ${soloProfesional}` : undefined,
+    mes,
   });
   const oficio: OficioRow = {
     id: "matriz",

@@ -1,7 +1,7 @@
 // Excel calcado de la matriz institucional de casos atendidos (Hoja1 + LISTAS + RESUMEN).
 // Separado de matrizCasosAtendidos.ts para no llevar exceljs al navegador.
 import ExcelJS from "exceljs";
-import { DETALLES, ESTANDAR_MATRIZ, JORNADAS, PARALELOS, TIPOS_CASO, agruparPorProfesional, normalizar, ordenCurso, ordenarFilas, resumen, type FilaMatriz, type TipoCaso } from "./matrizCasosAtendidos";
+import { etiquetaMes, DETALLES, ESTANDAR_MATRIZ, JORNADAS, PARALELOS, TIPOS_CASO, agruparPorProfesional, normalizar, ordenCurso, ordenarFilas, resumen, type FilaMatriz, type TipoCaso } from "./matrizCasosAtendidos";
 
 const mayus = (s: string | null | undefined) => normalizar(s).toUpperCase();
 const aDmy = (iso: string) => {
@@ -46,6 +46,8 @@ export async function construirExcelMatriz(opts: {
   institucion: string;
   anioLectivo: string;
   fechaCorte: string;
+  /** "2026-12" si la descarga es de un mes; sin valor, todo el año. */
+  mes?: string | null;
 }): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "SADEX";
@@ -128,7 +130,7 @@ export async function construirExcelMatriz(opts: {
   const rs = wb.addWorksheet("RESUMEN");
   rs.getColumn(1).width = 46;
   [2, 3, 4, 5, 6].forEach((c) => (rs.getColumn(c).width = 18));
-  rs.getCell("A1").value = `MATRIZ DE CASOS ATENDIDOS POR EL DECE — AÑO LECTIVO ${opts.anioLectivo}`;
+  rs.getCell("A1").value = `MATRIZ DE CASOS ATENDIDOS POR EL DECE — ${opts.mes ? `CASOS GESTIONADOS EN ${etiquetaMes(opts.mes).toUpperCase()} · ` : ""}AÑO LECTIVO ${opts.anioLectivo}`;
   rs.getCell("A1").font = { bold: true, size: 12 };
   rs.getCell("A2").value = `${opts.institucion} · Actualizado al ${aDmy(opts.fechaCorte)} · Estándar ${ESTANDAR_MATRIZ.codigo} (${ESTANDAR_MATRIZ.nombre})`;
   const cab = ["PROFESIONAL DECE", "VULNERABILIDAD", "PSICOSOCIAL", "NEE", "SIN CLASIFICAR", "TOTAL"];

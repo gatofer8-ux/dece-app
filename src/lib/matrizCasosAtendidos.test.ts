@@ -8,6 +8,8 @@ import {
   agruparPorProfesional,
   textoOficioMatriz,
   filasIncompletas,
+  mesesDelAnio,
+  mesValido,
   detalleValido,
   DETALLES,
   type FilaMatriz,
@@ -63,6 +65,15 @@ describe("Matriz de casos atendidos (lógica)", () => {
     expect(t.cuerpo).toMatch(/total de 2 caso/);
     expect(t.cuerpo).toMatch(/PSC\. DOS: 1 caso/);
     expect(t.cuerpo).not.toMatch(/NOMBRE QUE NO DEBE SALIR/);
+  });
+
+  it("lista los meses del año lectivo hasta hoy y redacta el oficio del mes", () => {
+    expect(mesesDelAnio("2026-09-01", "2027-06-30", "2026-12-28")).toEqual(["2026-12", "2026-11", "2026-10", "2026-09"]);
+    expect(mesValido("2026-13")).toBeNull();
+    const t = textoOficioMatriz({ institucion: "U.E. Ficticia", anioLectivo: "2026-2027", fechaCorte: "2026-12-28", filas: [fila({})], mes: "2026-12" });
+    expect(t.asunto).toMatch(/casos gestionados en diciembre de 2026, año lectivo 2026-2027/);
+    expect(t.cuerpo).toMatch(/correspondiente a los casos gestionados en diciembre de 2026/);
+    expect(textoOficioMatriz({ institucion: "U.E. Ficticia", anioLectivo: "2026-2027", fechaCorte: "2026-12-28", filas: [] }).cuerpo).toMatch(/correspondiente al año lectivo 2026-2027/);
   });
 
   it("marca las filas incompletas", () => {
@@ -185,6 +196,16 @@ describe("Matriz de casos atendidos (base de datos)", () => {
     db.prepare("INSERT INTO case_files (id, institution_id, code, student_id, opened_by_id, risk_type, description, detection_date) VALUES ('c-3', ?, 'C-3', 's-3', 'u-m', 'EMBARAZO_ADOLESCENTE', 'Caso ficticio', '2026-12-20 09:00:00')").run(INST);
     mod.matrizAlDia(m);
     expect(mod.listarFilas(m.id).find((f) => f.case_file_id === "c-3")?.caso).toBe("VULNERABILIDAD");
+  });
+
+  it("filtra por mes los casos gestionados (detección, acciones o atenciones) y sin mes muestra todo el año", () => {
+    const m = mod.obtenerOCrearMatriz(INST, { id: "sy-m", name: "2026-2027" });
+    mod.matrizAlDia(m);
+    db.prepare("INSERT INTO case_actions (id, case_file_id, author_id, date, type, description) VALUES ('a-1', 'c-1', 'u-m', '2026-12-05', 'Entrevista', 'Acción ficticia')").run();
+    const dic = mod.filasDelPeriodo(m.id, "2026-12").map((f) => f.case_file_id).sort();
+    expect(dic).toEqual(["c-1", "c-3"]);
+    expect(mod.filasDelPeriodo(m.id, "2026-11").map((f) => f.case_file_id)).toEqual(["c-2"]);
+    expect(mod.filasDelPeriodo(m.id, null).length).toBe(mod.listarFilas(m.id).length);
   });
 
   it("valida las filas con las listas del formato", () => {
