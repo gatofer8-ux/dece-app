@@ -8,11 +8,13 @@ export default function AccionesMatriz({
   bloqueada,
   ultimaSync,
   excluidas,
+  mes,
 }: {
   matrixId: string;
   bloqueada: boolean;
   ultimaSync: string | null;
   excluidas: number;
+  mes: string | null;
 }) {
   const [msg, setMsg] = useState<Resultado>({});
   const [pendiente, start] = useTransition();
@@ -24,10 +26,10 @@ export default function AccionesMatriz({
         <button type="button" disabled={pendiente || bloqueada} onClick={() => run(() => sincronizarMatriz(matrixId))} className="btn-primary text-sm disabled:opacity-60">
           ↻ Actualizar desde expedientes
         </button>
-        <a href={`/api/reportes/matriz-casos/export?matrix=${matrixId}`} className="btn-secondary text-sm">
+        <a href={`/api/reportes/matriz-casos/export?matrix=${matrixId}${mes ? `&mes=${mes}` : ""}`} className="btn-secondary text-sm">
           ⬇ Descargar Excel
         </a>
-        <a href="/oficios/nueva?desde=matriz-casos" className="btn-secondary text-sm">
+        <a href={`/oficios/nueva?desde=matriz-casos${mes ? `&mes=${mes}` : ""}`} className="btn-secondary text-sm">
           📄 Generar oficio para la autoridad
         </a>
         <button

@@ -5,8 +5,8 @@ import { previewNextOficioNumber } from "@/lib/oficioNumbering";
 import { PageHeader } from "@/components/ui";
 import OficioForm, { type OficioCaseOption } from "../OficioForm";
 import type { InstitutionRow } from "@/lib/types";
-import { obtenerOCrearMatriz, matrizAlDia, listarFilas } from "@/lib/matrizCasosAtendidosDb";
-import { textoOficioMatriz } from "@/lib/matrizCasosAtendidos";
+import { obtenerOCrearMatriz, matrizAlDia, filasDelPeriodo } from "@/lib/matrizCasosAtendidosDb";
+import { textoOficioMatriz, mesValido } from "@/lib/matrizCasosAtendidos";
 
 /** Año de la matriz: el seleccionado o, con «Todos», el año lectivo activo. */
 function anioDeMatriz(institutionId: string, sel: { id: string; name: string } | null) {
@@ -14,15 +14,15 @@ function anioDeMatriz(institutionId: string, sel: { id: string; name: string } |
   return y ? { id: y.id, name: y.name } : null;
 }
 
-function oficioDeMatriz(institutionId: string, institucion: string, anio: { id: string; name: string }) {
+function oficioDeMatriz(institutionId: string, institucion: string, anio: { id: string; name: string }, mes: string | null) {
   const m = matrizAlDia(obtenerOCrearMatriz(institutionId, anio));
-  return textoOficioMatriz({ institucion, anioLectivo: anio.name, fechaCorte: new Date().toISOString().slice(0, 10), filas: listarFilas(m.id) });
+  return textoOficioMatriz({ institucion, anioLectivo: anio.name, fechaCorte: new Date().toISOString().slice(0, 10), filas: filasDelPeriodo(m.id, mes), mes });
 }
 
 export default async function NuevoOficioPage({
   searchParams,
 }: {
-  searchParams: { case_file_id?: string; desde?: string };
+  searchParams: { case_file_id?: string; desde?: string; mes?: string };
 }) {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
@@ -45,7 +45,7 @@ export default async function NuevoOficioPage({
   // Oficio de entrega de la matriz de casos atendidos (E.D1.C1.DE2), prellenado para revisar.
   const deMatriz =
     searchParams.desde === "matriz-casos" ? anioDeMatriz(institutionId, selectedYear) : null;
-  const deMatriz2 = deMatriz ? oficioDeMatriz(institutionId, institution?.name || "la institución educativa", deMatriz) : null;
+  const deMatriz2 = deMatriz ? oficioDeMatriz(institutionId, institution?.name || "la institución educativa", deMatriz, mesValido(searchParams.mes)) : null;
 
   const cases = db
     .prepare(

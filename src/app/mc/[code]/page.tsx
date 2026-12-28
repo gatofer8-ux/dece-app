@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import MatrizCasosEditor, { type FilaVista } from "@/components/matriz-casos/MatrizCasosEditor";
-import { ESTANDAR_MATRIZ, filasIncompletas, resumen } from "@/lib/matrizCasosAtendidos";
-import { accesoPorCodigo, matrizAlDia, listarFilas, cursosDeInstitucion, profesionalesDeMatriz } from "@/lib/matrizCasosAtendidosDb";
+import { ESTANDAR_MATRIZ, filasIncompletas, resumen, mesValido } from "@/lib/matrizCasosAtendidos";
+import SelectorPeriodo from "@/components/matriz-casos/SelectorPeriodo";
+import { accesoPorCodigo, matrizAlDia, filasDelPeriodo, mesesDeMatriz, cursosDeInstitucion, profesionalesDeMatriz } from "@/lib/matrizCasosAtendidosDb";
 import { guardarFilaExterna, quitarFilaExterna } from "./actions";
 
 export const metadata: Metadata = { title: "Matriz de casos atendidos DECE", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-export default function MatrizExternaPage({ params }: { params: { code: string } }) {
+export default function MatrizExternaPage({ params, searchParams }: { params: { code: string }; searchParams: { mes?: string } }) {
+  const mes = mesValido(searchParams.mes);
   const a = accesoPorCodigo(params.code, true);
   if (!a) {
     return (
@@ -20,7 +22,7 @@ export default function MatrizExternaPage({ params }: { params: { code: string }
   const { acceso } = a;
   const matriz = matrizAlDia(a.matriz);
   const inst = db.prepare("SELECT name FROM institutions WHERE id = ?").get(matriz.institution_id) as { name: string } | undefined;
-  const filas = listarFilas(matriz.id);
+  const filas = filasDelPeriodo(matriz.id, mes);
   // Al navegador solo van las columnas de la matriz (sin identificadores internos de expedientes ni de otros enlaces).
   const vista: FilaVista[] = filas.map((f) => ({
     id: f.id,
@@ -40,6 +42,7 @@ export default function MatrizExternaPage({ params }: { params: { code: string }
   const mias = filas.filter((f) => f.access_id === acceso.id);
   const incompletasMias = filasIncompletas(mias);
   const base = `/api/mc/${acceso.access_code}`;
+  const q = mes ? `mes=${mes}` : "";
 
   return (
     <Marco institucion={inst?.name} anio={matriz.school_year_name}>
@@ -54,14 +57,16 @@ export default function MatrizExternaPage({ params }: { params: { code: string }
         {matriz.locked ? <p className="font-semibold text-amber-800">La matriz está bloqueada por el DECE: solo lectura y descarga.</p> : null}
       </div>
 
+      <SelectorPeriodo meses={mesesDeMatriz(matriz)} mes={mes} />
+
       <div className="flex flex-wrap gap-2">
-        <a href={`${base}/export`} className="btn-secondary text-sm">
+        <a href={`${base}/export${q ? `?${q}` : ""}`} className="btn-secondary text-sm">
           ⬇ Descargar matriz (Excel)
         </a>
-        <a href={`${base}/oficio`} className="btn-secondary text-sm">
+        <a href={`${base}/oficio${q ? `?${q}` : ""}`} className="btn-secondary text-sm">
           📄 Oficio para la autoridad (toda la matriz)
         </a>
-        <a href={`${base}/oficio?alcance=propio`} className="btn-secondary text-sm">
+        <a href={`${base}/oficio?alcance=propio${q ? `&${q}` : ""}`} className="btn-secondary text-sm">
           📄 Oficio solo con mis casos
         </a>
       </div>
