@@ -184,7 +184,7 @@ export default function MatrizCasosEditor({
                             disabled={pendiente}
                             className="text-red-700 hover:underline"
                             onClick={() => {
-                              if (confirm(`¿Quitar a ${f.student_name} de la matriz?${f.source === "SADEX" ? " Volverá a aparecer al actualizar desde los expedientes, salvo que cierre el caso." : ""}`))
+                              if (confirm(`¿Quitar a ${f.student_name} de la matriz?${f.source === "SADEX" ? " El expediente no se modifica; el caso queda fuera de la matriz y puede restaurarlo." : ""}`))
                                 ejecutar(() => quitar(f.id));
                             }}
                           >

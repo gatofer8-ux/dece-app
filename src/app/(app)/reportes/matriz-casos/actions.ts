@@ -16,6 +16,7 @@ import {
   crearAcceso,
   cambiarAcceso,
   eliminarAcceso,
+  restaurarExcluidas,
 } from "@/lib/matrizCasosAtendidosDb";
 
 const RUTA = "/reportes/matriz-casos";
@@ -97,9 +98,22 @@ export async function quitarFila(matrixId: string, filaId: string): Promise<Resu
     eliminarFila(filaId, institutionId);
     logAudit({ userId: session.user.id, action: "ELIMINAR", entityType: "VulnerabilityMatrixRow", entityId: filaId, institutionId });
     revalidatePath(RUTA);
-    return { ok: "Fila quitada de la matriz." };
+    return { ok: f.source === "SADEX" ? "Caso quitado de la matriz (no reaparecerá al actualizar; puede restaurarlo)." : "Fila quitada de la matriz." };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "No se pudo quitar la fila." };
+  }
+}
+
+export async function restaurarQuitadas(matrixId: string): Promise<Resultado> {
+  try {
+    const { session, institutionId, m } = await contexto(matrixId);
+    if (m.locked) return { error: "La matriz está bloqueada." };
+    const n = restaurarExcluidas(m.id, institutionId);
+    logAudit({ userId: session.user.id, action: "RESTAURAR", entityType: "VulnerabilityMatrix", entityId: m.id, details: String(n), institutionId });
+    revalidatePath(RUTA);
+    return { ok: `${n} caso(s) devuelto(s) a la matriz.` };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "No se pudo restaurar." };
   }
 }
 

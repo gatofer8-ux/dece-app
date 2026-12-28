@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import MatrizCasosEditor, { type FilaVista } from "@/components/matriz-casos/MatrizCasosEditor";
 import { ESTANDAR_MATRIZ, filasIncompletas, resumen } from "@/lib/matrizCasosAtendidos";
-import { accesoPorCodigo, listarFilas, cursosDeInstitucion, profesionalesDeMatriz } from "@/lib/matrizCasosAtendidosDb";
+import { accesoPorCodigo, matrizAlDia, listarFilas, cursosDeInstitucion, profesionalesDeMatriz } from "@/lib/matrizCasosAtendidosDb";
 import { guardarFilaExterna, quitarFilaExterna } from "./actions";
 
 export const metadata: Metadata = { title: "Matriz de casos atendidos DECE", robots: { index: false, follow: false } };
@@ -17,7 +17,8 @@ export default function MatrizExternaPage({ params }: { params: { code: string }
       </Marco>
     );
   }
-  const { acceso, matriz } = a;
+  const { acceso } = a;
+  const matriz = matrizAlDia(a.matriz);
   const inst = db.prepare("SELECT name FROM institutions WHERE id = ?").get(matriz.institution_id) as { name: string } | undefined;
   const filas = listarFilas(matriz.id);
   // Al navegador solo van las columnas de la matriz (sin identificadores internos de expedientes ni de otros enlaces).

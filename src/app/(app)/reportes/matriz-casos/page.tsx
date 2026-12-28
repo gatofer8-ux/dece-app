@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { requireRole, requireInstitutionId } from "@/lib/session";
-import { getSelectedSchoolYear } from "@/lib/schoolYear";
+import { getSelectedSchoolYear, ensureDefaultSchoolYear } from "@/lib/schoolYear";
 import { PageHeader } from "@/components/ui";
 import MatrizCasosEditor, { type FilaVista } from "@/components/matriz-casos/MatrizCasosEditor";
 import { ESTANDAR_MATRIZ, filasIncompletas, resumen } from "@/lib/matrizCasosAtendidos";
-import { obtenerOCrearMatriz, listarFilas, listarAccesos, cursosDeInstitucion, profesionalesDeMatriz } from "@/lib/matrizCasosAtendidosDb";
+import { obtenerOCrearMatriz, matrizAlDia, contarExcluidas, listarFilas, listarAccesos, cursosDeInstitucion, profesionalesDeMatriz } from "@/lib/matrizCasosAtendidosDb";
 import { guardarFila, quitarFila, cambiarBloqueoFila } from "./actions";
 import AccionesMatriz from "./AccionesMatriz";
 import EnlacesMatriz from "./EnlacesMatriz";
@@ -15,18 +15,21 @@ export const dynamic = "force-dynamic";
 export default async function MatrizCasosPage() {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
-  const anio = await getSelectedSchoolYear(institutionId);
+  // Con «Todos los años» se trabaja la matriz del año lectivo activo.
+  const anio = (await getSelectedSchoolYear(institutionId)) || ensureDefaultSchoolYear(institutionId);
 
   if (!anio) {
     return (
       <div className="space-y-4">
         <PageHeader title="Matriz de casos atendidos" description="Registro de Casos de Riesgo Psicosocial del DECE." />
-        <p className="card p-4 text-sm text-slate-700">Elija un año lectivo (selector de la parte superior) para trabajar su matriz.</p>
+        <p className="card p-4 text-sm text-slate-700">No hay un año lectivo configurado. Créelo en «Años lectivos» para trabajar la matriz.</p>
       </div>
     );
   }
 
-  const m = obtenerOCrearMatriz(institutionId, { id: anio.id, name: anio.name });
+  // Se actualiza sola con los expedientes al abrirla (si no está bloqueada).
+  const m = matrizAlDia(obtenerOCrearMatriz(institutionId, { id: anio.id, name: anio.name }));
+  const excluidas = contarExcluidas(m.id);
   const filas = listarFilas(m.id);
   const vista: FilaVista[] = filas.map((f) => ({ ...f, editable: true }));
   const r = resumen(filas);
@@ -45,7 +48,7 @@ export default async function MatrizCasosPage() {
         }
       />
 
-      <AccionesMatriz matrixId={m.id} bloqueada={!!m.locked} ultimaSync={m.last_sync_at} />
+      <AccionesMatriz matrixId={m.id} bloqueada={!!m.locked} ultimaSync={m.last_sync_at} excluidas={excluidas} />
 
       <div className="grid gap-3 sm:grid-cols-4">
         {[

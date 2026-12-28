@@ -1,15 +1,21 @@
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { db } from "@/lib/db";
-import { getSelectedSchoolYear } from "@/lib/schoolYear";
+import { getSelectedSchoolYear, ensureDefaultSchoolYear } from "@/lib/schoolYear";
 import { previewNextOficioNumber } from "@/lib/oficioNumbering";
 import { PageHeader } from "@/components/ui";
 import OficioForm, { type OficioCaseOption } from "../OficioForm";
 import type { InstitutionRow } from "@/lib/types";
-import { obtenerOCrearMatriz, listarFilas } from "@/lib/matrizCasosAtendidosDb";
+import { obtenerOCrearMatriz, matrizAlDia, listarFilas } from "@/lib/matrizCasosAtendidosDb";
 import { textoOficioMatriz } from "@/lib/matrizCasosAtendidos";
 
+/** Año de la matriz: el seleccionado o, con «Todos», el año lectivo activo. */
+function anioDeMatriz(institutionId: string, sel: { id: string; name: string } | null) {
+  const y = sel || ensureDefaultSchoolYear(institutionId);
+  return y ? { id: y.id, name: y.name } : null;
+}
+
 function oficioDeMatriz(institutionId: string, institucion: string, anio: { id: string; name: string }) {
-  const m = obtenerOCrearMatriz(institutionId, anio);
+  const m = matrizAlDia(obtenerOCrearMatriz(institutionId, anio));
   return textoOficioMatriz({ institucion, anioLectivo: anio.name, fechaCorte: new Date().toISOString().slice(0, 10), filas: listarFilas(m.id) });
 }
 
@@ -38,9 +44,8 @@ export default async function NuevoOficioPage({
 
   // Oficio de entrega de la matriz de casos atendidos (E.D1.C1.DE2), prellenado para revisar.
   const deMatriz =
-    searchParams.desde === "matriz-casos" && selectedYear
-      ? oficioDeMatriz(institutionId, institution?.name || "la institución educativa", { id: selectedYear.id, name: selectedYear.name })
-      : null;
+    searchParams.desde === "matriz-casos" ? anioDeMatriz(institutionId, selectedYear) : null;
+  const deMatriz2 = deMatriz ? oficioDeMatriz(institutionId, institution?.name || "la institución educativa", deMatriz) : null;
 
   const cases = db
     .prepare(
@@ -66,11 +71,11 @@ export default async function NuevoOficioPage({
         cases={cases}
         defaultCaseFileId={searchParams.case_file_id || ""}
         defaultSignerName={session.user.name || ""}
-        {...(deMatriz
+        {...(deMatriz2
           ? {
               defaultOficioType: "NOTIFICACION_INFORMATIVA" as const,
-              defaultAsunto: deMatriz.asunto,
-              defaultBodyContent: deMatriz.cuerpo,
+              defaultAsunto: deMatriz2.asunto,
+              defaultBodyContent: deMatriz2.cuerpo,
               defaultAddresseeName: [institution?.rector_title, institution?.rector_name].filter(Boolean).join(" "),
               ...(institution?.rector_role ? { defaultAddresseeRole: institution.rector_role } : {}),
             }

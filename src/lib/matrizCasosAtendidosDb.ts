@@ -27,6 +27,8 @@ export interface FilaRow extends FilaMatriz {
   case_file_id: string | null;
   access_id: string | null;
   locked: number;
+  /** 1 = caso de SADEX que el DECE quitó de la matriz. */
+  excluded: number;
   created_at: string;
   updated_at: string;
 }
@@ -75,7 +77,26 @@ export function bloquearMatriz(id: string, institutionId: string, bloquear: bool
 }
 
 export function listarFilas(matrixId: string): FilaRow[] {
-  return db.prepare("SELECT * FROM vulnerability_matrix_rows WHERE matrix_id = ?").all(matrixId) as FilaRow[];
+  return db.prepare("SELECT * FROM vulnerability_matrix_rows WHERE matrix_id = ? AND excluded = 0").all(matrixId) as FilaRow[];
+}
+
+/** Casos de SADEX que el DECE quitó de la matriz (no reaparecen al actualizar). */
+export function contarExcluidas(matrixId: string): number {
+  return (db.prepare("SELECT COUNT(*) n FROM vulnerability_matrix_rows WHERE matrix_id = ? AND excluded = 1").get(matrixId) as { n: number }).n;
+}
+
+export function restaurarExcluidas(matrixId: string, institutionId: string): number {
+  return db.prepare("UPDATE vulnerability_matrix_rows SET excluded = 0, updated_at = datetime('now') WHERE matrix_id = ? AND institution_id = ? AND excluded = 1").run(matrixId, institutionId).changes;
+}
+
+/**
+ * Deja la matriz al día con los expedientes antes de mostrarla o descargarla (salvo que esté
+ * bloqueada). Respeta filas bloqueadas, excluidas y la clasificación ajustada a mano.
+ */
+export function matrizAlDia(m: MatrizRow): MatrizRow {
+  if (m.locked) return m;
+  sincronizarDesdeExpedientes(m);
+  return obtenerMatriz(m.id, m.institution_id) || m;
 }
 
 /** Rango del año lectivo de la matriz (si está configurado). */
@@ -162,6 +183,8 @@ export function sincronizarDesdeExpedientes(m: MatrizRow): { agregadas: number; 
       if (!f) {
         insertar.run(randomUUID(), m.id, m.institution_id, c.id, ...datos);
         res.agregadas++;
+      } else if (f.excluded) {
+        // Quitado de la matriz por el DECE: no se vuelve a agregar ni se actualiza.
       } else if (f.locked) {
         res.bloqueadas++;
       } else {
@@ -255,7 +278,12 @@ export function actualizarFila(id: string, institutionId: string, datos: DatosFi
   return r.changes > 0;
 }
 
+/** Quita una fila: las de SADEX quedan excluidas (para que no reaparezcan); las demás se borran. */
 export function eliminarFila(id: string, institutionId: string): boolean {
+  const excluida = db
+    .prepare("UPDATE vulnerability_matrix_rows SET excluded = 1, updated_at = datetime('now') WHERE id = ? AND institution_id = ? AND locked = 0 AND source = 'SADEX' AND case_file_id IS NOT NULL")
+    .run(id, institutionId).changes;
+  if (excluida) return true;
   return db.prepare("DELETE FROM vulnerability_matrix_rows WHERE id = ? AND institution_id = ? AND locked = 0").run(id, institutionId).changes > 0;
 }
 
