@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { lineaGeneroEstudiante } from "./generoEstudiante";
+import { lineaRolEstudiante } from "./studentRole";
 import { logger } from "./logger";
 import { pseudonymize, isHeightenedConfidentiality, minimalCaseContext, type CaseEntities } from "./aiPrivacy";
 import type { CaseFileRow, StudentRow } from "./types";
@@ -58,6 +59,7 @@ export function buildCaseContext(caseId: string, institutionId: string): string 
         priority: caseFile.priority,
       }),
       lineaGeneroEstudiante(student?.gender),
+      lineaRolEstudiante(caseFile.student_role),
     ]
       .filter(Boolean)
       .join("\n");
@@ -75,6 +77,8 @@ export function buildCaseContext(caseId: string, institutionId: string): string 
   }
   lines.push(`EXPEDIENTE: Código ${caseFile.code} | Estado: ${caseFile.status} | Prioridad: ${caseFile.priority} | Eje de acción: ${caseFile.action_axis || "s/n"}`);
   lines.push(`TIPO DE RIESGO / PROBLEMÁTICA: ${RISK_TYPE_LABELS[caseFile.risk_type] || caseFile.risk_type}${caseFile.risk_type_other ? ` (${caseFile.risk_type_other})` : ""}`);
+  const rol = lineaRolEstudiante(caseFile.student_role);
+  if (rol) lines.push(rol);
   if (caseFile.detection_source) lines.push(`Fuente de detección: ${caseFile.detection_source} | Fecha de detección: ${caseFile.detection_date || "s/n"}`);
   if (caseFile.description) lines.push(`MOTIVO Y DESCRIPCIÓN DEL CASO: ${caseFile.description}`);
 

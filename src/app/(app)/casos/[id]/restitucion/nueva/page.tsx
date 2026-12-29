@@ -6,6 +6,7 @@ import type { CaseFileRow, StudentRow, InstitutionRow } from "@/lib/types";
 import { ensureDefaultSchoolYear } from "@/lib/schoolYear";
 import { getCaseDocumentDefaults } from "@/lib/caseDocumentDefaults";
 import RestitutionPlanForm from "./RestitutionPlanForm";
+import AvisoRolEstudiante from "../../AvisoRolEstudiante";
 
 export default async function NuevoPlanRestitucionPage({ params }: { params: { id: string } }) {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -25,7 +26,9 @@ export default async function NuevoPlanRestitucionPage({ params }: { params: { i
         title="Plan de acompañamiento y restitución de derechos"
         description={`${student.full_name} — ${caseFile.code}`}
       />
+      <AvisoRolEstudiante rol={caseFile.student_role} documento="restitucion" />
       <RestitutionPlanForm
+        studentRole={caseFile.student_role}
         caseId={caseFile.id}
         institutionName={institution.name}
         defaultPreparedBy={defaults?.deceProfessional.fullName || session.user.name || ""}

@@ -190,6 +190,23 @@ describe("Matriz de casos atendidos (base de datos)", () => {
     expect(mod.listarFilas(m.id).some((f) => f.case_file_id === "c-2")).toBe(true);
   });
 
+  it("corrige la clasificación automática de víctima al precisar el rol, sin pisar la elegida a mano", () => {
+    const m = mod.obtenerOCrearMatriz(INST, { id: "sy-m", name: "2026-2027" });
+    const alta = db.prepare("INSERT INTO case_files (id, institution_id, code, student_id, opened_by_id, risk_type, description, detection_date) VALUES (?, ?, ?, 's-1', 'u-m', 'VIOLENCIA_ESCOLAR_BULLYING', 'Caso ficticio', '2026-12-01')");
+    alta.run("c-r1", INST, "C-R1");
+    alta.run("c-r2", INST, "C-R2");
+    mod.sincronizarDesdeExpedientes(m);
+    const fila = (id: string) => mod.listarFilas(m.id).find((f) => f.case_file_id === id)!;
+    expect(fila("c-r1").detalle).toBe(DETALLES.VULNERABILIDAD[1]);
+    db.prepare("UPDATE vulnerability_matrix_rows SET detalle = ? WHERE case_file_id = 'c-r2'").run(DETALLES.VULNERABILIDAD[0]);
+    db.prepare("UPDATE case_files SET student_role = 'PRESUNTA_AGRESORA' WHERE id IN ('c-r1','c-r2')").run();
+    mod.sincronizarDesdeExpedientes(m);
+    expect(fila("c-r1")).toMatchObject({ caso: "PSICOSOCIAL", detalle: "DIFICULTADES COMPORTAMENTALES" });
+    expect(fila("c-r2").detalle).toBe(DETALLES.VULNERABILIDAD[0]);
+    db.prepare("DELETE FROM vulnerability_matrix_rows WHERE case_file_id IN ('c-r1','c-r2')").run();
+    db.prepare("DELETE FROM case_files WHERE id IN ('c-r1','c-r2')").run();
+  });
+
   it("al abrirla se agregan sola los casos nuevos del mes", () => {
     const m = mod.obtenerOCrearMatriz(INST, { id: "sy-m", name: "2026-2027" });
     db.prepare("INSERT INTO students (id, institution_id, full_name, course) VALUES ('s-3', ?, 'Estudiante Tres Ficticio', '10MO EGB')").run(INST);

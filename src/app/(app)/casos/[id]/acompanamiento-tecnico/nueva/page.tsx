@@ -5,6 +5,7 @@ import { PageHeader } from "@/components/ui";
 import type { CaseFileRow, StudentRow } from "@/lib/types";
 import { getAccompanimentPrefill } from "@/lib/accompanimentReportDefaults";
 import AccompanimentReportForm from "../AccompanimentReportForm";
+import AvisoRolEstudiante from "../../AvisoRolEstudiante";
 
 export default async function NuevoInformeAcompanamientoPage({ params }: { params: { id: string } }) {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -23,6 +24,7 @@ export default async function NuevoInformeAcompanamientoPage({ params }: { param
   return (
     <div>
       <PageHeader title="Informe técnico de acompañamiento a víctimas de violencia" description={`${student.full_name} — ${caseFile.code}`} />
+      <AvisoRolEstudiante rol={caseFile.student_role} documento="acompanamiento" />
       {existing && (
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           Este caso ya tiene un informe técnico de acompañamiento.{" "}

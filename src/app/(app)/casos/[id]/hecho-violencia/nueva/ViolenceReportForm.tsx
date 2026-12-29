@@ -40,7 +40,10 @@ export default function ViolenceReportForm({
   defaultInformantName = "",
   defaultInformantIdNumber = "",
   defaultInformantRole = "",
+  defaultPerpetrator,
 }: {
+  /** Solo si el estudiante del expediente es la presunta persona agresora. */
+  defaultPerpetrator?: { name: string; birthDate: string; age: string; documentId: string; gender: string };
   caseId: string;
   studentName: string;
   studentCourseFormatted?: string;
@@ -204,23 +207,23 @@ export default function ViolenceReportForm({
           </div>
           <div>
             <label className="label text-xs">Nombre de presunta persona agresora</label>
-            <input name="perpetrator_name" placeholder="Nombres y apellidos o Desconocido" className="input text-xs" />
+            <input name="perpetrator_name" defaultValue={defaultPerpetrator?.name} placeholder="Nombres y apellidos o Desconocido" className="input text-xs" />
           </div>
           <div>
             <label className="label text-xs">Fecha de nacimiento de la presunta persona agresora</label>
-            <input type="date" name="perpetrator_birth_date" className="input text-xs" />
+            <input type="date" name="perpetrator_birth_date" defaultValue={defaultPerpetrator?.birthDate} className="input text-xs" />
           </div>
           <div>
             <label className="label text-xs">Edad aproximada</label>
-            <input name="perpetrator_age" placeholder="Edad o 'Se desconoce'" className="input text-xs" />
+            <input name="perpetrator_age" defaultValue={defaultPerpetrator?.age} placeholder="Edad o 'Se desconoce'" className="input text-xs" />
           </div>
           <div>
             <label className="label text-xs">N° documento de identidad (si se conoce)</label>
-            <input name="perpetrator_document_id" placeholder="Cédula de presunto agresor" className="input text-xs" />
+            <input name="perpetrator_document_id" defaultValue={defaultPerpetrator?.documentId} placeholder="Cédula de presunto agresor" className="input text-xs" />
           </div>
           <div>
             <label className="label text-xs">Género</label>
-            <input name="perpetrator_gender" placeholder="Masculino / Femenino / No determinado" className="input text-xs" />
+            <input name="perpetrator_gender" defaultValue={defaultPerpetrator?.gender} placeholder="Masculino / Femenino / No determinado" className="input text-xs" />
           </div>
 
           {/* Submenú oficial del MINEDUC 3ra Edición */}

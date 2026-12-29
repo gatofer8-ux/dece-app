@@ -3,7 +3,8 @@ import { requireRole, requireInstitutionId } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
 import SearchableStudentSelect from "@/components/SearchableStudentSelect";
 import { createCase } from "../actions";
-import { RISK_TYPE_LABELS, ACTION_AXIS_LABELS, CASE_PRIORITY_LABELS } from "@/lib/types";
+import RiskAndRoleFields from "./RiskAndRoleFields";
+import { ACTION_AXIS_LABELS, CASE_PRIORITY_LABELS } from "@/lib/types";
 import type { StudentRow, TeacherAlertRow } from "@/lib/types";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import { profesionalesSeleccionables } from "@/lib/profesionalesSeleccionables";
@@ -56,18 +57,7 @@ export default async function NuevoCasoPage({
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="label">Tipo de riesgo *</label>
-            <select name="risk_type" required className="select">
-              {Object.entries(RISK_TYPE_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>{v}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="label">Especificar (si es "Otro")</label>
-            <input name="risk_type_other" className="input" />
-          </div>
+          <RiskAndRoleFields descriptionId="case-description" />
           <div>
             <label className="label">Prioridad *</label>
             <select name="priority" required defaultValue="MEDIA" className="select">

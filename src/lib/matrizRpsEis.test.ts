@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import ExcelJS from "exceljs";
+import fs from "fs";
+import path from "path";
+import PizZip from "pizzip";
+import { CAMPOS_RPS, camposRpsDelFormulario, construirExcelRpsEis, filaRpsEis, generarMatrizRpsEis, nivelEducativo } from "./matrizRpsEis";
+import { CAT_GRADO, type CasoCompleto } from "./matrices18d02";
+import { columnaANumero } from "./xlsxRelleno";
+import { db } from "./db";
+import type { InstitutionRow } from "./types";
+
+const ruta = path.join(process.cwd(), "templates", "matriz_rps_eis.xlsx");
+const zip = (b: Buffer) => new PizZip(b);
+const hoja = (b: Buffer) => zip(b).file("xl/worksheets/sheet1.xml")!.asText();
+const ie = { name: "UE Ficticia", amie_code: "18H00000" } as InstitutionRow;
+const caso = (extra: object = {}, entrada: object = {}) =>
+  ({
+    caso: { risk_type: "VIOLENCIA_ESCOLAR_BULLYING", detection_date: "2026-10-01", created_at: "2026-10-01", ...extra },
+    est: { full_name: "Estudiante Ficticia", document_id: "0000000000", gender: "Femenino", birth_date: "2014-01-01", course: "8VO EGB", ethnicity: "MESTIZO", nationality: "ECUATORIANA", nee_types: "[]" },
+    entrada,
+    planAtencion: { plan_date: "2026-10-05" },
+    atenciones: ["INDIVIDUAL"],
+  }) as unknown as CasoCompleto;
+
+describe("Matriz RPS-EIS", () => {
+  it("cada campo usa exactamente la lista desplegable de su columna en el formato", async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.readFile(ruta);
+    const lista = wb.getWorksheet("LISTA DE DATOS")!;
+    const xml = hoja(fs.readFileSync(ruta));
+    const porColumna = new Map<string, string[]>();
+    for (const m of xml.matchAll(/<xm:f>'LISTA DE DATOS'!\$([A-Z]+)\$(\d+):\$[A-Z]+\$(\d+)<\/xm:f><\/x14:formula1><xm:sqref>([^<]+)</g)) {
+      const opciones: string[] = [];
+      for (let r = Number(m[2]); r <= Number(m[3]); r++) opciones.push(String(lista.getCell(r, columnaANumero(m[1])).value));
+      for (const rango of m[4].split(" ")) {
+        const r = /^([A-Z]+)(\d+):([A-Z]+)/.exec(rango)!;
+        if (Number(r[2]) !== 4) continue;
+        for (const c of CAMPOS_RPS) {
+          const n = columnaANumero(c.columna);
+          if (n >= columnaANumero(r[1]) && n <= columnaANumero(r[3])) porColumna.set(c.columna, opciones);
+        }
+      }
+    }
+    for (const c of CAMPOS_RPS) expect([c.columna, porColumna.get(c.columna)]).toEqual([c.columna, [...c.opciones]]);
+  });
+
+  it("la plantilla no trae datos personales ni vínculos a otros archivos", () => {
+    const z = zip(fs.readFileSync(ruta));
+    expect(Object.keys(z.files).some((n) => /externalLink|calcChain/.test(n))).toBe(false);
+    const todo = Object.keys(z.files).map((n) => z.files[n].asText()).join("");
+    expect(todo).not.toMatch(/\b1[0-9]\d{8}\b(?=<\/t>)|\[1\]|absPath/);
+    // La fila «Ejemplo» solo lleva fechas genéricas (1 de enero).
+    const h = z.file("xl/worksheets/sheet1.xml")!.asText();
+    expect(h).toMatch(/<c r="O4"[^>]*><v>46023</);
+    expect(h).toMatch(/<c r="W4"[^>]*><v>42005</);
+    expect(todo).not.toMatch(/UNIDAD EDUCATIVA RUMI/);
+  });
+
+  it("solo cambian las celdas llenadas: el resto del archivo es el formato", () => {
+    const a = zip(fs.readFileSync(ruta));
+    const b = zip(construirExcelRpsEis([filaRpsEis(caso(), ie)]));
+    for (const n of Object.keys(a.files)) if (n !== "xl/worksheets/sheet1.xml") expect(b.files[n].asText()).toBe(a.files[n].asText());
+    const resto = (x: string) => x.replace(/<row [^>]*?r="5"[\s\S]*?<\/row>/, "").replace(/<dimension[^>]*>/, "");
+    expect(resto(b.file("xl/worksheets/sheet1.xml")!.asText())).toBe(resto(a.file("xl/worksheets/sheet1.xml")!.asText()));
+  });
+
+  it("llena la fila 5 con opciones de lista, fecha con formato y nivel educativo", async () => {
+    const f = filaRpsEis(caso({}, { rps_data: JSON.stringify({ derivacion_medica: "No", espacio_interaccion: "inventado" }) }), ie);
+    expect(f).toMatchObject({ G: "18H00000", S: "Acoso escolar", T: "", Y: "Estudiante Ficticia", Z: "8vo año Básica", AB: "Femenino", AC: "Mestizo/a", AD: "Ecuatoriana", AH: "Plan de atención y seguimiento psicosocial", AL: "No", AM: "Individual" });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(construirExcelRpsEis([f]) as unknown as ArrayBuffer);
+    const ws = wb.getWorksheet("CASOS")!;
+    expect(ws.getCell("O5").value).toBeInstanceOf(Date);
+    expect((ws.getCell("AA5").value as ExcelJS.CellFormulaValue).result).toBe("Básica Superior");
+    expect(ws.getCell("A4").value).toBe("Ejemplo");
+    expect(CAT_GRADO.map(nivelEducativo)).toEqual(["Inicial", "Inicial", "Preparatoria", ...Array(3).fill("Básica elemental"), ...Array(3).fill("Básica media"), ...Array(3).fill("Básica Superior"), ...Array(3).fill("Bachillerato")]);
+  });
+
+  it("si el estudiante es la presunta persona agresora, va en las columnas de infractora", () => {
+    const f = filaRpsEis(caso({ student_role: "PRESUNTA_AGRESORA" }, { student_ethnicity: "Mestizo/a" }), ie);
+    expect(f).toMatchObject({ Y: "", V: "", Z: "", AC: "", AH: "", AO: "Estudiante Ficticia", AS: "Plan de atención y seguimiento psicosocial", AX: "Individual" });
+  });
+
+  it("rechaza valores que no están en la lista", () => {
+    const leer = (o: Record<string, string>) => (k: string) => o[k] ?? null;
+    expect(() => camposRpsDelFormulario(leer({ case_type: "Otra cosa" }))).toThrow(/no es una opción/);
+    expect(camposRpsDelFormulario(leer({ case_type: "Embarazo", pedagogico: "Otro", grado: "" }))).toEqual({ tabla: { case_type: "Embarazo" }, rps: { pedagogico: "Otro" } });
+  });
+
+  it("exporta el mes pedido y deja fuera la violencia sexual", () => {
+    db.prepare("INSERT INTO institutions (id, name, amie_code) VALUES ('i-rps', 'UE Ficticia', '18H00000')").run();
+    db.prepare("INSERT INTO users (id, name, email, password_hash, role, institution_id) VALUES ('u-rps','Profesional','rps@ejemplo.test','h','DECE','i-rps')").run();
+    db.prepare("INSERT INTO students (id, institution_id, full_name, course) VALUES ('s-rps', 'i-rps', 'Estudiante Ficticia', '8VO EGB')").run();
+    const c = db.prepare("INSERT INTO case_files (id, institution_id, code, student_id, opened_by_id, risk_type, description) VALUES (?, 'i-rps', ?, 's-rps', 'u-rps', ?, 'd')");
+    c.run("c-a", "A", "EMBARAZO_ADOLESCENTE");
+    c.run("c-b", "B", "VIOLENCIA_SEXUAL");
+    const e = db.prepare("INSERT INTO case_risk_matrix_entries (id, case_file_id, institution_id, report_month, case_type) VALUES (?, ?, 'i-rps', '2026-12', ?)");
+    e.run("e-a", "c-a", "Maternidad");
+    e.run("e-b", "c-b", "Violencia sexual");
+    const r = generarMatrizRpsEis("i-rps", "2026-12");
+    expect(r.filas).toBe(1);
+    expect(/<c r="S5"[^>]*>.*?<\/c>/.exec(hoja(r.buffer))![0]).toContain("Maternidad");
+    expect(generarMatrizRpsEis("i-rps", "2026-11").filas).toBe(0);
+  });
+});

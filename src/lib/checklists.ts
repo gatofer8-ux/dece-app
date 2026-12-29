@@ -1,4 +1,5 @@
 import type { ChecklistCategory } from "./types";
+import { noEsVictima } from "./studentRole";
 
 /**
  * Catálogos de ítems de checklist de expediente, transcritos de los formatos
@@ -62,7 +63,9 @@ export function checklistRoleKey(role: string): string {
 }
 
 /** Sugiere la categoría de checklist más apropiada según el tipo de riesgo del caso. */
-export function suggestChecklistCategory(riskType: string): ChecklistCategory {
+export function suggestChecklistCategory(riskType: string, studentRole?: string | null): ChecklistCategory {
+  // Los checklists de violencia son del expediente de la víctima (restitución, acompañamiento a la víctima…).
+  if (noEsVictima(studentRole)) return "ATENCION_PSICOSOCIAL";
   if (riskType === "VIOLENCIA_SEXUAL") return "VIOLENCIA_SEXUAL";
   if (["VIOLENCIA_INTRAFAMILIAR", "VIOLENCIA_ESCOLAR_BULLYING", "VULNERACION_DERECHOS"].includes(riskType)) {
     return "VIOLENCIA_NO_SEXUAL";

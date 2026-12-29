@@ -1,5 +1,6 @@
 "use client";
 
+import { noEsVictima } from "@/lib/studentRole";
 import { useState, useTransition } from "react";
 import { studentGradeLabel } from "@/lib/studentCourse";
 import { currentSchoolYearSpaced } from "@/lib/schoolYearText";
@@ -84,7 +85,10 @@ export default function RestitutionPlanForm({
   institution,
   activeYear,
   initialData,
+  studentRole,
 }: {
+  /** Rol del estudiante: si no es la presunta víctima, no se prellena como tal. */
+  studentRole?: string | null;
   caseId: string;
   institutionName: string;
   defaultPreparedBy: string;
@@ -109,6 +113,8 @@ export default function RestitutionPlanForm({
 
   const defaultVictimList: VictimEntry[] = initialData
     ? parseJsonArray<VictimEntry>(initialData.victims)
+    : noEsVictima(studentRole)
+    ? []
     : [
         {
           iniciales: student ? getInitials(student.full_name) : "",
@@ -123,6 +129,15 @@ export default function RestitutionPlanForm({
 
   const defaultPerpList: PerpetratorEntry[] = initialData
     ? parseJsonArray<PerpetratorEntry>(initialData.perpetrators)
+    : studentRole === "PRESUNTA_AGRESORA" && student
+    ? [
+        {
+          nombre: student.full_name,
+          edad: calculateAge(student.birth_date),
+          sexo: ["Masculino", "Femenino"].includes(student.gender || "") ? student.gender! : "Desconoce",
+          cargo_funcion: "Estudiante",
+        },
+      ]
     : [{ nombre: "", edad: "", sexo: "Masculino", cargo_funcion: "Docente" }];
 
   const defaultLegalInstances: LegalInstanceEntry[] = initialData
@@ -145,7 +160,7 @@ export default function RestitutionPlanForm({
       `Factores de riesgo individual:\n- \n\nFactores de riesgo familiar:\n- \n\nFactores de riesgo escolar:\n- \n\nFactores de riesgo comunitario:\n- `
   );
   const [activeRiskTab, setActiveRiskTab] = useState<"individual" | "familiar" | "escolar" | "comunitario">("individual");
-  const [perpetratorRelation, setPerpetratorRelation] = useState(initialData?.perpetrator_relation || "Docente");
+  const [perpetratorRelation, setPerpetratorRelation] = useState(initialData?.perpetrator_relation || (studentRole === "PRESUNTA_AGRESORA" ? "" : "Docente"));
 
   const [victims, setVictims] = useState<VictimEntry[]>(defaultVictimList.length > 0 ? defaultVictimList : [{ iniciales: "", cedula: "", edad: "", genero: "", nivel_instruccion: "" }]);
   const [perpetrators, setPerpetrators] = useState<PerpetratorEntry[]>(defaultPerpList.length > 0 ? defaultPerpList : [{ nombre: "", edad: "", sexo: "Masculino", cargo_funcion: "" }]);
@@ -557,7 +572,7 @@ export default function RestitutionPlanForm({
           {victims.map((v, i) => (
             <div key={i} className="p-4 bg-slate-50 rounded-lg border border-slate-200 space-y-3 relative">
               <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
-                <span>Víctima #{i + 1} {i === 0 && student && <span className="text-brand-600">(Estudiante del caso prellenado)</span>}</span>
+                <span>Víctima #{i + 1} {i === 0 && student && !noEsVictima(studentRole) && <span className="text-brand-600">(Estudiante del caso prellenado)</span>}</span>
                 {victims.length > 1 && (
                   <button
                     type="button"

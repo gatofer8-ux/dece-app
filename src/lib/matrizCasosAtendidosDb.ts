@@ -5,6 +5,7 @@
 import { randomBytes, randomUUID } from "crypto";
 import { db } from "./db";
 import { RISK_TYPE_LABELS, CASE_STATUS_LABELS, type CaseStatus, type RiskType } from "./types";
+import { noEsVictima } from "./studentRole";
 import { mesesDelAnio, clasificacionDesdeRiesgo, detalleValido, esTipoCaso, normalizar, type FilaMatriz } from "./matrizCasosAtendidos";
 
 export interface MatrizRow {
@@ -148,7 +149,7 @@ export function sincronizarDesdeExpedientes(m: MatrizRow): { agregadas: number; 
   const { inicio, fin } = rangoAnio(m);
   const casos = db
     .prepare(
-      `SELECT cf.id, cf.risk_type, cf.risk_type_other, cf.status, cf.detection_date, cf.closed_at,
+      `SELECT cf.id, cf.risk_type, cf.risk_type_other, cf.student_role, cf.status, cf.detection_date, cf.closed_at,
               s.full_name, s.course, s.parallel, s.jornada,
               ua.title_prefix AS a_title, ua.name AS a_name, uo.title_prefix AS o_title, uo.name AS o_name
          FROM case_files cf
@@ -163,6 +164,7 @@ export function sincronizarDesdeExpedientes(m: MatrizRow): { agregadas: number; 
     id: string;
     risk_type: RiskType;
     risk_type_other: string | null;
+    student_role: string | null;
     status: CaseStatus;
     full_name: string;
     course: string | null;
@@ -190,7 +192,7 @@ export function sincronizarDesdeExpedientes(m: MatrizRow): { agregadas: number; 
   db.transaction(() => {
     for (const c of casos) {
       vigentes.add(c.id);
-      const cl = clasificacionDesdeRiesgo(c.risk_type);
+      const cl = clasificacionDesdeRiesgo(c.risk_type, c.student_role);
       const riesgo = c.risk_type === "OTRO" && c.risk_type_other ? c.risk_type_other : RISK_TYPE_LABELS[c.risk_type] || c.risk_type;
       const observacion = `${riesgo} (${(CASE_STATUS_LABELS[c.status] || c.status).toLowerCase()})`.toUpperCase();
       const profesional = nombreProfesional(c.a_name ? { title_prefix: c.a_title, name: c.a_name } : { title_prefix: c.o_title, name: c.o_name });
@@ -215,8 +217,13 @@ export function sincronizarDesdeExpedientes(m: MatrizRow): { agregadas: number; 
         res.bloqueadas++;
       } else {
         // Se respeta la clasificación que el profesional ya ajustó (no se pisa con la sugerida).
-        const caso = esTipoCaso(f.caso) ? f.caso : datos[4];
-        const detalle = esTipoCaso(f.caso) && f.detalle ? f.detalle : datos[5];
+        // Excepción: si sigue siendo la automática «víctimas de violencia» y luego se precisó que el
+        // estudiante no es la víctima, se corrige.
+        const previa = clasificacionDesdeRiesgo(c.risk_type);
+        const obsoleta = noEsVictima(c.student_role) && f.caso === previa.caso && (f.detalle || "") === previa.detalle;
+        const respetar = esTipoCaso(f.caso) && !obsoleta;
+        const caso = respetar ? f.caso : datos[4];
+        const detalle = respetar && f.detalle ? f.detalle : datos[5];
         const obs = normalizar(f.observacion) || observacion;
         actualizar.run(datos[0], datos[1], datos[2], datos[3], caso, detalle, obs, datos[7], f.id);
         res.actualizadas++;

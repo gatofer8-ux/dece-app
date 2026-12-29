@@ -5,6 +5,7 @@
 // profesional DECE responsable; filas agrupadas por profesional, con un color por profesional.
 // Lógica pura (sin base de datos) para poder probarla.
 import type { RiskType } from "./types";
+import { noEsVictima } from "./studentRole";
 
 export const ESTANDAR_MATRIZ = {
   codigo: "E.D1.C1.DE2",
@@ -82,7 +83,9 @@ export function detalleValido(tipo: string, detalle: string): string {
  * Clasificación sugerida a partir del tipo de riesgo del expediente de SADEX. Es editable;
  * lo que no tiene equivalente claro queda sin detalle para elegirlo en la lista.
  */
-export function clasificacionDesdeRiesgo(riesgo: RiskType | string): { caso: TipoCaso | ""; detalle: string } {
+export function clasificacionDesdeRiesgo(riesgo: RiskType | string, rol?: string | null): { caso: TipoCaso | ""; detalle: string } {
+  // «Sobrevivientes o víctimas de violencia» no corresponde a quien habría ejercido la violencia o la presenció.
+  if (noEsVictima(rol)) return { caso: "PSICOSOCIAL", detalle: rol === "PRESUNTA_AGRESORA" ? "DIFICULTADES COMPORTAMENTALES" : "" };
   const [B, L, M] = [DETALLES.VULNERABILIDAD[1], DETALLES.VULNERABILIDAD[11], DETALLES.VULNERABILIDAD[12]];
   switch (riesgo) {
     case "VIOLENCIA_INTRAFAMILIAR":
