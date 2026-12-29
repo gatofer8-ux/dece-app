@@ -14,6 +14,8 @@ import { parseOfficialObservationData } from "@/lib/observationSheet";
 import { CONFLICT_TYPES_CATALOG } from "@/lib/corresponsibilityCatalog";
 import type { ChecklistCategory, ObservationContext, ObservationSubnivel, ObservationRiskLevel, CorresponsibilityConflictType } from "@/lib/types";
 import { z } from "zod";
+import { camposRpsDelFormulario, fueraDeRpsEis } from "@/lib/matrizRpsEis";
+import { rolParaGuardar, STUDENT_ROLE_LABELS } from "@/lib/studentRole";
 import { str, int, getAllStr, getAllRawStr } from "@/lib/formData";
 import { currentSchoolYearText, currentSchoolYearSpaced } from "@/lib/schoolYearText";
 import { requireOwnedCase, requireOwnedStudent } from "@/lib/scopedDb";
@@ -61,12 +63,13 @@ export async function createCase(formData: FormData) {
   if (!studentId) throw new Error("Estudiante requerido");
   requireOwnedStudent(studentId, institutionId);
   const code = nextCaseCode(institutionId, studentId);
+  const riskType = riskTypeSchema.parse(str(formData, "risk_type"));
 
   db.prepare(
     `INSERT INTO case_files
-      (id, institution_id, code, student_id, opened_by_id, assigned_to_id, status, priority, action_axis, risk_type, risk_type_other,
+      (id, institution_id, code, student_id, opened_by_id, assigned_to_id, status, priority, action_axis, risk_type, risk_type_other, student_role,
        detection_date, detection_source, description, confidential)
-     VALUES (@id, @institution_id, @code, @student_id, @opened_by_id, @assigned_to_id, 'ABIERTO', @priority, @action_axis, @risk_type, @risk_type_other,
+     VALUES (@id, @institution_id, @code, @student_id, @opened_by_id, @assigned_to_id, 'ABIERTO', @priority, @action_axis, @risk_type, @risk_type_other, @student_role,
        @detection_date, @detection_source, @description, @confidential)`
   ).run({
     id,
@@ -77,8 +80,9 @@ export async function createCase(formData: FormData) {
     assigned_to_id: str(formData, "assigned_to_id") || session.user.id,
     priority: prioritySchema.parse(str(formData, "priority")),
     action_axis: actionAxisSchema.parse(str(formData, "action_axis")),
-    risk_type: riskTypeSchema.parse(str(formData, "risk_type")),
+    risk_type: riskType,
     risk_type_other: str(formData, "risk_type_other"),
+    student_role: rolParaGuardar(str(formData, "student_role"), riskType, str(formData, "risk_type_other")),
     detection_date: str(formData, "detection_date") || new Date().toISOString(),
     detection_source: str(formData, "detection_source"),
     description: str(formData, "description") || "",
@@ -133,6 +137,28 @@ export async function updateCaseStatus(caseId: string, formData: FormData) {
   ).run(randomUUID(), caseId, session.user.id, `Estado actualizado a: ${status}${closureReason ? ` — Motivo: ${closureReason}` : ""}`);
 
   logAudit({ userId: session.user.id, action: "EDITAR", entityType: "CaseFile", entityId: caseId, details: `status=${status}`, institutionId });
+  revalidatePath(`/casos/${caseId}`);
+  revalidatePath("/casos");
+}
+
+/** Cambia el rol presunto del estudiante en un caso de violencia (vacío = por determinar). */
+export async function updateStudentRole(caseId: string, formData: FormData) {
+  const session = await requireRole(["ADMIN", "DECE"]);
+  const institutionId = requireInstitutionId(session);
+  requireOwnedCase(caseId, institutionId);
+  const caso = db
+    .prepare("SELECT risk_type, risk_type_other FROM case_files WHERE id = ? AND institution_id = ?")
+    .get(caseId, institutionId) as { risk_type: string; risk_type_other: string | null };
+  const rol = rolParaGuardar(str(formData, "student_role"), caso.risk_type, caso.risk_type_other);
+  db.prepare("UPDATE case_files SET student_role = ?, updated_at = datetime('now') WHERE id = ? AND institution_id = ?").run(rol, caseId, institutionId);
+  logAudit({
+    userId: session.user.id,
+    action: "EDITAR",
+    entityType: "CaseFile",
+    entityId: caseId,
+    details: `rol del estudiante: ${rol ? STUDENT_ROLE_LABELS[rol] : "por determinar"}`,
+    institutionId,
+  });
   revalidatePath(`/casos/${caseId}`);
   revalidatePath("/casos");
 }
@@ -1678,7 +1704,7 @@ export async function createSituationalReport(
 }
 
 /**
- * Crea o actualiza (si se pasa entry_id) una entrada de la Matriz de Riesgos
+ * Crea o actualiza (una por caso y mes) una entrada de la Matriz de Riesgos
  * Psicosociales para un caso, en un mes de reporte determinado. El resto de
  * columnas de la matriz (estudiante, representante, persona agresora,
  * acciones de acompañamiento) se toman de otras tablas al exportar — aquí
@@ -1689,83 +1715,40 @@ export async function upsertRiskMatrixEntry(caseId: string, formData: FormData) 
   const institutionId = requireInstitutionId(session);
   requireOwnedCase(caseId, institutionId);
 
-  const caseType = str(formData, "case_type");
   const reportMonth = str(formData, "report_month");
-  if (!caseType || !reportMonth) {
+  const caso = db.prepare("SELECT risk_type FROM case_files WHERE id = ?").get(caseId) as { risk_type: string };
+  // Violencia sexual no está en las listas del formato RPS-EIS: solo se guardan los datos de otras matrices.
+  const { tabla, rps } = fueraDeRpsEis(caso.risk_type)
+    ? { tabla: { case_type: "Violencia sexual" } as Record<string, string | null>, rps: {} }
+    : camposRpsDelFormulario((clave) => (formData.has(clave) ? str(formData, clave) || "" : null));
+  if (!tabla.case_type || !reportMonth || !/^\d{4}-\d{2}$/.test(reportMonth)) {
     throw new Error("El tipo de caso y el mes de reporte son obligatorios.");
   }
 
-  const entryId = str(formData, "entry_id");
-  const fields = {
-    case_file_id: caseId,
-    institution_id: institutionId,
-    report_month: reportMonth,
-    case_type: caseType,
-    knowledge_date: str(formData, "knowledge_date"),
-    registered_by_name: str(formData, "registered_by_name") || session.user.name,
-    registered_by_role: str(formData, "registered_by_role") || "DECE Institucional",
-    student_ethnicity: str(formData, "student_ethnicity"),
-    student_nationality: str(formData, "student_nationality"),
-    student_has_disability: str(formData, "student_has_disability"),
-    student_disability_type: str(formData, "student_disability_type"),
-    student_gender_diversity: str(formData, "student_gender_diversity"),
-    student_other_conditions: str(formData, "student_other_conditions"),
-    file_lift_date: str(formData, "file_lift_date"),
-    district_case_number: str(formData, "district_case_number"),
-    district_intake_date: str(formData, "district_intake_date"),
-    protection_measures_institution: str(formData, "protection_measures_institution"),
-    protection_measures_description: str(formData, "protection_measures_description"),
-    has_accompaniment_plan: str(formData, "has_accompaniment_plan"),
-    fiscalia_complaint: str(formData, "fiscalia_complaint"),
-    fiscalia_date: str(formData, "fiscalia_date"),
-    fiscalia_number: str(formData, "fiscalia_number"),
-    jcpdna_complaint: str(formData, "jcpdna_complaint"),
-    jcpdna_date: str(formData, "jcpdna_date"),
-    case_current_status: str(formData, "case_current_status"),
-    observations: str(formData, "observations"),
-  };
-
-  if (entryId) {
-    const existing = db
-      .prepare("SELECT id FROM case_risk_matrix_entries WHERE id = ? AND case_file_id = ?")
-      .get(entryId, caseId);
-    if (!existing) throw new Error("Entrada de matriz no encontrada en este caso.");
-    db.prepare(
-      `UPDATE case_risk_matrix_entries SET
-        report_month=@report_month, case_type=@case_type, knowledge_date=@knowledge_date,
-        registered_by_name=@registered_by_name, registered_by_role=@registered_by_role,
-        student_ethnicity=@student_ethnicity, student_nationality=@student_nationality,
-        student_has_disability=@student_has_disability, student_disability_type=@student_disability_type,
-        student_gender_diversity=@student_gender_diversity, student_other_conditions=@student_other_conditions,
-        file_lift_date=@file_lift_date, district_case_number=@district_case_number,
-        district_intake_date=@district_intake_date, protection_measures_institution=@protection_measures_institution,
-        protection_measures_description=@protection_measures_description, has_accompaniment_plan=@has_accompaniment_plan,
-        fiscalia_complaint=@fiscalia_complaint, fiscalia_date=@fiscalia_date, fiscalia_number=@fiscalia_number,
-        jcpdna_complaint=@jcpdna_complaint, jcpdna_date=@jcpdna_date, case_current_status=@case_current_status,
-        observations=@observations, updated_at=datetime('now')
-       WHERE id=@id AND case_file_id=@case_file_id`
-    ).run({ ...fields, id: entryId });
-  } else {
-    const id = randomUUID();
-    db.prepare(
-      `INSERT INTO case_risk_matrix_entries (
-        id, case_file_id, institution_id, report_month, case_type, knowledge_date,
-        registered_by_name, registered_by_role, student_ethnicity, student_nationality,
-        student_has_disability, student_disability_type, student_gender_diversity, student_other_conditions,
-        file_lift_date, district_case_number, district_intake_date, protection_measures_institution,
-        protection_measures_description, has_accompaniment_plan, fiscalia_complaint, fiscalia_date,
-        fiscalia_number, jcpdna_complaint, jcpdna_date, case_current_status, observations
-      ) VALUES (
-        @id, @case_file_id, @institution_id, @report_month, @case_type, @knowledge_date,
-        @registered_by_name, @registered_by_role, @student_ethnicity, @student_nationality,
-        @student_has_disability, @student_disability_type, @student_gender_diversity, @student_other_conditions,
-        @file_lift_date, @district_case_number, @district_intake_date, @protection_measures_institution,
-        @protection_measures_description, @has_accompaniment_plan, @fiscalia_complaint, @fiscalia_date,
-        @fiscalia_number, @jcpdna_complaint, @jcpdna_date, @case_current_status, @observations
-      )`
-    ).run({ ...fields, id });
-    logAudit({ userId: session.user.id, action: "CREAR", entityType: "RiskMatrixEntry", entityId: id, details: caseId, institutionId });
+  // Solo se escriben los campos que vienen en el formulario: lo guardado antes en otros no se pierde.
+  const valores: Record<string, string | null> = { ...tabla, rps_data: JSON.stringify(rps) };
+  for (const clave of ["knowledge_date", "registered_by_name", "district_case_number", "district_intake_date", "observations"]) {
+    if (formData.has(clave)) valores[clave] = str(formData, clave);
   }
+  valores.registered_by_name ||= session.user.name || null;
+  const columnas = Object.keys(valores);
+
+  // Una entrada por caso y mes: volver a guardar la actualiza en vez de duplicar la fila.
+  const existente = db
+    .prepare("SELECT id FROM case_risk_matrix_entries WHERE case_file_id = ? AND report_month = ? ORDER BY created_at DESC LIMIT 1")
+    .get(caseId, reportMonth) as { id: string } | undefined;
+  const id = existente?.id ?? randomUUID();
+  if (existente) {
+    db.prepare(
+      `UPDATE case_risk_matrix_entries SET ${columnas.map((c) => `${c}=@${c}`).join(", ")}, updated_at=datetime('now') WHERE id=@id AND case_file_id=@case_file_id`
+    ).run({ ...valores, id, case_file_id: caseId });
+  } else {
+    db.prepare(
+      `INSERT INTO case_risk_matrix_entries (id, case_file_id, institution_id, report_month, ${columnas.join(", ")})
+       VALUES (@id, @case_file_id, @institution_id, @report_month, ${columnas.map((c) => `@${c}`).join(", ")})`
+    ).run({ ...valores, id, case_file_id: caseId, institution_id: institutionId, report_month: reportMonth });
+  }
+  logAudit({ userId: session.user.id, action: existente ? "EDITAR" : "CREAR", entityType: "RiskMatrixEntry", entityId: id, details: caseId, institutionId });
 
   revalidatePath(`/casos/${caseId}`);
 }

@@ -7,6 +7,8 @@ import { formatStudentCourseFull } from "@/lib/studentCourse";
 import { getCaseDocumentDefaults } from "@/lib/caseDocumentDefaults";
 import { previewNextReportNumber } from "@/lib/reportNumbering";
 import ViolenceReportForm from "./ViolenceReportForm";
+import AvisoRolEstudiante from "../../AvisoRolEstudiante";
+import { computeAge } from "@/lib/riskMatrix";
 
 export default async function NuevoInformeHechoViolenciaPage({ params }: { params: { id: string } }) {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -53,7 +55,19 @@ export default async function NuevoInformeHechoViolenciaPage({ params }: { param
         title="Informe de Reporte del Hecho de Violencia"
         description={`${student.full_name} — ${caseFile.code} (${formattedCourse})`}
       />
+      <AvisoRolEstudiante rol={caseFile.student_role} documento="hecho-violencia" />
       <ViolenceReportForm
+        defaultPerpetrator={
+          caseFile.student_role === "PRESUNTA_AGRESORA"
+            ? {
+                name: student.full_name,
+                birthDate: student.birth_date?.slice(0, 10) || "",
+                age: String(computeAge(student.birth_date) ?? ""),
+                documentId: student.document_id || "",
+                gender: student.gender || "",
+              }
+            : undefined
+        }
         caseId={caseFile.id}
         studentName={student.full_name}
         studentCourseFormatted={formattedCourse}

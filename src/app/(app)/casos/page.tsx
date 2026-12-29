@@ -1,3 +1,4 @@
+import { parseStudentRole, STUDENT_ROLE_LABELS } from "@/lib/studentRole";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
@@ -258,6 +259,9 @@ export default async function CasosPage({
                       <span aria-hidden>{riskTypeStyle(c.risk_type).icon}</span>
                       {RISK_TYPE_LABELS[c.risk_type] || c.risk_type}
                     </span>
+                    {parseStudentRole(c.student_role) && (
+                      <div className="mt-0.5 text-[11px] text-slate-500">{STUDENT_ROLE_LABELS[parseStudentRole(c.student_role)!]}</div>
+                    )}
                   </td>
                   <td className="px-4 py-3">
                     <span className={`badge ${priorityStyle(c.priority).badge}`}>

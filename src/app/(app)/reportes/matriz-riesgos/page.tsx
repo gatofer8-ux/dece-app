@@ -27,7 +27,7 @@ export default async function MatrizRiesgosPage({ searchParams }: { searchParams
     <div>
       <PageHeader
         title="Matriz de Riesgos Psicosociales"
-        description="Reporte mensual (formato MATRIZ RPS-EIS) que se envía a distrito/zona. Los casos se marcan desde cada expediente; aquí se revisa y exporta el mes seleccionado."
+        description="Reporte mensual (formato MATRIZ RPS-EIS) que se envía a distrito/zona. Los casos se marcan desde cada expediente; aquí se revisa y exporta el mes seleccionado. Los casos de violencia sexual no salen en este Excel: van en la matriz de tipologías."
         action={
           <a href={`/api/reportes/matriz-riesgos?mes=${mes}`} className="btn-primary">
             ⬇ Exportar a Excel

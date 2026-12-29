@@ -9,6 +9,7 @@
 import { pseudonymize, isHeightenedConfidentiality, minimalCaseContext } from "./aiPrivacy";
 import { caseEntities, RISK_TYPE_LABELS } from "./caseContext";
 import { lineaGeneroEstudiante } from "./generoEstudiante";
+import { lineaRolEstudiante } from "./studentRole";
 import { studentGradeLabel, isBachilleratoStudent, getBachilleratoSpecialty } from "./studentCourse";
 import type { CaseFileRow, StudentRow } from "./types";
 
@@ -35,6 +36,7 @@ export function buildAccompanimentAiContext(params: {
     return [
       minimalCaseContext({ code: caseFile.code, riskLabel, status: caseFile.status, priority: caseFile.priority }),
       lineaGeneroEstudiante((student as any)?.gender),
+      lineaRolEstudiante(caseFile.student_role),
     ]
       .filter(Boolean)
       .join("\n");
@@ -68,6 +70,7 @@ export function buildAccompanimentAiContext(params: {
 
   const context = [
     `EXPEDIENTE DEL CASO: Código ${caseFile.code || "s/n"} | Tipo de riesgo: ${riskLabel || ""}`,
+    lineaRolEstudiante(caseFile.student_role),
     caseFile.description ? `Descripción / motivo del caso: ${caseFile.description}` : "",
     caseFile.detection_date ? `Fecha de detección: ${caseFile.detection_date}` : "",
     studentDetails,

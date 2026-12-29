@@ -64,7 +64,6 @@ import {
   createCallLog,
   createCareFollowup,
   createAdvisoryLog,
-  upsertRiskMatrixEntry,
   deleteCaseAction,
   deleteInterventionPlan,
   deleteInterview,
@@ -95,11 +94,14 @@ import DeleteButton from "@/components/DeleteButton";
 import { informeCasoActivo, leerContenido, type InformeCasoRow } from "@/lib/informeCasoTutor";
 import { borrarInformeCaso } from "./informe-caso/actions";
 import { suggestChecklistCategory, checklistRoleKey } from "@/lib/checklists";
+import { requiereRolEstudiante } from "@/lib/studentRole";
+import StudentRoleCard from "./StudentRoleCard";
 import { SUBNIVEL_LABELS, RISK_LEVEL_LABELS } from "@/lib/observationSheet";
 import { careFollowupTypeLabel } from "@/lib/carePlan";
 import { usaFormatos18d02 } from "@/lib/formatos18d02";
 import { destinationGroup } from "@/lib/referral";
-import { currentReportMonth, monthLabel, YES_NO_OPTIONS } from "@/lib/riskMatrix";
+import { monthLabel } from "@/lib/riskMatrix";
+import RiskMatrixEntryForm from "./RiskMatrixEntryForm";
 
 const STATUS_COLOR: Record<string, string> = {
   ABIERTO: "amber",
@@ -236,9 +238,7 @@ export default async function CasoDetallePage({
   } catch {
     /* tabla aún no migrada */
   }
-  const isViolenceCase = ["VIOLENCIA_INTRAFAMILIAR", "VIOLENCIA_ESCOLAR_BULLYING", "VIOLENCIA_SEXUAL", "VULNERACION_DERECHOS"].includes(
-    caseFile.risk_type
-  );
+  const isViolenceCase = requiereRolEstudiante(caseFile.risk_type, caseFile.risk_type_other);
   const socializationActs = db
     .prepare("SELECT * FROM socialization_acts WHERE case_file_id = ? ORDER BY act_date DESC, created_at DESC")
     .all(caseFile.id) as SocializationActRow[];
@@ -291,7 +291,6 @@ export default async function CasoDetallePage({
   const boundCreateCallLog = createCallLog.bind(null, caseFile.id);
   const boundCreateCareFollowup = createCareFollowup.bind(null, caseFile.id);
   const boundCreateAdvisoryLog = createAdvisoryLog.bind(null, caseFile.id);
-  const boundUpsertRiskMatrixEntry = upsertRiskMatrixEntry.bind(null, caseFile.id);
   const boundEnsureChecklist = ensureChecklist.bind(null, caseFile.id);
   const boundSaveChecklist = saveChecklist.bind(null, caseFile.id);
 
@@ -711,6 +710,8 @@ export default async function CasoDetallePage({
               </div>
             )}
           </section>
+
+          {isViolenceCase && <StudentRoleCard caseFile={caseFile} />}
 
           {/* Bitácora */}
           <section className="card p-5">
@@ -1899,77 +1900,12 @@ export default async function CasoDetallePage({
             </div>
             <p className="text-xs text-slate-400 mb-2">
               Marca este caso para el reporte mensual a distrito/zona. Los datos del/la estudiante, representante,
-              persona agresora y acciones de acompañamiento se toman automáticamente de sus fichas — aquí solo se
-              completa lo que falta.
+              persona agresora y planes se toman de sus fichas. En las columnas con lista del formato RPS-EIS solo se
+              puede elegir una de sus opciones.
             </p>
             <details className="mb-3">
               <summary className="text-xs text-brand-700 hover:underline cursor-pointer">+ Incluir/actualizar en la matriz</summary>
-              <form action={boundUpsertRiskMatrixEntry} className="space-y-2 mt-3">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="label text-xs">Mes de reporte</label>
-                    <input type="month" name="report_month" defaultValue={currentReportMonth()} className="input text-xs !py-1.5" required />
-                  </div>
-                  <div>
-                    <label className="label text-xs">Fecha de conocimiento</label>
-                    <input type="date" name="knowledge_date" defaultValue={caseFile.detection_date?.slice(0, 10)} className="input text-xs !py-1.5" />
-                  </div>
-                </div>
-                <div>
-                  <label className="label text-xs">Tipo de caso</label>
-                  <input
-                    name="case_type"
-                    required
-                    defaultValue={RISK_TYPE_LABELS[caseFile.risk_type as keyof typeof RISK_TYPE_LABELS]}
-                    className="input text-xs !py-1.5"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <input name="registered_by_name" placeholder="Nombres y apellidos de quien registra" defaultValue={session.user.name || ""} className="input text-xs !py-1.5" />
-                  <input name="registered_by_role" placeholder="Cargo (ej. DECE Institucional)" defaultValue="DECE Institucional" className="input text-xs !py-1.5" />
-                </div>
-                <div className="grid grid-cols-3 gap-2">
-                  <input name="student_ethnicity" placeholder="Etnia" className="input text-xs !py-1.5" />
-                  <input name="student_nationality" placeholder="Nacionalidad" className="input text-xs !py-1.5" />
-                  <select name="student_has_disability" defaultValue="" className="select text-xs !py-1.5">
-                    <option value="" disabled>¿Discapacidad?</option>
-                    {YES_NO_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
-                </div>
-                <input name="student_disability_type" placeholder="Tipo de discapacidad (si aplica)" className="input text-xs !py-1.5" />
-                <div className="grid grid-cols-2 gap-2">
-                  <input name="student_gender_diversity" placeholder="Diversidad de género / orientación sexual" className="input text-xs !py-1.5" />
-                  <input name="student_other_conditions" placeholder="Otras condiciones relevantes" className="input text-xs !py-1.5" />
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="label text-xs">N° trámite en distrito</label>
-                    <input name="district_case_number" className="input text-xs !py-1.5" />
-                  </div>
-                  <div>
-                    <label className="label text-xs">Fecha de ingreso en distrito</label>
-                    <input type="date" name="district_intake_date" className="input text-xs !py-1.5" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <input name="protection_measures_institution" placeholder="Institución que emite medidas de protección" className="input text-xs !py-1.5" />
-                  <input name="protection_measures_description" placeholder="Descripción de las medidas (si no hay Plan de Acompañamiento)" className="input text-xs !py-1.5" />
-                </div>
-                <input name="has_accompaniment_plan" placeholder="¿Cuenta con plan de acompañamiento/atención? (se detecta automático si ya existe)" className="input text-xs !py-1.5" />
-                <div className="grid grid-cols-2 gap-2">
-                  <select name="fiscalia_complaint" defaultValue="" className="select text-xs !py-1.5">
-                    <option value="" disabled>¿Denuncia en Fiscalía? (si no hay Plan)</option>
-                    {YES_NO_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
-                  <select name="jcpdna_complaint" defaultValue="" className="select text-xs !py-1.5">
-                    <option value="" disabled>¿Denuncia en JCPDNA? (si no hay Plan)</option>
-                    {YES_NO_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
-                </div>
-                <input name="case_current_status" placeholder="Estado actual del caso" className="input text-xs !py-1.5" />
-                <div className="flex items-center justify-end mb-1"><AIAssistButton targetId={`matrix-obs-${caseFile.id}`} caseId={caseFile.id} fieldLabel="Observaciones en matriz de riesgo" /></div><textarea id={`matrix-obs-${caseFile.id}`} name="observations" rows={2} placeholder="Observaciones y/o nudos críticos" className="textarea text-xs" />
-                <button type="submit" className="btn-secondary text-xs w-full">Guardar entrada de la matriz</button>
-              </form>
+              <RiskMatrixEntryForm caseFile={caseFile} entries={riskMatrixEntries} userName={session.user.name || ""} />
             </details>
             <div className="space-y-2">
               {riskMatrixEntries.map((e) => (
@@ -2171,7 +2107,7 @@ export default async function CasoDetallePage({
                     ? "¿Este caso también necesita otro tipo de checklist? Elige cuál agregar:"
                     : "Aún no se ha creado el checklist de expediente de este caso. Elige la categoría según el tipo de caso (se sugiere una según el tipo de riesgo registrado, pero puedes cambiarla):"}
                 </p>
-                <select name="category" defaultValue={suggestChecklistCategory(caseFile.risk_type)} className="select">
+                <select name="category" defaultValue={suggestChecklistCategory(caseFile.risk_type, caseFile.student_role)} className="select">
                   {availableChecklistCategories.map((k) => (
                     <option key={k} value={k}>{CHECKLIST_CATEGORY_LABELS[k]}</option>
                   ))}

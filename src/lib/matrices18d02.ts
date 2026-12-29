@@ -11,6 +11,7 @@ import path from "path";
 import { db } from "./db";
 import { courseGradeKey } from "./registroAcumulativo";
 import { parseJsonArray } from "./student";
+import { noEsVictima } from "./studentRole";
 import { llenarHoja, renombrarHoja, generarXlsx, type FilaXlsx } from "./xlsxRelleno";
 import type { CaseFileRow, InstitutionRow, StudentRow, UserRow, ViolenceReportRow, RiskMatrixEntryRow, ActivityRow } from "./types";
 
@@ -168,8 +169,18 @@ function cargarCasos(institutionId: string, desde: string, hasta: string, tipos?
        ORDER BY date(COALESCE(c.detection_date, c.created_at)), c.code`
     )
     .all(institutionId, hasta, desde, ...(tipos || [])) as CaseFileRow[];
-  const usuario = db.prepare("SELECT * FROM users WHERE id = ?");
-  return casos.map((caso) => {
+  return casos.map(completarCaso).filter((c) => !!c.est);
+}
+
+/** Un expediente de la institución con todo lo que usan las matrices. */
+export function cargarCaso(caseId: string, institutionId: string): CasoCompleto | null {
+  const caso = db.prepare("SELECT * FROM case_files WHERE id = ? AND institution_id = ?").get(caseId, institutionId) as CaseFileRow | undefined;
+  const c = caso ? completarCaso(caso) : null;
+  return c?.est ? c : null;
+}
+
+function completarCaso(caso: CaseFileRow): CasoCompleto {
+    const usuario = db.prepare("SELECT * FROM users WHERE id = ?");
     const est = db.prepare("SELECT * FROM students WHERE id = ?").get(caso.student_id) as StudentRow;
     return {
       caso,
@@ -184,7 +195,6 @@ function cargarCasos(institutionId: string, desde: string, hasta: string, tipos?
       planAtencion: db.prepare("SELECT plan_date FROM case_care_plans WHERE case_file_id = ? ORDER BY plan_date DESC, created_at DESC LIMIT 1").get(caso.id) as CasoCompleto["planAtencion"],
       atenciones: (db.prepare("SELECT DISTINCT intervention_type t FROM case_care_followups WHERE case_file_id = ?").all(caso.id) as { t: string }[]).map((r) => s(r.t).toUpperCase()),
     };
-  }).filter((c) => !!c.est);
 }
 
 const cargo = (u?: UserRow) => (!u ? "" : u.role === "AUTORIDAD" ? "Rector/a" : u.role === "DECE" || u.role === "ADMIN" ? "DECE Institucional" : "");
@@ -208,7 +218,11 @@ export function filaCasoRps(c: Omit<CasoCompleto, "atenciones"> & { atenciones: 
   // El formato pide los datos de la persona infractora solo en violencia física, psicológica y acoso escolar.
   const conInfractor = ["Violencia física", "Violencia psicológica", "Acoso escolar"].includes(tipo) && !!vr;
   const registra = c.abre;
-  return {
+  // Estudiante = presunta persona agresora: sus datos van en las columnas de la persona infractora
+  // y las de la víctima quedan vacías para completarlas.
+  const agresora = caso.student_role === "PRESUNTA_AGRESORA";
+  const edadAgresora = agresora ? edadEn(est.birth_date, s(vr?.incident_date) || s(caso.detection_date) || s(caso.created_at)) : null;
+  const fila: FilaXlsx = {
     F: s(ie.amie_code),
     N: { fecha: s(entrada?.knowledge_date) || s(caso.detection_date) || s(caso.created_at).slice(0, 10) },
     O: s(entrada?.registered_by_name) || s(registra?.name),
@@ -238,6 +252,16 @@ export function filaCasoRps(c: Omit<CasoCompleto, "atenciones"> & { atenciones: 
     AZ: legal.jdrc ? "Si" : "",
     BA: legal.medidas || s(entrada?.protection_measures_description) ? "Si" : "",
     BB: s(entrada?.observations),
+  };
+  if (!agresora) return fila;
+  return {
+    ...fila,
+    U: "", V: null, X: "", Y: "", AA: "", AB: "", AC: "", AE: "", AF: "",
+    AM: s(est.document_id),
+    AN: s(est.full_name),
+    AO: edadAgresora ? edadAgresora.anios : null,
+    AP: sexoCatalogo(est.gender),
+    AQ: enCatalogo(vr?.perpetrator_relationship, CAT_RELACION),
   };
 }
 
@@ -290,7 +314,7 @@ export function filaTipologia(c: CasoCompleto, ie: InstitutionRow, rector: { nom
   const legal = instanciasLegales(c.restitucion?.legal_instances);
   const prof = c.asignado || c.abre;
   const edad = vr?.incident_date ? edadEn(est.birth_date, vr.incident_date) : null;
-  return {
+  const fila: FilaXlsx = {
     A: s(ie.zona),
     E: s(ie.district_code) || s(ie.district),
     F: s(ie.amie_code),
@@ -324,12 +348,18 @@ export function filaTipologia(c: CasoCompleto, ie: InstitutionRow, rector: { nom
     BJ: rector.cargo,
     BK: s(entrada?.observations),
   };
+  if (!noEsVictima(caso.student_role)) return fila;
+  const sinVictima: FilaXlsx = { ...fila, AW: null, AX: "", AY: "", AZ: null, BA: "", BB: "", BC: "" };
+  if (caso.student_role !== "PRESUNTA_AGRESORA") return sinVictima;
+  return { ...sinVictima, M: s(est.full_name), N: s(est.document_id), O: edad ? edad.anios : null, P: sexoCatalogo(est.gender) };
 }
 
 /* ───────────── matriz VS y embarazos (menores de 14 años, por mes) ───────────── */
 
 export function filaVsEmbarazo(c: Pick<CasoCompleto, "caso" | "est" | "abre" | "asignado" | "restitucion" | "vr">, ie: InstitutionRow, finMes: string, derivaciones: { institution: string | null; referral_date: string | null }[]): FilaXlsx | null {
   const { caso, est } = c;
+  // Matriz de víctimas menores de 14 años: no incluye a presuntas personas agresoras ni testigos.
+  if (noEsVictima(caso.student_role)) return null;
   const edad = edadEn(est.birth_date, finMes);
   if (!edad || edad.anios >= 14 || sexoCatalogo(est.gender) !== "Femenino") return null;
   const der = (re: RegExp) => derivaciones.find((d) => re.test(norm(d.institution)));

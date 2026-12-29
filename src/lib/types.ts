@@ -265,6 +265,8 @@ export interface CaseFileRow {
   action_axis: ActionAxis;
   risk_type: RiskType;
   risk_type_other: string | null;
+  /** Rol presunto del estudiante en casos de violencia (ver studentRole.ts). NULL = por determinar. */
+  student_role?: string | null;
   detection_date: string;
   detection_source: string | null;
   description: string;
@@ -1221,6 +1223,8 @@ export interface RiskMatrixEntryRow {
   jcpdna_date: string | null;
   case_current_status: string | null;
   observations: string | null;
+  /** JSON con las opciones de lista del formato RPS-EIS sin columna propia. */
+  rps_data?: string | null;
   created_at: string;
   updated_at: string;
 }

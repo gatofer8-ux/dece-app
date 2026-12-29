@@ -1,3 +1,4 @@
+import { parseStudentRole, STUDENT_ROLE_LABELS } from "@/lib/studentRole";
 import { notFound } from "next/navigation";
 import { studentGradeLabel } from "@/lib/studentCourse";
 import { db } from "@/lib/db";
@@ -64,6 +65,9 @@ export default async function ImprimirCasoPage({ params }: { params: { id: strin
           <h2 className="font-bold uppercase text-xs tracking-wide bg-[#2F5496] text-white px-2.5 py-1 mb-3 rounded-xs">Datos del caso</h2>
           <div className="grid grid-cols-2 gap-x-8 gap-y-2">
             <div><strong>Tipo de riesgo:</strong> {RISK_TYPE_LABELS[caseFile.risk_type]}{caseFile.risk_type_other ? ` (${caseFile.risk_type_other})` : ""}</div>
+            {parseStudentRole(caseFile.student_role) && (
+              <div><strong>Rol del estudiante (presunto):</strong> {STUDENT_ROLE_LABELS[parseStudentRole(caseFile.student_role)!]}</div>
+            )}
             <div><strong>Prioridad:</strong> {CASE_PRIORITY_LABELS[caseFile.priority]}</div>
             <div><strong>Eje de acción:</strong> {ACTION_AXIS_LABELS[caseFile.action_axis]}</div>
             <div><strong>Detección:</strong> {formatDate(caseFile.detection_date)} ({caseFile.detection_source})</div>
