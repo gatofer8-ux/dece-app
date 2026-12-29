@@ -302,3 +302,50 @@ export function generarMatrizRpsEis(institutionId: string, mes: string): { buffe
   });
   return { buffer: construirExcelRpsEis(filas), filas: filas.length };
 }
+
+/* ───────────── la otra persona del hecho, cuando también es estudiante de la institución ───────────── */
+
+export interface EstudianteRps {
+  id: string;
+  nombre: string;
+  curso: string;
+  /** Valores para el formulario: { clave del campo: valor }. */
+  valores: Record<string, string>;
+}
+
+/**
+ * Estudiantes de la institución que coinciden con el nombre o la cédula, con sus datos para el bloque de la
+ * otra persona: el de la persona infractora o, si el estudiante del caso es la infractora, el de la víctima.
+ */
+export function buscarEstudiantesRps(c: CasoCompleto, ie: InstitutionRow, texto: string): EstudianteRps[] {
+  const partes = plano(texto).split(/\s+/).filter(Boolean);
+  if (partes.join("").length < 3) return [];
+  const lista = db.prepare("SELECT * FROM students WHERE institution_id = ? AND active = 1 AND id <> ? ORDER BY full_name").all(c.caso.institution_id, c.est.id) as CasoCompleto["est"][];
+  return lista
+    .filter((e) => {
+      const t = plano(`${e.full_name} ${e.document_id || ""}`);
+      return partes.every((p) => t.includes(p));
+    })
+    .slice(0, 8)
+    .map((e) => ({ id: e.id, nombre: e.full_name, curso: [e.course, e.parallel].filter(Boolean).join(" "), valores: valoresDeOtraPersona(c, ie, e) }));
+}
+
+function valoresDeOtraPersona(c: CasoCompleto, ie: InstitutionRow, est: CasoCompleto["est"]): Record<string, string> {
+  const rol = esAgresora(c) ? "PRESUNTA_VICTIMA" : "PRESUNTA_AGRESORA";
+  const [datos, acompanamiento]: SeccionRps[] = esAgresora(c) ? ["victima", "acompanamiento"] : ["infractora", "acompanamiento_infractora"];
+  // La fila que tendría el hecho visto desde esta persona, solo con su ficha.
+  const suya = filaRpsEis({ caso: { ...c.caso, student_role: rol }, est, vr: c.vr, atenciones: [] }, ie);
+  const valores: Record<string, string> = {};
+  for (const campo of CAMPOS_RPS) if (campo.seccion === datos) valores[campo.clave] = textoCelda(suya[campo.columna]);
+  const mismaAula = !!est.course && est.course === c.est.course && !!est.parallel && est.parallel === c.est.parallel;
+  valores.infractor_relacion = mismaAula ? "Compañero/a de aula" : "Estudiantes del establecimiento";
+
+  // Plan y atención: solo si tiene un único expediente abierto con ese rol; con varios no se sabe cuál corresponde.
+  const casos = db.prepare("SELECT id FROM case_files WHERE institution_id = ? AND student_id = ? AND student_role = ? AND closed_at IS NULL").all(c.caso.institution_id, est.id, rol) as { id: string }[];
+  const propio = casos.length === 1 ? cargarCaso(casos[0].id, c.caso.institution_id) : null;
+  if (propio) {
+    const f = filaRpsEis(propio, ie, true);
+    for (const campo of CAMPOS_RPS) if (campo.seccion === acompanamiento && textoCelda(f[campo.columna])) valores[campo.clave] = textoCelda(f[campo.columna]);
+  }
+  return valores;
+}

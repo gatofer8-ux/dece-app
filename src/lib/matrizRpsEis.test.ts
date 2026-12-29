@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import fs from "fs";
 import path from "path";
 import PizZip from "pizzip";
-import { CAMPOS_RPS, construirExcelRpsEis, datosDelFormulario, filaRpsEis, generarMatrizRpsEis, lugarDesdeTexto, relacionDesdeTexto } from "./matrizRpsEis";
+import { CAMPOS_RPS, buscarEstudiantesRps, construirExcelRpsEis, datosDelFormulario, filaRpsEis, generarMatrizRpsEis, lugarDesdeTexto, relacionDesdeTexto } from "./matrizRpsEis";
 import { nivelEducativo } from "./nivelEducativoRps";
 import { CAT_GRADO, type CasoCompleto } from "./matrices18d02";
 import { columnaANumero } from "./xlsxRelleno";
@@ -128,5 +128,35 @@ describe("Matriz RPS-EIS", () => {
     expect(r.filas).toBe(1);
     expect(/<c r="S5"[^>]*>.*?<\/c>/.exec(hoja(r.buffer))![0]).toContain("Maternidad");
     expect(generarMatrizRpsEis("i-rps", "2026-11").filas).toBe(0);
+  });
+
+  it("busca a la otra persona entre los estudiantes de la institución y trae su ficha", () => {
+    db.prepare("INSERT INTO institutions (id, name) VALUES ('i-rps2', 'Otra')").run();
+    const e = db.prepare("INSERT INTO students (id, institution_id, full_name, document_id, birth_date, gender, course, parallel, ethnicity) VALUES (?, ?, ?, '0000000001', '2013-01-01', 'Masculino', ?, 'A', 'MESTIZO')");
+    e.run("s-otro", "i-rps", "Álvarez Ficticio José", "8VO EGB");
+    e.run("s-ajeno", "i-rps2", "Álvarez Ajeno José", "8VO EGB");
+    const base = caso({ id: "c-a", institution_id: "i-rps" });
+    const c = { ...base, est: { ...base.est, id: "s-rps", parallel: "A" } } as CasoCompleto;
+
+    expect(buscarEstudiantesRps(c, ie, "al")).toEqual([]);
+    const r = buscarEstudiantesRps(c, ie, "jose alvarez");
+    expect(r.map((x) => x.id)).toEqual(["s-otro"]);
+    expect(r[0].valores).toEqual({ infractor_documento: "0000000001", infractor_nombre: "Álvarez Ficticio José", infractor_edad: "13", infractor_genero: "Masculino", infractor_relacion: "Compañero/a de aula" });
+    // No se ofrece al propio estudiante del caso.
+    expect(buscarEstudiantesRps(c, ie, "Estudiante Ficticia")).toEqual([]);
+
+    const agresora = { ...c, caso: { ...c.caso, student_role: "PRESUNTA_AGRESORA" }, est: { ...c.est, parallel: "B" } } as CasoCompleto;
+    expect(buscarEstudiantesRps(agresora, ie, "0000000001")[0].valores).toMatchObject({ victima_nombre: "Álvarez Ficticio José", victima_nacimiento: "2013-01-01", grado: "8vo año Básica", student_ethnicity: "Mestizo/a", infractor_relacion: "Estudiantes del establecimiento" });
+  });
+
+  it("trae el plan de la otra persona solo si tiene un único expediente abierto con ese rol", () => {
+    const base = caso({ id: "c-a", institution_id: "i-rps" });
+    const c = { ...base, est: { ...base.est, id: "s-rps" } } as CasoCompleto;
+    const nuevo = db.prepare("INSERT INTO case_files (id, institution_id, code, student_id, opened_by_id, risk_type, description, student_role) VALUES (?, 'i-rps', ?, 's-otro', 'u-rps', 'VIOLENCIA_ESCOLAR_BULLYING', 'd', 'PRESUNTA_AGRESORA')");
+    nuevo.run("c-o1", "O1");
+    db.prepare("INSERT INTO case_risk_matrix_entries (id, case_file_id, institution_id, report_month, case_type, rps_data) VALUES ('e-o', 'c-o1', 'i-rps', '2026-10', 'Acoso escolar', ?)").run(JSON.stringify({ modo: "infractora", infractor_atencion: "Familiar" }));
+    expect(buscarEstudiantesRps(c, ie, "alvarez")[0].valores.infractor_atencion).toBe("Familiar");
+    nuevo.run("c-o2", "O2");
+    expect(buscarEstudiantesRps(c, ie, "alvarez")[0].valores.infractor_atencion).toBeUndefined();
   });
 });

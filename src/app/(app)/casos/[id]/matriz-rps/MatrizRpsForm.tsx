@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import AIAssistButton from "@/components/AIAssistButton";
 import { nivelEducativo } from "@/lib/nivelEducativoRps";
+import BuscarEstudiante from "./BuscarEstudiante";
 
 export interface CeldaRps {
   clave: string;
@@ -81,6 +82,8 @@ export default function MatrizRpsForm(props: {
   const router = useRouter();
   const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries(celdas.map((c) => [c.clave, c.valor])));
   const [tocado, setTocado] = useState(false);
+  /** Valores traídos de la ficha del otro estudiante, para marcarlos como precargados. */
+  const [deOtraFicha, setDeOtraFicha] = useState<Record<string, string>>({});
   const cambiar = (clave: string, valor: string) => {
     setTocado(true);
     setV((p) => ({ ...p, [clave]: valor }));
@@ -129,7 +132,7 @@ export default function MatrizRpsForm(props: {
         ) : (
           <input {...comun} type={c.tipo === "fecha" ? "date" : c.tipo === "numero" ? "number" : "text"} min={c.tipo === "numero" ? 0 : undefined} max={c.tipo === "numero" ? 120 : undefined} onChange={(e) => cambiar(c.clave, e.target.value)} />
         )}
-        {c.precargado && valor === c.valor && <span className="pr-1.5 text-[#15803d] text-xs" title="Precargado del expediente" aria-label="Precargado del expediente">✓</span>}
+        {((c.precargado && valor === c.valor) || (!!valor && deOtraFicha[c.clave] === valor)) && <span className="pr-1.5 text-[#15803d] text-xs" title="Precargado de lo registrado en SADEX" aria-label="Precargado de lo registrado en SADEX">✓</span>}
       </Celda>
     );
   };
@@ -161,6 +164,17 @@ export default function MatrizRpsForm(props: {
     return (
       <section key={b.seccion} className="mb-4 rounded-sm overflow-hidden bg-[#ffffff] border border-[#94a3b8]">
         <h2 style={{ backgroundColor: b.color, color: b.texto }} className="px-3 py-1.5 text-center text-xs font-bold">{b.titulo}</h2>
+        {b.seccion === (agresora ? "victima" : "infractora") && suyas.some((c) => !noAplica(c)) && (
+          <BuscarEstudiante
+            caseId={props.caseId}
+            persona={agresora ? "La presunta víctima" : "La presunta persona infractora"}
+            onElegir={(e) => {
+              setTocado(true);
+              setDeOtraFicha(e.valores);
+              setV((p) => ({ ...p, ...e.valores }));
+            }}
+          />
+        )}
         {b.seccion === "observaciones" ? (
           <div className="bg-[#ffffff]">
             <div style={{ backgroundColor: b.claro }} className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 border-y border-[#94a3b8]">
@@ -210,7 +224,7 @@ export default function MatrizRpsForm(props: {
 
       {agresora && !sexual && (
         <p role="note" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          Este estudiante está registrado como presunta persona agresora: sus datos van en el bloque verde. Completa los de la presunta víctima si los tienes.
+          Este estudiante está registrado como presunta persona agresora: sus datos van en el bloque verde. Completa los de la presunta víctima: si estudia en la institución, búscala en su bloque.
         </p>
       )}
       {sexual ? (
