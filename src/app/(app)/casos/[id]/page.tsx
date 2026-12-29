@@ -101,7 +101,6 @@ import { careFollowupTypeLabel } from "@/lib/carePlan";
 import { usaFormatos18d02 } from "@/lib/formatos18d02";
 import { destinationGroup } from "@/lib/referral";
 import { monthLabel } from "@/lib/riskMatrix";
-import RiskMatrixEntryForm from "./RiskMatrixEntryForm";
 
 const STATUS_COLOR: Record<string, string> = {
   ABIERTO: "amber",
@@ -1899,19 +1898,16 @@ export default async function CasoDetallePage({
               </Link>
             </div>
             <p className="text-xs text-slate-400 mb-2">
-              Marca este caso para el reporte mensual a distrito/zona. Los datos del/la estudiante, representante,
-              persona agresora y planes se toman de sus fichas. En las columnas con lista del formato RPS-EIS solo se
-              puede elegir una de sus opciones.
+              Llena la fila de este caso en una pantalla igual a la del Excel del distrito, con los datos del expediente ya precargados.
             </p>
-            <details className="mb-3">
-              <summary className="text-xs text-brand-700 hover:underline cursor-pointer">+ Incluir/actualizar en la matriz</summary>
-              <RiskMatrixEntryForm caseFile={caseFile} entries={riskMatrixEntries} userName={session.user.name || ""} />
-            </details>
+            <Link href={`/casos/${caseFile.id}/matriz-rps`} className="btn-secondary text-xs mb-3 inline-flex">
+              Llenar la matriz de este caso
+            </Link>
             <div className="space-y-2">
               {riskMatrixEntries.map((e) => (
                 <div key={e.id} className="text-xs border-b border-slate-100 pb-2 flex justify-between items-start">
                   <div>
-                    <span className="font-medium">{monthLabel(e.report_month)}</span>
+                    <Link href={`/casos/${caseFile.id}/matriz-rps?mes=${e.report_month}`} className="font-medium text-brand-700 hover:underline">{monthLabel(e.report_month)}</Link>
                     <span className="text-slate-400"> — {e.case_type}</span>
                   </div>
                   <div className="flex items-center gap-2">

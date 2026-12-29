@@ -14,7 +14,9 @@ import { parseOfficialObservationData } from "@/lib/observationSheet";
 import { CONFLICT_TYPES_CATALOG } from "@/lib/corresponsibilityCatalog";
 import type { ChecklistCategory, ObservationContext, ObservationSubnivel, ObservationRiskLevel, CorresponsibilityConflictType } from "@/lib/types";
 import { z } from "zod";
-import { camposRpsDelFormulario, fueraDeRpsEis } from "@/lib/matrizRpsEis";
+import type { InstitutionRow } from "@/lib/types";
+import { datosDelFormulario, fueraDeRpsEis } from "@/lib/matrizRpsEis";
+import { cargarCaso } from "@/lib/matrices18d02";
 import { rolParaGuardar, STUDENT_ROLE_LABELS } from "@/lib/studentRole";
 import { str, int, getAllStr, getAllRawStr } from "@/lib/formData";
 import { currentSchoolYearText, currentSchoolYearSpaced } from "@/lib/schoolYearText";
@@ -1716,21 +1718,24 @@ export async function upsertRiskMatrixEntry(caseId: string, formData: FormData) 
   requireOwnedCase(caseId, institutionId);
 
   const reportMonth = str(formData, "report_month");
-  const caso = db.prepare("SELECT risk_type FROM case_files WHERE id = ?").get(caseId) as { risk_type: string };
+  const caso = cargarCaso(caseId, institutionId);
+  if (!caso) throw new Error("No se encontró el estudiante de este caso.");
+  const ie = db.prepare("SELECT * FROM institutions WHERE id = ?").get(institutionId) as InstitutionRow;
   // Violencia sexual no está en las listas del formato RPS-EIS: solo se guardan los datos de otras matrices.
-  const { tabla, rps } = fueraDeRpsEis(caso.risk_type)
+  const { tabla, rps } = fueraDeRpsEis(caso.caso.risk_type)
     ? { tabla: { case_type: "Violencia sexual" } as Record<string, string | null>, rps: {} }
-    : camposRpsDelFormulario((clave) => (formData.has(clave) ? str(formData, clave) || "" : null));
+    : datosDelFormulario(caso, ie, (clave) => (formData.has(clave) ? str(formData, clave) || "" : null));
   if (!tabla.case_type || !reportMonth || !/^\d{4}-\d{2}$/.test(reportMonth)) {
     throw new Error("El tipo de caso y el mes de reporte son obligatorios.");
   }
 
   // Solo se escriben los campos que vienen en el formulario: lo guardado antes en otros no se pierde.
   const valores: Record<string, string | null> = { ...tabla, rps_data: JSON.stringify(rps) };
-  for (const clave of ["knowledge_date", "registered_by_name", "district_case_number", "district_intake_date", "observations"]) {
+  for (const clave of ["district_case_number", "district_intake_date"]) {
     if (formData.has(clave)) valores[clave] = str(formData, clave);
   }
   valores.registered_by_name ||= session.user.name || null;
+  valores.knowledge_date ||= caso.caso.detection_date || null;
   const columnas = Object.keys(valores);
 
   // Una entrada por caso y mes: volver a guardar la actualiza en vez de duplicar la fila.
@@ -1751,6 +1756,7 @@ export async function upsertRiskMatrixEntry(caseId: string, formData: FormData) 
   logAudit({ userId: session.user.id, action: existente ? "EDITAR" : "CREAR", entityType: "RiskMatrixEntry", entityId: id, details: caseId, institutionId });
 
   revalidatePath(`/casos/${caseId}`);
+  redirect(`/casos/${caseId}/matriz-rps?mes=${reportMonth}&guardado=1`);
 }
 
 /**

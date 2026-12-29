@@ -9,8 +9,10 @@ import path from "path";
 import { db } from "./db";
 import {
   CAT_ENTORNO, CAT_GRADO, CAT_RELACION, CAT_TIPO_CASO,
-  cargarCaso, enCatalogo, filaCasoRps, type CasoCompleto,
+  cargarCaso, edadEn, enCatalogo, filaCasoRps, type CasoCompleto,
 } from "./matrices18d02";
+import { parseJsonArray } from "./riskMatrix";
+import { nivelEducativo } from "./nivelEducativoRps";
 import { columnaANumero, generarXlsx, llenarHoja, rutaHoja, type FilaXlsx } from "./xlsxRelleno";
 import type { InstitutionRow, RiskMatrixEntryRow } from "./types";
 
@@ -20,59 +22,70 @@ const PLAN = ["Plan de acompañamiento y restitución de derechos", "Plan de ate
 const PEDAGOGICO = ["Adaptaciones curriculares", "Ajustes razonables", "Flexibilidad educativa", "No aplica", "Otro"] as const;
 const ATENCION = ["Individual", "Individual y familiar", "Individual y comunitario", "Familiar", "Familiar y comunitario", "Comunitario"] as const;
 
-export type SeccionRps = "registro" | "victima" | "acompanamiento" | "infractora" | "denuncia";
-export const SECCIONES_RPS: Record<SeccionRps, string> = {
-  registro: "Registro y riesgo psicosocial",
-  victima: "Presunta víctima (persona en riesgo psicosocial)",
-  acompanamiento: "Acompañamiento y restitución de la presunta víctima",
-  infractora: "Presunta persona infractora (violencia física, psicológica y acoso escolar)",
-  denuncia: "Denuncia",
-};
+export type SeccionRps = "registro" | "riesgo" | "victima" | "acompanamiento" | "infractora" | "acompanamiento_infractora" | "denuncia" | "observaciones";
 
 export interface CampoRps {
-  /** Nombre en el formulario; si coincide con una columna de la tabla, se guarda en ella. */
+  /** Nombre en el formulario; si coincide con una columna de la tabla, se guarda también en ella. */
   clave: string;
   columna: string;
+  /** Encabezado tal como está en el formato. */
   etiqueta: string;
   seccion: SeccionRps;
+  tipo: "lista" | "texto" | "fecha" | "numero";
   opciones: readonly string[];
 }
 
-/** Columnas del formato con lista desplegable. «Multidiscapacidad » termina en espacio duro, como en el formato. */
+const lista = (columna: string, clave: string, seccion: SeccionRps, etiqueta: string, opciones: readonly string[]): CampoRps => ({ clave, columna, etiqueta, seccion, tipo: "lista", opciones });
+const libre = (columna: string, clave: string, seccion: SeccionRps, etiqueta: string, tipo: "texto" | "fecha" | "numero" = "texto"): CampoRps => ({ clave, columna, etiqueta, seccion, tipo, opciones: [] });
+
+const PLAN_TITULO = "¿CUENTA CON PLAN DE ACOMPAÑAMIENTO Y RESTITUCIÓN DE DERECHOS O PLAN DE ATENCIÓN Y SEGUIMIENTO PSICOSOCIAL?";
+
+/** Columnas que se llenan, en el orden del formato. «Multidiscapacidad » termina en espacio duro, como en el formato. */
 export const CAMPOS_RPS: CampoRps[] = [
-  { clave: "registered_by_role", columna: "R", etiqueta: "Cargo de quien registra", seccion: "registro", opciones: ["DECE Institucional", "Rector/a", "DECE Distrital", "Analista zonal"] },
-  { clave: "case_type", columna: "S", etiqueta: "Tipo de riesgo", seccion: "registro", opciones: CAT_TIPO_CASO },
-  { clave: "espacio_interaccion", columna: "T", etiqueta: "Espacios de interacción", seccion: "registro", opciones: ["Físico (presencial)", "Digital (en línea o virtual)", "Ambos"] },
-  { clave: "lugar_riesgo", columna: "U", etiqueta: "Dónde ocurrió el presunto riesgo", seccion: "registro", opciones: CAT_ENTORNO },
-  { clave: "grado", columna: "Z", etiqueta: "Grado o curso", seccion: "victima", opciones: CAT_GRADO },
-  { clave: "sexo", columna: "AB", etiqueta: "Sexo", seccion: "victima", opciones: SEXO },
-  { clave: "student_ethnicity", columna: "AC", etiqueta: "Etnia", seccion: "victima", opciones: ["Indígena", "Afroecuatoriano/a", "Montubio/a", "Mestizo/a", "Blanco/a"] },
-  { clave: "student_nationality", columna: "AD", etiqueta: "Nacionalidad", seccion: "victima", opciones: ["Ecuatoriana", "Venezolana", "Colombiana", "Peruana", "China", "Otra"] },
-  { clave: "nacionalidad_indigena", columna: "AE", etiqueta: "Nacionalidad indígena", seccion: "victima", opciones: ["Achuar", "Ai Kofan", "Awá-Kwaiker", "Chachi", "Épera", "Indígena", "Kichwa", "Saraguro", "Secoya", "Shiwiar", "Shuar", "Siona", "Tsáchila", "Waorani", "Zapara", "Otra"] },
-  { clave: "student_has_disability", columna: "AF", etiqueta: "Tiene discapacidad", seccion: "victima", opciones: SI_NO },
-  { clave: "student_disability_type", columna: "AG", etiqueta: "Tipo de discapacidad", seccion: "victima", opciones: ["Discapacidad Física", "Discapacidad Intelectual", "Discapacidad Psicosocial", "Discapacidad Sensorial (visual y auditiva)", "Multidiscapacidad\u00a0", "Sordoceguera"] },
-  { clave: "has_accompaniment_plan", columna: "AH", etiqueta: "¿Cuenta con plan?", seccion: "acompanamiento", opciones: PLAN },
-  { clave: "pedagogico", columna: "AJ", etiqueta: "Pedagógico", seccion: "acompanamiento", opciones: PEDAGOGICO },
-  { clave: "derivacion_psicologica", columna: "AK", etiqueta: "Derivación psicológica", seccion: "acompanamiento", opciones: SI_NO },
-  { clave: "derivacion_medica", columna: "AL", etiqueta: "Derivación médica", seccion: "acompanamiento", opciones: SI_NO },
-  { clave: "atencion_psicosocial", columna: "AM", etiqueta: "Atención psicosocial", seccion: "acompanamiento", opciones: ATENCION },
-  { clave: "infractor_genero", columna: "AQ", etiqueta: "Género", seccion: "infractora", opciones: SEXO },
-  { clave: "infractor_relacion", columna: "AR", etiqueta: "Relación con la víctima", seccion: "infractora", opciones: CAT_RELACION },
-  { clave: "infractor_plan", columna: "AS", etiqueta: "¿Cuenta con plan?", seccion: "infractora", opciones: PLAN },
-  { clave: "infractor_pedagogico", columna: "AU", etiqueta: "Pedagógico", seccion: "infractora", opciones: PEDAGOGICO },
-  { clave: "infractor_derivacion_psicologica", columna: "AV", etiqueta: "Derivación psicológica", seccion: "infractora", opciones: SI_NO },
-  { clave: "infractor_derivacion_medica", columna: "AW", etiqueta: "Derivación médica", seccion: "infractora", opciones: SI_NO },
-  { clave: "infractor_atencion", columna: "AX", etiqueta: "Atención psicosocial", seccion: "infractora", opciones: ATENCION },
-  { clave: "fiscalia_complaint", columna: "AY", etiqueta: "Fiscalía o unidad judicial", seccion: "denuncia", opciones: SI_NO },
-  { clave: "jcpdna_complaint", columna: "AZ", etiqueta: "JCPD / JMPD", seccion: "denuncia", opciones: SI_NO },
-  { clave: "proceso_jdrc", columna: "BA", etiqueta: "Proceso en la JDRC", seccion: "denuncia", opciones: SI_NO },
-  { clave: "medida_proteccion", columna: "BB", etiqueta: "Medida de protección", seccion: "denuncia", opciones: SI_NO },
+  libre("O", "knowledge_date", "registro", "FECHA DE REGISTRO (dd/mm/aaaa)", "fecha"),
+  libre("P", "registered_by_name", "registro", "APELLIDOS Y NOMBRES DE QUIEN REGISTRA"),
+  libre("Q", "registra_cedula", "registro", "CÉDULA DE IDENTIDAD"),
+  lista("R", "registered_by_role", "registro", "CARGO DE QUIEN REGISTRA", ["DECE Institucional", "Rector/a", "DECE Distrital", "Analista zonal"]),
+  lista("S", "case_type", "riesgo", "TIPO DE RIESGO", CAT_TIPO_CASO),
+  lista("T", "espacio_interaccion", "riesgo", "ESPACIOS DE INTERACCIÓN", ["Físico (presencial)", "Digital (en línea o virtual)", "Ambos"]),
+  lista("U", "lugar_riesgo", "riesgo", "DÓNDE OCURRIO EL PRESUNTO RIESGO PSICOSOCIAL", CAT_ENTORNO),
+  libre("V", "victima_documento", "victima", "NÚMERO DE DOCUMENTO DE IDENTIDAD"),
+  libre("W", "victima_nacimiento", "victima", "FECHA DE NACIMIENTO", "fecha"),
+  libre("Y", "victima_nombre", "victima", "APELLIDOS Y NOMBRES"),
+  lista("Z", "grado", "victima", "GRADO O CURSO", CAT_GRADO),
+  lista("AB", "sexo", "victima", "SEXO", SEXO),
+  lista("AC", "student_ethnicity", "victima", "ETNIA", ["Indígena", "Afroecuatoriano/a", "Montubio/a", "Mestizo/a", "Blanco/a"]),
+  lista("AD", "student_nationality", "victima", "NACIONALIDAD", ["Ecuatoriana", "Venezolana", "Colombiana", "Peruana", "China", "Otra"]),
+  lista("AE", "nacionalidad_indigena", "victima", "NACIONALIDAD INDÍGENA", ["Achuar", "Ai Kofan", "Awá-Kwaiker", "Chachi", "Épera", "Indígena", "Kichwa", "Saraguro", "Secoya", "Shiwiar", "Shuar", "Siona", "Tsáchila", "Waorani", "Zapara", "Otra"]),
+  lista("AF", "student_has_disability", "victima", "TIENE DISCAPACIDAD (SI/NO)", SI_NO),
+  lista("AG", "student_disability_type", "victima", "TIPO DE DISCAPACIDAD", ["Discapacidad Física", "Discapacidad Intelectual", "Discapacidad Psicosocial", "Discapacidad Sensorial (visual y auditiva)", "Multidiscapacidad\u00a0", "Sordoceguera"]),
+  lista("AH", "has_accompaniment_plan", "acompanamiento", PLAN_TITULO, PLAN),
+  lista("AJ", "pedagogico", "acompanamiento", "PEDAGÓGICO", PEDAGOGICO),
+  lista("AK", "derivacion_psicologica", "acompanamiento", "DERIVACIÓN PSICOLÓGICA", SI_NO),
+  lista("AL", "derivacion_medica", "acompanamiento", "DERIVACIÓN MÉDICA", SI_NO),
+  lista("AM", "atencion_psicosocial", "acompanamiento", "ATENCIÓN PSICOSOCIAL", ATENCION),
+  libre("AN", "infractor_documento", "infractora", "NÚMERO DE DOCUMENTO DE IDENTIDAD"),
+  libre("AO", "infractor_nombre", "infractora", "APELLIDOS Y NOMBRES"),
+  libre("AP", "infractor_edad", "infractora", "EDAD", "numero"),
+  lista("AQ", "infractor_genero", "infractora", "GÉNERO", SEXO),
+  lista("AR", "infractor_relacion", "infractora", "RELACIÓN ENTRE LA VÍCTIMA CON LA PRESUNTA PERSONA AGRESORA", CAT_RELACION),
+  lista("AS", "infractor_plan", "acompanamiento_infractora", PLAN_TITULO, PLAN),
+  lista("AU", "infractor_pedagogico", "acompanamiento_infractora", "PEDAGÓGICO", PEDAGOGICO),
+  lista("AV", "infractor_derivacion_psicologica", "acompanamiento_infractora", "DERIVACIÓN PSICOLÓGICA", SI_NO),
+  lista("AW", "infractor_derivacion_medica", "acompanamiento_infractora", "DERIVACIÓN MÉDICA", SI_NO),
+  lista("AX", "infractor_atencion", "acompanamiento_infractora", "ATENCIÓN PSICOSOCIAL", ATENCION),
+  lista("AY", "fiscalia_complaint", "denuncia", "EXISTE DENUNCIA EN FISCALÍA O UNIDAD JUDICIAL", SI_NO),
+  lista("AZ", "jcpdna_complaint", "denuncia", "EXISTE DENUNCIA EN JCPD/JMPD", SI_NO),
+  lista("BA", "proceso_jdrc", "denuncia", "EXISTE PROCESO EN LA JDRC", SI_NO),
+  lista("BB", "medida_proteccion", "denuncia", "EXISTE MEDIDAD DE PROTECCIÓN", SI_NO),
+  libre("BC", "observations", "observaciones", "OBSERVACIONES Y/O NUDOS CRÍTICOS (LLENAR SOLO SI APLICA)"),
 ];
 
 /** Claves que ya tienen columna propia en case_risk_matrix_entries; el resto va en rps_data. */
 const EN_TABLA = new Set([
   "registered_by_role", "case_type", "student_ethnicity", "student_nationality", "student_has_disability",
   "student_disability_type", "has_accompaniment_plan", "fiscalia_complaint", "jcpdna_complaint",
+  "knowledge_date", "registered_by_name", "observations",
 ]);
 
 export function leerDatosRps(json: string | null | undefined): Record<string, string> {
@@ -84,26 +97,117 @@ export function leerDatosRps(json: string | null | undefined): Record<string, st
   }
 }
 
-/** Opción guardada de un campo, solo si sigue siendo idéntica a una de la lista. */
-export function valorGuardado(campo: CampoRps, entrada?: RiskMatrixEntryRow): string {
-  if (!entrada) return "";
-  const v = EN_TABLA.has(campo.clave) ? (entrada as unknown as Record<string, unknown>)[campo.clave] : leerDatosRps(entrada.rps_data)[campo.clave];
-  return enCatalogo(v, campo.opciones);
+/** Texto de una celda para comparar o mostrar en el formulario (fecha en AAAA-MM-DD). */
+export function textoCelda(v: FilaXlsx[string] | undefined): string {
+  if (v === null || v === undefined) return "";
+  return typeof v === "object" ? String(v.fecha).slice(0, 10) : String(v);
 }
 
-/** Lee del formulario los campos de lista: rechaza cualquier valor que no sea una opción del formato. */
-export function camposRpsDelFormulario(leer: (clave: string) => string | null): { tabla: Record<string, string | null>; rps: Record<string, string> } {
+const esAgresora = (c: CasoCompleto) => c.caso.student_role === "PRESUNTA_AGRESORA";
+
+/** Datos del propio estudiante: se corrigen en su ficha, no en la matriz. */
+export const CLAVES_DE_FICHA = {
+  victima: ["victima_documento", "victima_nacimiento", "victima_nombre"],
+  infractora: ["infractor_documento", "infractor_nombre"],
+} as const;
+export const clavesDeFicha = (c: CasoCompleto): readonly string[] => CLAVES_DE_FICHA[esAgresora(c) ? "infractora" : "victima"];
+
+/** Secciones con datos de personas: dependen de si el estudiante es la víctima o la persona infractora. */
+const DE_PERSONAS: SeccionRps[] = ["victima", "acompanamiento", "infractora", "acompanamiento_infractora"];
+
+/**
+ * Lo que se guarda: solo lo que difiere del expediente, para que lo demás siga al día con sus fichas.
+ * Rechaza cualquier valor de lista que no sea una opción del formato.
+ */
+export function datosDelFormulario(c: CasoCompleto, ie: InstitutionRow, leer: (clave: string) => string | null): { tabla: Record<string, string | null>; rps: Record<string, string> } {
+  const auto = filaRpsEis({ ...c, entrada: undefined }, ie);
+  const propuesta = filaRpsEis({ ...c, entrada: undefined }, ie, true);
+  const fichas = clavesDeFicha(c);
   const tabla: Record<string, string | null> = {};
-  const rps: Record<string, string> = {};
-  for (const c of CAMPOS_RPS) {
-    const crudo = leer(c.clave);
-    if (crudo === null) continue;
-    const v = enCatalogo(crudo, c.opciones);
-    if (crudo && !v) throw new Error(`«${crudo}» no es una opción de «${c.etiqueta}» en el formato.`);
-    if (EN_TABLA.has(c.clave)) tabla[c.clave] = v || null;
-    else if (v) rps[c.clave] = v;
+  const rps: Record<string, string> = { modo: esAgresora(c) ? "infractora" : "victima" };
+  for (const campo of CAMPOS_RPS) {
+    const crudo = leer(campo.clave);
+    if (crudo === null || fichas.includes(campo.clave)) continue;
+    const v = validar(campo, crudo);
+    if (crudo.trim() && !v) throw new Error(`«${crudo}» no es un valor válido para «${campo.etiqueta}» en el formato.`);
+    if (EN_TABLA.has(campo.clave)) tabla[campo.clave] = v || null;
+    if (v !== textoCelda(auto[campo.columna]) || v !== textoCelda(propuesta[campo.columna])) rps[campo.clave] = v;
   }
   return { tabla, rps };
+}
+
+function validar(campo: CampoRps, crudo: string): string {
+  const v = crudo.trim();
+  if (campo.tipo === "lista") return enCatalogo(v, campo.opciones);
+  if (campo.tipo === "fecha") return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "";
+  if (campo.tipo === "numero") return /^\d{1,3}$/.test(v) ? String(Number(v)) : "";
+  return v;
+}
+
+const aCelda = (campo: CampoRps, v: string): FilaXlsx[string] => (campo.tipo === "fecha" ? (v ? { fecha: v } : null) : campo.tipo === "numero" ? (v ? Number(v) : null) : v);
+
+/* ───────────── propuestas a partir de textos del expediente (solo en pantalla, hasta guardar) ───────────── */
+
+const plano = (v: unknown) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Opción a la que apunta un texto libre, solo si apunta a una. */
+function unica(texto: unknown, reglas: [RegExp, string][]): string {
+  const t = plano(texto);
+  const r = new Set(reglas.filter(([re]) => re.test(t)).map(([, o]) => o));
+  return r.size === 1 ? [...r][0] : "";
+}
+export const lugarDesdeTexto = (t: unknown) =>
+  enCatalogo(t, CAT_ENTORNO) ||
+  unica(t, [
+    [/whatsapp/, "Aplicaciones mensajería (WhatsApp)"], [/area de juegos|juegos infantiles/, "Área de juegos dentro de la IE"], [/auditorio/, "Auditorios dentro de la IE"],
+    [/\baulas?\b|salon de clases/, "Aula dentro de la IE"], [/\bbanos?\b/, "Baños dentro de la IE"], [/bodega/, "Bodegas dentro de la IE"], [/\bcanchas?\b/, "Cachas dentro de la IE"],
+    [/\bhogar\b|domicilio|\bcasa\b|vivienda/, "Hogar"], [/pasillo/, "Pasillos dentro de la IE"], [/\bpatio\b/, "Patio dentro de la IE"],
+    [/redes sociales|facebook|instagram|tiktok/, "Redes sociales"], [/videojuego/, "Videojuegos en línea"], [/fuera de la (ie|institucion)/, "Fuera de la IE"],
+  ]);
+export const relacionDesdeTexto = (t: unknown) =>
+  enCatalogo(t, CAT_RELACION) ||
+  unica(t, [
+    [/companer[oa]s? de (aula|curso|clase)/, "Compañero/a de aula"], [/\b(docente|profesora?)\b/, "Docente"], [/enamorad|novi[oa]\b/, "Enamorado/a-Novio/a"],
+    [/\b(padre|madre|papa|mama|padrastro|madrastra|herman[oa]|ti[oa]|abuel[oa]|prim[oa]|familiar|pariente)\b/, "Pariente"],
+    [/desconocid/, "Desconocido/a"], [/conserje|limpieza/, "Conserjes/Personal de limpieza"], [/chofer|transportista/, "Choferes de transporte escolar"],
+    [/rectora?\b|vicerrector|inspector general/, "Autoridad de la IE"],
+  ]);
+const espacioDe = (lugar: string) =>
+  !lugar || lugar === "Fuera de la IE" ? "" : /WhatsApp|línea|Redes|Plataformas/.test(lugar) ? "Digital (en línea o virtual)" : "Físico (presencial)";
+
+function proponer(c: CasoCompleto, fila: FilaXlsx) {
+  const poner = (col: string, v: string | number | null) => {
+    if (!textoCelda(fila[col]) && v) fila[col] = v;
+  };
+  const { vr } = c;
+  poner("U", lugarDesdeTexto(vr?.incident_place));
+  poner("T", espacioDe(textoCelda(fila.U)));
+
+  const id = c.caso.id;
+  const plan = id
+    ? (db.prepare("SELECT perpetrators, perpetrator_relation FROM case_restitution_plans WHERE case_file_id = ? ORDER BY elaboration_date DESC, created_at DESC LIMIT 1").get(id) as { perpetrators: string | null; perpetrator_relation: string | null } | undefined)
+    : undefined;
+  poner("AR", relacionDesdeTexto(vr?.perpetrator_relationship) || relacionDesdeTexto(plan?.perpetrator_relation));
+  if (!esAgresora(c)) {
+    const p = parseJsonArray<{ nombre?: string; edad?: string; sexo?: string }>(plan?.perpetrators || "[]").find((x) => x.nombre?.trim());
+    const mismo = !vr?.perpetrator_name || plano(vr.perpetrator_name) === plano(p?.nombre);
+    const edad = (v: unknown) => Number(/\d{1,3}/.exec(String(v ?? ""))?.[0] || 0) || null;
+    poner("AN", (vr?.perpetrator_document_id || "").trim());
+    poner("AO", (vr?.perpetrator_name || p?.nombre || "").trim());
+    poner("AP", edad(vr?.perpetrator_age) || (mismo ? edad(p?.edad) : null));
+    poner("AQ", enCatalogo(vr?.perpetrator_gender, SEXO) || (mismo ? enCatalogo(p?.sexo, SEXO) : ""));
+  }
+
+  const [psicologica, medica, atencion] = esAgresora(c) ? ["AV", "AW", "AX"] : ["AK", "AL", "AM"];
+  const derivaciones = id ? (db.prepare("SELECT care_type_required FROM referrals WHERE case_file_id = ?").all(id) as { care_type_required: string | null }[]) : [];
+  const pide = (re: RegExp) => (derivaciones.some((d) => re.test(plano(d.care_type_required))) ? "Si" : "");
+  poner(psicologica, pide(/psicolog|salud mental/));
+  poner(medica, pide(/\bmedic[ao]|pediatr|ginecolog|psiquiatr|neurolog/));
+  const planAtencion = id ? (db.prepare("SELECT intervention_types t FROM case_care_plans WHERE case_file_id = ? ORDER BY plan_date DESC, created_at DESC LIMIT 1").get(id) as { t: string | null } | undefined) : undefined;
+  const tipos = parseJsonArray<string>(planAtencion?.t || "[]");
+  const ind = tipos.includes("INDIVIDUAL");
+  const fam = tipos.includes("FAMILIAR");
+  poner(atencion, ind && fam ? "Individual y familiar" : ind ? "Individual" : fam ? "Familiar" : "");
 }
 
 const siguiente = (col: string) => {
@@ -119,45 +223,57 @@ const siguiente = (col: string) => {
 /** El formato no contempla violencia sexual: se reporta en la matriz de tipologías. */
 export const fueraDeRpsEis = (riskType: string) => riskType === "VIOLENCIA_SEXUAL";
 
-/** Fila del formato: datos del expediente más lo elegido en la entrada del mes (que prevalece). */
-export function filaRpsEis(c: CasoCompleto, ie: InstitutionRow): FilaXlsx {
+/** El formato pide los datos de la persona infractora solo en estos tipos de riesgo. */
+export const TIPOS_CON_INFRACTOR = ["Violencia física", "Violencia psicológica", "Acoso escolar"];
+
+/**
+ * Fila del formato: datos del expediente más lo elegido en la entrada del mes (que prevalece).
+ * Con `proponer`, añade lo que se deduce de textos del expediente: es para el formulario, donde se revisa.
+ */
+export function filaRpsEis(c: CasoCompleto, ie: InstitutionRow, conPropuestas = false): FilaXlsx {
+  const agresora = esAgresora(c);
+  const datos = leerDatosRps(c.entrada?.rps_data);
+  // Las entradas guardadas desde esta versión llevan «modo» y son la única fuente de lo elegido.
+  const nueva = !!datos.modo;
   // Desde la columna N, este formato es el de 18D02 con una columna más (O…BC = N…BB).
-  const base = filaCasoRps(c, ie);
+  const base = filaCasoRps(nueva ? { ...c, entrada: undefined } : c, ie);
   const fila: FilaXlsx = {};
   for (const [col, v] of Object.entries(base)) if (columnaANumero(col) >= columnaANumero("N")) fila[siguiente(col)] = v;
   // El formato pide llenar solo el AMIE y el nombre; el resto de la ubicación dice «No llenar».
   fila.G = (ie.amie_code || "").trim();
   fila.H = (ie.name || "").trim();
   fila.AI = ""; // «No llenar»
-
-  const agresora = c.caso.student_role === "PRESUNTA_AGRESORA";
   if (agresora) {
     // El plan y la atención registrados son de este estudiante, no de la presunta víctima.
     fila.AS = fila.AH;
     fila.AX = fila.AM;
     fila.AH = "";
     fila.AM = "";
-  } else if (fila.W && typeof fila.W === "object") {
-    const n = /^(\d{4})-(\d{2})-(\d{2})/.exec(fila.W.fecha);
-    const hoy = new Date().toISOString().slice(0, 10);
-    if (n) fila.X = Number(hoy.slice(0, 4)) - Number(n[1]) - (hoy.slice(5) < `${n[2]}-${n[3]}` ? 1 : 0);
   }
+  // Si registra otra persona, la cédula de quien abrió el caso no es la suya.
+  if (c.abre?.name && textoCelda(fila.P) !== c.abre.name.trim()) fila.Q = "";
+  for (const campo of CAMPOS_RPS) if (campo.tipo === "lista") fila[campo.columna] = enCatalogo(fila[campo.columna], campo.opciones);
+  if (conPropuestas) proponer(c, fila);
+
+  const fichas = clavesDeFicha(c);
   for (const campo of CAMPOS_RPS) {
-    const elegido = agresora && campo.seccion === "victima" ? "" : valorGuardado(campo, c.entrada);
-    fila[campo.columna] = elegido || enCatalogo(fila[campo.columna], campo.opciones);
+    if (fichas.includes(campo.clave)) continue;
+    if (nueva) {
+      // Si cambió el rol del estudiante, lo elegido sobre las personas ya no corresponde.
+      if (DE_PERSONAS.includes(campo.seccion) && datos.modo !== (agresora ? "infractora" : "victima")) continue;
+      const v = datos[campo.clave];
+      if (v === undefined || (v && !validar(campo, v))) continue;
+      fila[campo.columna] = aCelda(campo, validar(campo, v));
+    } else if (campo.tipo === "lista" && !(agresora && campo.seccion === "victima")) {
+      const v = EN_TABLA.has(campo.clave) ? (c.entrada as unknown as Record<string, unknown> | undefined)?.[campo.clave] : datos[campo.clave];
+      fila[campo.columna] = enCatalogo(v, campo.opciones) || fila[campo.columna];
+    }
   }
-  // Los datos de la persona infractora solo proceden en violencia física, psicológica y acoso escolar.
-  if (!["Violencia física", "Violencia psicológica", "Acoso escolar"].includes(String(fila.S)) && !agresora) {
-    for (const col of ["AN", "AO", "AP", "AQ", "AR", "AS", "AU", "AV", "AW", "AX"]) fila[col] = "";
+  fila.X = edadEn(textoCelda(fila.W), new Date().toISOString())?.anios ?? null;
+  if (!conPropuestas && !agresora && !TIPOS_CON_INFRACTOR.includes(String(fila.S))) {
+    for (const campo of CAMPOS_RPS) if (campo.seccion === "infractora" || campo.seccion === "acompanamiento_infractora") fila[campo.columna] = "";
   }
   return fila;
-}
-
-/** «NIVEL EDUCATIVO» es fórmula en el formato: se guarda su resultado para verlo aun sin recalcular. */
-export function nivelEducativo(grado: string): string {
-  const i = (CAT_GRADO as readonly string[]).indexOf(grado);
-  if (i < 0) return "";
-  return i < 2 ? "Inicial" : i === 2 ? "Preparatoria" : i < 6 ? "Básica elemental" : i < 9 ? "Básica media" : i < 12 ? "Básica Superior" : "Bachillerato";
 }
 
 export const FILA_INICIAL_RPS = 5;

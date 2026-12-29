@@ -3,7 +3,8 @@ import ExcelJS from "exceljs";
 import fs from "fs";
 import path from "path";
 import PizZip from "pizzip";
-import { CAMPOS_RPS, camposRpsDelFormulario, construirExcelRpsEis, filaRpsEis, generarMatrizRpsEis, nivelEducativo } from "./matrizRpsEis";
+import { CAMPOS_RPS, construirExcelRpsEis, datosDelFormulario, filaRpsEis, generarMatrizRpsEis, lugarDesdeTexto, relacionDesdeTexto } from "./matrizRpsEis";
+import { nivelEducativo } from "./nivelEducativoRps";
 import { CAT_GRADO, type CasoCompleto } from "./matrices18d02";
 import { columnaANumero } from "./xlsxRelleno";
 import { db } from "./db";
@@ -41,7 +42,9 @@ describe("Matriz RPS-EIS", () => {
         }
       }
     }
-    for (const c of CAMPOS_RPS) expect([c.columna, porColumna.get(c.columna)]).toEqual([c.columna, [...c.opciones]]);
+    for (const c of CAMPOS_RPS) expect([c.columna, porColumna.get(c.columna) ?? []]).toEqual([c.columna, [...c.opciones]]);
+    const casos = wb.getWorksheet("CASOS")!;
+    for (const c of CAMPOS_RPS) expect(casos.getCell(`${c.columna}3`).text.replace(/\s+/g, " ").trim()).toBe(c.etiqueta);
   });
 
   it("la plantilla no trae datos personales ni vínculos a otros archivos", () => {
@@ -81,10 +84,34 @@ describe("Matriz RPS-EIS", () => {
     expect(f).toMatchObject({ Y: "", V: "", Z: "", AC: "", AH: "", AO: "Estudiante Ficticia", AS: "Plan de atención y seguimiento psicosocial", AX: "Individual" });
   });
 
+  const leer = (o: Record<string, string>) => (k: string) => o[k] ?? null;
   it("rechaza valores que no están en la lista", () => {
-    const leer = (o: Record<string, string>) => (k: string) => o[k] ?? null;
-    expect(() => camposRpsDelFormulario(leer({ case_type: "Otra cosa" }))).toThrow(/no es una opción/);
-    expect(camposRpsDelFormulario(leer({ case_type: "Embarazo", pedagogico: "Otro", grado: "" }))).toEqual({ tabla: { case_type: "Embarazo" }, rps: { pedagogico: "Otro" } });
+    expect(() => datosDelFormulario(caso(), ie, leer({ case_type: "Otra cosa" }))).toThrow(/no es un valor válido/);
+    expect(() => datosDelFormulario(caso(), ie, leer({ infractor_edad: "abc" }))).toThrow(/no es un valor válido/);
+  });
+
+  it("guarda solo lo que difiere del expediente, y lo dejado en blanco queda en blanco", () => {
+    const c = caso();
+    const { tabla, rps } = datosDelFormulario(c, ie, leer({ case_type: "Acoso escolar", sexo: "Femenino", student_ethnicity: "", pedagogico: "Otro", grado: "", victima_nombre: "Otra persona" }));
+    expect(rps).toEqual({ modo: "victima", student_ethnicity: "", pedagogico: "Otro", grado: "" });
+    expect(tabla).toEqual({ case_type: "Acoso escolar", student_ethnicity: null });
+    const f = filaRpsEis({ ...c, entrada: { ...tabla, rps_data: JSON.stringify(rps) } } as unknown as CasoCompleto, ie);
+    expect(f).toMatchObject({ S: "Acoso escolar", Y: "Estudiante Ficticia", Z: "", AB: "Femenino", AC: "", AJ: "Otro" });
+  });
+
+  it("lo elegido como víctima no pasa a la otra persona si cambia el rol", () => {
+    const rps_data = JSON.stringify({ modo: "victima", student_ethnicity: "Indígena", infractor_nombre: "Otra Persona", espacio_interaccion: "Ambos" });
+    const f = filaRpsEis(caso({ student_role: "PRESUNTA_AGRESORA" }, { rps_data }), ie);
+    expect(f).toMatchObject({ AC: "", AO: "Estudiante Ficticia", T: "Ambos" });
+  });
+
+  it("propone según los textos del expediente solo en el formulario", () => {
+    const c = { ...caso(), vr: { violence_types: "[]", incident_place: "Patio de recreo", perpetrator_relationship: "Compañero de aula", perpetrator_name: "Persona Ficticia" } } as unknown as CasoCompleto;
+    expect(filaRpsEis(c, ie, true)).toMatchObject({ T: "Físico (presencial)", U: "Patio dentro de la IE", AO: "Persona Ficticia", AR: "Compañero/a de aula" });
+    expect(filaRpsEis(c, ie)).toMatchObject({ T: "", U: "", AR: "" });
+    expect(lugarDesdeTexto("Aula y patio")).toBe("");
+    expect(lugarDesdeTexto("En su domicilio")).toBe("Hogar");
+    expect(relacionDesdeTexto("Padrastro")).toBe("Pariente");
   });
 
   it("exporta el mes pedido y deja fuera la violencia sexual", () => {
