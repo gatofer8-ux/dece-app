@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { AVISO_VERSION, useRecargaPorVersion } from "@/lib/versionAnterior";
 
 /**
  * Antes, cualquier error inesperado dentro del sistema (por ejemplo, un
@@ -12,6 +13,7 @@ import { useEffect } from "react";
  * de reintentar.
  */
 export default function AppError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const version = useRecargaPorVersion(error);
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -22,12 +24,12 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
         <div className="mx-auto h-10 w-10 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-lg">
           !
         </div>
-        <h2 className="text-sm font-semibold text-slate-800">Ocurrió un problema</h2>
+        <h2 className="text-sm font-semibold text-slate-800">{version ? AVISO_VERSION[version].titulo : "Ocurrió un problema"}</h2>
         <p className="text-sm text-slate-600">
-          {error.message || "Algo no salió como se esperaba. Puedes intentarlo de nuevo."}
+          {version ? AVISO_VERSION[version].texto : error.message || "Algo no salió como se esperaba. Puedes intentarlo de nuevo."}
         </p>
-        <button onClick={() => reset()} className="btn-primary text-sm">
-          Reintentar
+        <button onClick={() => (version ? window.location.reload() : reset())} className="btn-primary text-sm">
+          {version ? "Recargar" : "Reintentar"}
         </button>
       </div>
     </div>
