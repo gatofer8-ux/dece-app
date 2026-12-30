@@ -265,6 +265,7 @@ export default async function CasoDetallePage({
   const closureReports = db
     .prepare("SELECT * FROM case_closure_reports WHERE case_file_id = ? ORDER BY created_at DESC")
     .all(caseFile.id) as CaseClosureReportRow[];
+  const negativa = negativaVigente(caseFile.id);
   const circleConsents = db
     .prepare("SELECT * FROM restorative_circle_consents WHERE case_file_id = ? ORDER BY consent_date DESC, created_at DESC")
     .all(caseFile.id) as RestorativeCircleConsentRow[];
@@ -535,7 +536,7 @@ export default async function CasoDetallePage({
 
   return (
     <div>
-      {caseFile.status !== "CERRADO" && <AvisoNoAutorizacion caseId={caseFile.id} negativa={negativaVigente(caseFile.id)} />}
+      {caseFile.status !== "CERRADO" && <AvisoNoAutorizacion caseId={caseFile.id} negativa={negativa} />}
       {!hasChecklist && caseFile.status !== "CERRADO" && (
         <div className="mb-4 bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-md">
           <div className="flex items-start">
@@ -609,11 +610,11 @@ export default async function CasoDetallePage({
               <span className="text-2xl mt-0.5">⚠️</span>
               <div>
                 <h3 className="font-bold text-sm">
-                  Alerta Preventiva de Seguimiento: {inactivityInfo.daysWithoutConversation} días sin diálogo con estudiante o representante
+                  Alerta Preventiva de Seguimiento: {inactivityInfo.daysWithoutConversation} días sin diálogo con {negativa ? "el representante" : "estudiante o representante"}
                 </h3>
                 <p className="text-xs mt-1 leading-relaxed">
                   Último contacto registrado: <strong className="font-semibold">{inactivityInfo.lastConversationType}</strong> ({formatDate(inactivityInfo.lastConversationDate)}).
-                  Para evitar que el expediente quede en el olvido, emita una esquela de citación o registre una entrevista.
+                  Para evitar que el expediente quede en el olvido, emita una esquela de citación o registre una entrevista{negativa ? " con el representante" : ""}.
                 </p>
               </div>
             </div>
