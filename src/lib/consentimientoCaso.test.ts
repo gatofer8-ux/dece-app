@@ -9,7 +9,7 @@ describe("Informe de cierre y no autorización", () => {
     expect(reglaNoAutorizacion({ decision: "AUTORIZO", fecha: "2026-12-17" })).toBe("");
     const r = reglaNoAutorizacion(NO);
     expect(r).toMatch(/17\/12\/2026/);
-    expect(r).toMatch(/situación de crisis/);
+    expect(r).toMatch(/situación de riesgo o de crisis/);
   });
 
   it("avisa si el texto presenta atención directa del DECE y no si solo refiere la negativa o la crisis", () => {

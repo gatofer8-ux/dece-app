@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { REGLA_SIN_INVENTAR } from "./sinInventar";
+import { REGLA_IA_ART21 } from "./articulo21";
 import { pseudonymize } from "./aiPrivacy";
 import { generoEnTexto, reglaGeneroSistema, corregirGeneroEstudiante, lineaGeneroEstudiante } from "./generoEstudiante";
 import { REPRESENTATIVE_AWARENESS_NOTE } from "./interviewDefaults";
@@ -1798,8 +1799,10 @@ export async function draftCarePlanActions(opts: {
     opts.consentimiento === "NO_AUTORIZO"
       ? `CONSENTIMIENTO INFORMADO: el representante NO AUTORIZÓ la atención psicosocial del DECE. Es lo que define el plan:
 - NO incluyas atención psicosocial programada del DECE al estudiante ni a la familia: ni sesiones de contención, ni orientación o acompañamiento psicosocial, ni fortalecimiento socioemocional, ni proyecto de vida, ni intervención individual o familiar.
-- Excepción: la contención emocional EN SITUACIÓN DE CRISIS sí se permite sin autorización. Inclúyela como una acción «Contención emocional en situación de crisis, cuando se presente», con tiempo del año lectivo y sin frecuencia; en observaciones, que se informa al representante.
-- Sí corresponde: registrar la no autorización y su motivo en el expediente; informar al representante sobre la importancia de la atención y sobre servicios externos disponibles, respetando su decisión; derivar a atención externa si el representante lo acepta; seguimiento institucional de asistencia, rendimiento y convivencia con el docente tutor dentro de sus funciones; participación del estudiante en las actividades preventivas generales de su curso.
+- El DECE NO se acerca al estudiante: tampoco programes entrevistas, diálogos ni reuniones con él o ella. Si el expediente documenta una entrevista anterior a la negativa, puedes incluirla indicando que ya fue realizada.
+- Excepción: en SITUACIÓN DE RIESGO O DE CRISIS sí se permite acercarse al estudiante y brindar contención emocional sin autorización. Inclúyela como una acción «Contención emocional en situación de riesgo o de crisis, cuando se presente», con tiempo del año lectivo y sin frecuencia; en observaciones, que se informa al representante.
+- Sí corresponde: registrar la no autorización y su motivo en el expediente; informar al representante sobre la importancia de la atención y sobre servicios externos disponibles; suscribir con él o ella el acta de compromiso; derivar a atención externa; verificar el informe mensual que debe entregar sobre el acompañamiento psicológico externo; seguimiento institucional de asistencia, rendimiento y convivencia con el docente tutor dentro de sus funciones; participación del estudiante en las actividades preventivas generales de su curso.
+${REGLA_IA_ART21}
 - La decisión del representante NO suspende las obligaciones de protección: si el expediente registra indicios de violencia o vulneración de derechos, incluye la activación del protocolo y la notificación a la autoridad o instancia que corresponda.`
       : opts.consentimiento === "PENDIENTE" || opts.consentimiento === "SIN_REGISTRO"
         ? `CONSENTIMIENTO INFORMADO: ${opts.consentimiento === "PENDIENTE" ? "registrado pero PENDIENTE de la firma y decisión del representante" : "aún no registrado"}. No digas que está firmado ni autorizado. Incluye como acción obtener la firma del consentimiento y deja la atención psicosocial directa sujeta a esa autorización (dilo en las observaciones).`
@@ -2114,7 +2117,7 @@ CRITERIOS (obligatorios):
 - ${REGLA_SIN_INVENTAR}
 ${opts.reglaConsentimiento ? `
 ${opts.reglaConsentimiento}
-- En el acta: el representante se compromete a informar MENSUALMENTE al DECE del acompañamiento psicológico externo que recibe el o la estudiante (Art. 21 del Acuerdo MINEDEC-MINEDEC-2026-00044-A). El DECE se compromete a verificar esos informes mensuales, al seguimiento institucional y a brindar contención solo en situación de crisis; no a atención psicosocial directa. La activación de protocolos y las medidas de protección no dependen de la autorización del representante: no lo pongas como algo que él autoriza.
+- En el acta: el representante se compromete a informar MENSUALMENTE al DECE del acompañamiento psicológico externo que recibe el o la estudiante (Art. 21 del Acuerdo MINEDEC-MINEDEC-2026-00044-A). El DECE se compromete a verificar esos informes mensuales, al seguimiento institucional y a brindar contención solo en situación de riesgo o de crisis; no a atención psicosocial directa. La activación de protocolos y las medidas de protección no dependen de la autorización del representante: no lo pongas como algo que él autoriza.
 ` : ""}
 CANTIDAD:
 1. Representante legal: 3 a 5 compromisos numerados.
@@ -3079,7 +3082,7 @@ PUREZA DE APARTADOS (lo más importante; un error aquí invalida el informe):
 - Si una fuente (p. ej. una ficha de seguimiento o una entrevista) mezcla temas, DIVIDE: genera una intervención por apartado con solo la parte que le corresponde.
 - proc-2 / proc-3: solo lo emocional y psicológico (estado emocional, si recibe o no atención psicológica y dónde, contención, derivación psicológica). NUNCA notas, promedios, calificaciones, tareas, asistencia ni lo que digan docentes, tutor, Vicerrectorado o la junta de curso: eso es proc-7.
 - proc-3: solo lo que el/la representante o los familiares refieren sobre SU propia atención psicológica, o la atención psicológica individual que reciben. Conversatorios, charlas o talleres con varios representantes NO van aquí.
-- Si el encabezado indica que el representante NO AUTORIZA la atención psicosocial del DECE: desde esa fecha, en proc-2 y proc-3 NO registres atención psicosocial brindada por el DECE (sesiones, contención programada, orientación, acompañamiento, intervención familiar); solo la contención en situación de crisis si la fuente la documenta. La decisión del representante va en proc-3 como lo que refiere (p. ej. «Representante legal refirió al DECE la decisión de no otorgar autorización para la intervención psicosocial.»); lo que refiere la estudiante sigue en proc-2.
+- Si el encabezado indica que el representante NO AUTORIZA la atención psicosocial del DECE: desde esa fecha, en proc-2 y proc-3 NO registres atención psicosocial brindada por el DECE (sesiones, contención programada, orientación, acompañamiento, intervención familiar); solo la atención en situación de riesgo o de crisis si la fuente la documenta. La decisión del representante va en proc-3 como lo que refiere (p. ej. «Representante legal refirió al DECE la decisión de no otorgar autorización para la intervención psicosocial.»); lo que refiere la estudiante sigue en proc-2.
 - proc-5 / proc-6: solo atención médica. Si refieren que no reciben o no requieren atención médica, escríbelo así y usa "estado":"SERVICIO_NO_RECIBIDO".
 - proc-7: notas, rendimiento, asistencia, ajustes y lo que refieren docentes, tutor, Vicerrectorado, DAI o la junta de curso; un actor por intervención.
 - proc-8: SOLO actividades vinculadas a la prevención de la violencia y de la violencia sexual (EIS/ENEIS, relaciones sanas y noviazgo, derechos, autocuidado, rutas y protocolos, violencia de género, acoso, riesgos psicosociales). Conmemoraciones o temas sin ese vínculo (p. ej. día de las personas con discapacidad, medio ambiente, fechas patrias) NO van, aunque sean institucionales.

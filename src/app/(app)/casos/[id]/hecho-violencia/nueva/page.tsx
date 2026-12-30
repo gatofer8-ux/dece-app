@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { AvisoNoAutorizacion } from "../../AvisoNoAutorizacion";
+import { negativaVigente } from "@/lib/acercamientoEstudiante";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
@@ -56,6 +58,7 @@ export default async function NuevoInformeHechoViolenciaPage({ params }: { param
         description={`${student.full_name} — ${caseFile.code} (${formattedCourse})`}
       />
       <AvisoRolEstudiante rol={caseFile.student_role} documento="hecho-violencia" />
+      <AvisoNoAutorizacion caseId={caseFile.id} negativa={negativaVigente(caseFile.id)} />
       <ViolenceReportForm
         defaultPerpetrator={
           caseFile.student_role === "PRESUNTA_AGRESORA"

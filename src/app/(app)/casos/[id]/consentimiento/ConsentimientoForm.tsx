@@ -30,10 +30,13 @@ const OPCIONES_CORTAS: { value: DecisionConsentimiento; label: string }[] = [
   { value: "NO_AUTORIZO", label: "NO AUTORIZO" },
 ];
 
+const AYUDA_NO_AUTORIZO =
+  "Debe firmar el acta de compromiso e informar cada mes del acompañamiento psicológico externo. Si no lo hace, se elabora el reporte de hecho de violencia y se activa la ruta por negligencia (Art. 21, Acuerdo MINEDEC-MINEDEC-2026-00044-A).";
+
 const OPCIONES: { value: DecisionConsentimiento; label: string; ayuda: string }[] = [
   { value: "PENDIENTE", label: "Lo marca el representante al firmar", ayuda: "El Word sale con AUTORIZO ( ) NO AUTORIZO ( ) en blanco." },
   { value: "AUTORIZO", label: "AUTORIZO", ayuda: "El representante ya autorizó la atención." },
-  { value: "NO_AUTORIZO", label: "NO AUTORIZO", ayuda: "El representante no autorizó la atención." },
+  { value: "NO_AUTORIZO", label: "NO AUTORIZO", ayuda: AYUDA_NO_AUTORIZO },
 ];
 
 export default function ConsentimientoForm({
@@ -110,6 +113,7 @@ export default function ConsentimientoForm({
                 </div>
               </fieldset>
             ))}
+            <p className="text-[11px] text-slate-500"><strong>Si NO AUTORIZA la atención psicosocial:</strong> {AYUDA_NO_AUTORIZO}</p>
             <input type="hidden" name="reason" value={valores.reason} />
           </div>
         ) : (

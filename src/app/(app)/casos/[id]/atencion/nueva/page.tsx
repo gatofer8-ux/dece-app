@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
+import { negativaVigente } from "@/lib/acercamientoEstudiante";
+import { AvisoNoAutorizacion } from "../../AvisoNoAutorizacion";
 import type { CaseFileRow, StudentRow } from "@/lib/types";
 import CarePlanForm from "./CarePlanForm";
 
@@ -17,6 +19,7 @@ export default async function NuevoPlanAtencionPage({ params }: { params: { id: 
   return (
     <div>
       <PageHeader title="Plan de atención psicosocial y seguimiento" description={`${student.full_name} — ${caseFile.code}`} />
+      <AvisoNoAutorizacion caseId={caseFile.id} negativa={negativaVigente(caseFile.id)} />
       <CarePlanForm caseId={caseFile.id} studentName={student.full_name} />
     </div>
   );

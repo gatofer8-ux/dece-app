@@ -1,4 +1,7 @@
 import { notFound } from "next/navigation";
+import { conCompromisoInformeMensual, enunciadoNoAutorizacionActa } from "@/lib/consentimientoCaso";
+import { AvisoNoAutorizacion } from "../../AvisoNoAutorizacion";
+import { negativaVigente } from "@/lib/acercamientoEstudiante";
 import { studentGradeLabel } from "@/lib/studentCourse";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
@@ -27,6 +30,10 @@ export default async function NuevaActaCorresponsabilidadPage({
   const cityMatch = institution.address?.match(/(?:cantón|ciudad de|en)\s+([A-Za-zÁÉÍÓÚáéíóúñÑ]+)/i);
   const defaultCity = cityMatch ? cityMatch[1] : "";
 
+  // Sin autorización, el acta ya parte del Art. 21 y del compromiso de informar cada mes.
+  const negativa = negativaVigente(caseFile.id);
+  const acuerdosArt21 = negativa ? `${enunciadoNoAutorizacionActa(negativa)}\n\n${conCompromisoInformeMensual("")}` : undefined;
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -34,6 +41,7 @@ export default async function NuevaActaCorresponsabilidadPage({
         description={`${student.full_name} — ${caseFile.code} | Suscripción de acuerdos y compromisos con representantes legales`}
       />
 
+      <AvisoNoAutorizacion caseId={caseFile.id} negativa={negativa} />
       <CorresponsibilityActForm
         caseId={caseFile.id}
         caseCode={caseFile.code}
@@ -47,6 +55,7 @@ export default async function NuevaActaCorresponsabilidadPage({
         representativeAddress={student.address || student.representative_address || ""}
         initialData={{
           city: defaultCity,
+          commitments_representative: acuerdosArt21,
           dece_professional_name: defaults?.deceProfessional.fullName || session.user.name || "Profesional DECE",
           dece_professional_id_num: defaults?.deceProfessional.documentId || "",
         }}

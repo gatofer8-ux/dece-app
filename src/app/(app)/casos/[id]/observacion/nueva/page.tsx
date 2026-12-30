@@ -3,6 +3,8 @@ import { studentGradeLabel } from "@/lib/studentCourse";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
+import { negativaVigente } from "@/lib/acercamientoEstudiante";
+import { AvisoNoAutorizacion } from "../../AvisoNoAutorizacion";
 import type { CaseFileRow, StudentRow } from "@/lib/types";
 import { getDefaultOfficialObservationData } from "@/lib/observationSheet";
 import { getCaseDocumentDefaults } from "@/lib/caseDocumentDefaults";
@@ -32,6 +34,7 @@ export default async function NuevaFichaObservacionPage({
         description={`${student.full_name} — ${caseFile.code} | Formato Oficial del Ministerio de Educación`}
       />
 
+      <AvisoNoAutorizacion caseId={caseFile.id} negativa={negativaVigente(caseFile.id)} />
       <ObservationSheetOfficialForm
         caseId={caseFile.id}
         caseCode={caseFile.code}

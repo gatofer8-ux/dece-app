@@ -34,7 +34,7 @@ export const ETIQUETA_DECISION: Record<DecisionPlan, string> = {
 export const AVISO_CONSENTIMIENTO: Record<DecisionPlan, string | undefined> = {
   AUTORIZO: undefined,
   NO_AUTORIZO:
-    "El representante NO autorizó la atención psicosocial: el plan se limita a registrar la decisión, orientar sobre servicios externos, la contención solo en situación de crisis, el seguimiento institucional y las obligaciones de protección. Se omitió la intervención psicosocial programada del DECE.",
+    "El representante NO autorizó la atención psicosocial: el plan se limita a registrar la decisión, el acta de compromiso, verificar el informe mensual del acompañamiento psicológico externo (Art. 21, Acuerdo 00044-A), el acercamiento al estudiante y la contención solo en situación de riesgo o de crisis, el seguimiento institucional y las obligaciones de protección. Se omitió la intervención psicosocial programada del DECE.",
   PENDIENTE: "El consentimiento informado está pendiente de firma: la atención psicosocial directa queda sujeta a que el representante la autorice.",
   SIN_REGISTRO: "No hay consentimiento informado registrado: la atención psicosocial directa queda sujeta a que el representante la autorice.",
 };
@@ -47,8 +47,13 @@ export const AVISO_CONSENTIMIENTO: Record<DecisionPlan, string | undefined> = {
  */
 const ATENCION_DIRECTA =
   /\b(contenci[oó]n|acompañamiento psicosocial|fortalecimiento (socio)?emocional|habilidades socioemocionales|orientaci[oó]n (psicosocial|individual|en proyecto de vida|para (la )?(construcci[oó]n|definici[oó]n) de(l)? proyecto)|proyecto de vida|intervenci[oó]n (individual|familiar|psicosocial)|sesiones? (individual|de acompañamiento|psicosocial))/i;
-// La contención en situación de crisis se permite sin autorización (criterio confirmado por el profesional).
-const NO_ES_ATENCION_DIRECTA = /\b(deriva|coordina|registro|regist|informa|socializa|notifica|protocolo|seguimiento institucional|verifica|solicitud|crisis)/i;
+// Lo que se hace en situación de riesgo o de crisis se permite sin autorización (criterio confirmado por el profesional).
+const NO_ES_ATENCION_DIRECTA = /\b(deriva|coordina|registro|regist|informa|socializa|notifica|protocolo|seguimiento institucional|verifica|solicitud|crisis|situaci[oó]n(es)? de riesgo)/i;
+// Entrevistar o conversar con el estudiante: tampoco se programa sin autorización. No incluye las
+// entrevistas con el representante o los docentes ni lo que ya se hizo antes de la negativa.
+const ACERCAMIENTO_ESTUDIANTE =
+  /\b(entrevistas?|di[aá]logos?|conversaci[oó]n(es)?|conversatorios?|acercamientos?|reuni[oó]n(es)?|encuentros?)\b(?:(?!represent|madre|padre|famil|docent|tutor)[^.;]){0,40}?\b(estudiante|adolescente|menor|niñ[oa])\b/i;
+const YA_REALIZADO = /\b(realizad|aplicad|efectuad|ejecutad)[oa]s?\b/i;
 
 /**
  * ¿Describe atención psicosocial directa brindada por el DECE (no permitida sin autorización)?
@@ -151,7 +156,10 @@ export function leerAccionesPlan(
     const ajustar = sostenible;
     const accion = ajustar(sinCodigosAjenos(limpiar(o.accion)));
     if (esDece && ACCION_FUERA_DE_COMPETENCIA.test(accion)) continue;
-    if (opts.sinAutorizacion && ATENCION_DIRECTA.test(accion) && !NO_ES_ATENCION_DIRECTA.test(accion)) continue;
+    if (opts.sinAutorizacion && !NO_ES_ATENCION_DIRECTA.test(accion)) {
+      if (ATENCION_DIRECTA.test(accion)) continue;
+      if (ACERCAMIENTO_ESTUDIANTE.test(accion) && !YA_REALIZADO.test(`${accion} ${limpiar(o.observaciones)}`)) continue;
+    }
     if (!accion) continue;
     const clave = accion.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
     if (vistas.has(clave)) continue;
