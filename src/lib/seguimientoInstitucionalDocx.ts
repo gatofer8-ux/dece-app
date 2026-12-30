@@ -42,7 +42,7 @@ const PUNTOS = "………………………………………………..";
 const PUNTOS_CORTOS = "…………………..";
 const PUNTOS_OTRAS = "………………";
 
-function imagenPublica(nombre: string): Buffer | null {
+export function imagenPublica(nombre: string): Buffer | null {
   try {
     const p = path.join(process.cwd(), "public", nombre);
     return fs.existsSync(p) ? fs.readFileSync(p) : null;
@@ -51,7 +51,7 @@ function imagenPublica(nombre: string): Buffer | null {
   }
 }
 
-function imagenDeDataUrl(dataUrl: string | null): { data: Buffer; type: "png" | "jpg" } | null {
+export function imagenDeDataUrl(dataUrl: string | null): { data: Buffer; type: "png" | "jpg" } | null {
   const m = /^data:image\/(png|jpe?g);base64,(.+)$/i.exec(dataUrl || "");
   if (!m) return null;
   try {

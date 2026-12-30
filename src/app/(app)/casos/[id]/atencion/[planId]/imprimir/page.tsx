@@ -11,6 +11,8 @@ import DocumentHeader from "@/components/DocumentHeader";
 import DocumentFooter from "@/components/DocumentFooter";
 import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 import { usaFormatos18d02 } from "@/lib/formatos18d02";
+import { armarDatosPlan, planAtencionInstitucionalActivo } from "@/lib/planAtencionInstitucional";
+import PlanAtencionInstitucionalHoja from "./PlanAtencionInstitucionalHoja";
 
 export default async function ImprimirPlanAtencionPage({ params }: { params: { id: string; planId: string } }) {
   const session = await requireRole(["ADMIN", "DECE"]);
@@ -27,7 +29,8 @@ export default async function ImprimirPlanAtencionPage({ params }: { params: { i
 
   const student = db.prepare("SELECT * FROM students WHERE id = ?").get(caseFile.student_id) as StudentRow;
   const institution = db.prepare("SELECT * FROM institutions WHERE id = ?").get(institutionId) as InstitutionRow;
-  const formato18d02 = usaFormatos18d02(institutionId);
+  const institucional = planAtencionInstitucionalActivo(institutionId);
+  const formato18d02 = !institucional && usaFormatos18d02(institutionId);
   const professional = plan.professional_id
     ? (db.prepare("SELECT * FROM users WHERE id = ?").get(plan.professional_id) as UserRow | undefined)
     : undefined;
@@ -57,7 +60,8 @@ export default async function ImprimirPlanAtencionPage({ params }: { params: { i
   const deceSig = signaturesList[0] || null;
 
   return (
-    <div className="max-w-3xl mx-auto bg-white">
+    <div className="max-w-3xl print:max-w-none mx-auto bg-white">
+      {institucional && <style>{`@media print { @page { size: A4 portrait; margin: 1cm 1.7cm 1cm 2.2cm; } }`}</style>}
       {/* Barra superior con botón único de descarga Word y botón de edición */}
       <div className="no-print p-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between mb-4 rounded-lg">
         <div className="flex items-center gap-3">
@@ -98,6 +102,10 @@ export default async function ImprimirPlanAtencionPage({ params }: { params: { i
       </div>
 
       <div id="printable-content" className="p-8 print:p-0 text-sm">
+        {institucional ? (
+          <PlanAtencionInstitucionalHoja d={armarDatosPlan({ plan, student, institution, professional })} />
+        ) : (
+          <>
         <DocumentHeader
           docKind="plan_atencion"
           title="Plan de Atención Psicosocial y Seguimiento"
@@ -197,6 +205,9 @@ export default async function ImprimirPlanAtencionPage({ params }: { params: { i
           </div>
         </section>
 
+          </>
+        )}
+
         {/* Banner de Custodia de Respaldo Físico */}
         {plan.physical_file_ref && (
           <div className="mt-6 p-2.5 bg-amber-50 border border-amber-300 rounded text-xs text-amber-900 flex items-center justify-between break-inside-avoid">
@@ -236,7 +247,7 @@ export default async function ImprimirPlanAtencionPage({ params }: { params: { i
           </div>
         )}
 
-        <DocumentFooter institution={institution} />
+        {!institucional && <DocumentFooter institution={institution} />}
       </div>
     </div>
   );

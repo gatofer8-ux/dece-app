@@ -4,6 +4,8 @@ import { db } from "@/lib/db";
 import { generateCarePlanDocx } from "@/lib/docxExport";
 import { nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
 import { datosPlanAtencion18d02 } from "@/lib/formatos18d02Atencion";
+import { armarDatosPlan, planAtencionInstitucionalActivo } from "@/lib/planAtencionInstitucional";
+import { generatePlanAtencionInstitucionalDocx } from "@/lib/planAtencionInstitucionalDocx";
 import type {
   CaseCarePlanRow,
   StudentRow,
@@ -58,6 +60,17 @@ export async function GET(
   const professional = plan.professional_id
     ? (db.prepare("SELECT * FROM users WHERE id = ?").get(plan.professional_id) as UserRow | undefined)
     : undefined;
+
+  // Formato propio de la institución (activado en «Formatos de documentos»): manda sobre el del distrito.
+  if (planAtencionInstitucionalActivo(institutionId) && req.nextUrl.searchParams.get("formato") !== "nee") {
+    const buf = await generatePlanAtencionInstitucionalDocx(armarDatosPlan({ plan, student, institution, professional }));
+    return new NextResponse(new Uint8Array(buf), {
+      headers: {
+        "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "Content-Disposition": `attachment; filename="Plan_Atencion_${student.full_name.replace(/[^a-zA-Z0-9-_]/g, "_")}.docx"`,
+      },
+    });
+  }
 
   // Distrito 18D02: plan de atención del distrito (general, o NEE con ?formato=nee).
   if (usaFormatos18d02(institutionId)) {
