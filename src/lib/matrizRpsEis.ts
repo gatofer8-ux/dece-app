@@ -1,6 +1,8 @@
 /**
  * MATRIZ RPS-EIS (act. abril 2026, Distrito 18D01): el Excel que se descarga es el propio formato
- * (templates/matriz_rps_eis.xlsx) con las filas llenas desde la 5; la 4 es el «Ejemplo» del formato.
+ * (templates/matriz_rps_eis.xlsx) con las filas llenas desde la 4, donde el formato traía su «Ejemplo».
+ * La ubicación («No llenar») sale del AMIE con funciones que buscan en la hoja oculta «AMIE», con las mismas
+ * columnas que la matriz zonal de abril 2026; con ÍNDICE/COINCIDIR porque BUSCARX no existe en Excel anteriores.
  * Las columnas con lista desplegable solo admiten una opción idéntica a la de la hoja «LISTA DE DATOS».
  */
 import PizZip from "pizzip";
@@ -13,7 +15,7 @@ import {
 } from "./matrices18d02";
 import { parseJsonArray } from "./riskMatrix";
 import { nivelEducativo } from "./nivelEducativoRps";
-import { columnaANumero, generarXlsx, llenarHoja, rutaHoja, type FilaXlsx } from "./xlsxRelleno";
+import { columnaANumero, escaparXml, generarXlsx, llenarHoja, rutaHoja, type FilaXlsx } from "./xlsxRelleno";
 import type { InstitutionRow, RiskMatrixEntryRow } from "./types";
 
 const SI_NO = ["Si", "No"] as const;
@@ -239,8 +241,8 @@ export function filaRpsEis(c: CasoCompleto, ie: InstitutionRow, conPropuestas = 
   const base = filaCasoRps(nueva ? { ...c, entrada: undefined } : c, ie);
   const fila: FilaXlsx = {};
   for (const [col, v] of Object.entries(base)) if (columnaANumero(col) >= columnaANumero("N")) fila[siguiente(col)] = v;
-  // El formato pide llenar solo el AMIE y el nombre; el resto de la ubicación dice «No llenar».
-  fila.G = (ie.amie_code || "").trim();
+  // Se llena solo el AMIE: el resto de la ubicación lo ponen las funciones del formato.
+  fila.G = (ie.amie_code || "").trim().toUpperCase();
   fila.H = (ie.name || "").trim();
   fila.AI = ""; // «No llenar»
   if (agresora) {
@@ -276,16 +278,47 @@ export function filaRpsEis(c: CasoCompleto, ie: InstitutionRow, conPropuestas = 
   return fila;
 }
 
-export const FILA_INICIAL_RPS = 5;
+export const FILA_INICIAL_RPS = 4;
+
+/** Columna de CASOS → columna de la hoja «AMIE» que busca su función. */
+export const UBICACION_RPS: Record<string, string> = { B: "C", C: "H", D: "K", E: "N", F: "F", H: "B", I: "R", J: "P", K: "S", L: "T", M: "U", N: "V" };
+
+/** Lo que darán las funciones para ese AMIE (texto ya escapado para XML), o null si no está en el catálogo. */
+function ubicacionDelCatalogo(zip: PizZip, amie: string): Record<string, string> | null {
+  if (!/^[A-Z0-9]+$/.test(amie)) return null;
+  const xml = zip.file(rutaHoja(zip, "AMIE"))!.asText();
+  const i = xml.indexOf(`<t>${amie}</t>`);
+  if (i < 0) return null;
+  const fila = xml.slice(xml.lastIndexOf("<row ", i), xml.indexOf("</row>", i));
+  const celdas = Object.fromEntries([...fila.matchAll(/<c r="([A-Z]+)\d+"[^>]*><is><t>([^<]*)/g)].map((m) => [m[1], m[2]]));
+  return Object.fromEntries(Object.entries(UBICACION_RPS).map(([col, origen]) => [col, celdas[origen] || ""]));
+}
 
 export function construirExcelRpsEis(filas: FilaXlsx[]): Buffer {
   const zip = new PizZip(fs.readFileSync(path.join(process.cwd(), "templates", "matriz_rps_eis.xlsx")));
   llenarHoja(zip, "CASOS", FILA_INICIAL_RPS, filas);
   const ruta = rutaHoja(zip, "CASOS");
   let xml = zip.file(ruta)!.asText();
+  const ubicaciones = new Map<string, Record<string, string> | null>();
   filas.forEach((f, i) => {
-    const nivel = nivelEducativo(String(f.Z || ""));
-    if (nivel) xml = xml.replace(new RegExp(`(<c r="AA${FILA_INICIAL_RPS + i}"[^>]*><f>[^<]*</f>)<v ?/>`), (_m, a: string) => `${a}<v>${nivel}</v>`);
+    const r = FILA_INICIAL_RPS + i;
+    const amie = String(f.G || "");
+    if (!ubicaciones.has(amie)) ubicaciones.set(amie, ubicacionDelCatalogo(zip, amie));
+    const ubicacion = ubicaciones.get(amie);
+    // Se guarda también el resultado de cada función: Excel no las calcula en la vista protegida.
+    const resultados: Record<string, string> = { ...ubicacion, X: textoCelda(f.X), AA: nivelEducativo(String(f.Z || "")) };
+    const inicio = xml.indexOf(`<c r="A${r}"`);
+    const fin = xml.indexOf("</row>", inicio);
+    let fila = xml.slice(inicio, fin);
+    for (const [col, v] of Object.entries(resultados)) {
+      if (v) fila = fila.replace(new RegExp(`(<c r="${col}${r}"[^>]*><f>[^<]*</f>)<v></v>`), (_m, c: string) => `${c}<v>${v}</v>`);
+    }
+    // Institución que no está en el catálogo: queda el nombre registrado en SADEX.
+    if (!ubicacion && f.H) {
+      const nombre = escaparXml(String(f.H));
+      fila = fila.replace(new RegExp(`<c r="H${r}"( s="\\d+")?[^>]*>.*?</c>`), (_m, s?: string) => `<c r="H${r}"${s || ""} t="inlineStr"><is><t>${nombre}</t></is></c>`);
+    }
+    xml = xml.slice(0, inicio) + fila + xml.slice(fin);
   });
   zip.file(ruta, xml);
   return generarXlsx(zip);
