@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
-import { PageHeader } from "@/components/ui";
+import { PageHeader, getTodayEcuador } from "@/components/ui";
 import { CASE_STATUS_LABELS, CASE_PRIORITY_LABELS, RISK_TYPE_LABELS, type CaseFileRow, type RiskType } from "@/lib/types";
 import { caseStatusStyle, priorityStyle, riskTypeStyle } from "@/lib/statusColors";
 import { getSelectedSchoolYear } from "@/lib/schoolYear";
 import { getInactiveCases } from "@/lib/caseAlerts";
+import { casosConInformesFaltantes } from "@/lib/informesExternos";
 import { getInstitutionCustodyAudit, getCasesCustodyMap } from "@/lib/physicalCustodyAudit";
 import DashboardCharts from "@/components/DashboardCharts";
 import KpiCard from "@/components/KpiCard";
@@ -105,6 +106,13 @@ export default async function DashboardPage() {
     inactivitySummary = getInactiveCases(institutionId, 30);
   } catch (err) {
     console.error("[dashboard] Error consultando casos inactivos:", err);
+  }
+
+  let sinInformeExterno = 0;
+  try {
+    sinInformeExterno = casosConInformesFaltantes(institutionId, getTodayEcuador()).size;
+  } catch (err) {
+    console.error("[dashboard] Error consultando informes externos:", err);
   }
 
   // 7. Estadísticas por Tipo de Riesgo
@@ -269,6 +277,17 @@ export default async function DashboardPage() {
           >
             <span>📨</span> Atender casos rezagados ({inactivitySummary.alertCasesCount}) →
           </Link>
+        </div>
+      )}
+
+      {/* Informe mensual del acompañamiento externo que no consta (Art. 21, Acuerdo 00044-A) */}
+      {sinInformeExterno > 0 && (
+        <div className="p-4 bg-rose-50 border-l-4 border-rose-500 rounded-r-xl text-xs text-rose-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+          <div>
+            <div className="font-bold text-sm">📄 {sinInformeExterno} caso(s) sin el informe mensual del acompañamiento externo</div>
+            <p className="text-rose-800 mt-0.5">El representante no autorizó la atención y no consta su informe de al menos un mes.</p>
+          </div>
+          <Link href="/casos?alerta=informe_externo" className="btn-secondary text-xs font-bold shrink-0">Ver casos →</Link>
         </div>
       )}
 

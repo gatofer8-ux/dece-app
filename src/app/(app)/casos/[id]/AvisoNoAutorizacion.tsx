@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { formatDate } from "@/components/ui";
+import { formatDate, getTodayEcuador } from "@/components/ui";
+import { estadoInformesExternos, etiquetaMes } from "@/lib/informesExternos";
 import { MIN_MOTIVO_RIESGO } from "@/lib/acercamientoEstudiante";
 import type { ConsentimientoCaso } from "@/lib/consentimientoCaso";
 import { registrarRiesgoSinAutorizacion } from "./acercamiento-actions";
@@ -7,6 +8,7 @@ import { registrarRiesgoSinAutorizacion } from "./acercamiento-actions";
 /** Aviso permanente: el representante no autorizó y el DECE no puede acercarse al estudiante. */
 export function AvisoNoAutorizacion({ caseId, negativa }: { caseId: string; negativa: ConsentimientoCaso | null }) {
   if (!negativa) return null;
+  const faltan = estadoInformesExternos(caseId, getTodayEcuador())?.faltan ?? [];
   return (
     <div role="alert" className="mb-4 rounded-r-md border-l-4 border-rose-600 bg-rose-50 p-4 text-rose-900">
       <h3 className="text-sm font-semibold">⛔ El representante NO AUTORIZÓ la atención psicosocial ({formatDate(negativa.fecha)})</h3>
@@ -24,6 +26,12 @@ export function AvisoNoAutorizacion({ caseId, negativa }: { caseId: string; nega
         <Link href={`/casos/${caseId}/hecho-violencia/nueva`} className="font-semibold underline">reporte de hecho de violencia</Link> y remítalo a la
         máxima autoridad para activar la ruta por negligencia (Art. 21, Acuerdo MINEDEC-MINEDEC-2026-00044-A).
       </p>
+      {faltan.length > 0 && (
+        <p className="mt-2 text-xs font-semibold">
+          ⚠️ No consta el informe de: {faltan.map(etiquetaMes).join(", ")}.{" "}
+          <Link href={`/casos/${caseId}#informes-externos`} className="underline">Registrar un informe recibido</Link>
+        </p>
+      )}
     </div>
   );
 }
