@@ -195,10 +195,10 @@ export function membreteDocx(inst: { nombre: string; lema: string; anioLectivo: 
                   transformation: { width: 60, height: 60 },
                   floating: {
                     horizontalPosition: { relative: HorizontalPositionRelativeFrom.MARGIN, offset: 365760 },
-                    verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: -40000 },
+                    verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: 95000 },
                     behindDocument: true,
                     allowOverlap: true,
-                    // Por encima de la franja del Gobierno, que le tapaba la parte superior.
+                    // Por encima de la franja del Gobierno (le tapaba la parte superior) y debajo de su logotipo.
                     zIndex: 10_000_000,
                   },
                 }),
