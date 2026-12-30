@@ -22,6 +22,7 @@ import { getFichaTemplateName, removeFichaTemplate, saveFichaTemplate, setFichaM
 import { setSeguimientoFormat } from "@/lib/seguimientoInstitucional";
 import { setDerivacionInstitucionalActiva } from "@/lib/derivacionInstitucional";
 import { setInformeCasoActivo } from "@/lib/informeCasoTutor";
+import { setPlanAtencionInstitucionalActivo } from "@/lib/planAtencionInstitucional";
 
 export interface FormatState {
   error: string | null;
@@ -169,4 +170,14 @@ export async function setDerivacionInstitucionalAction(_prev: FormatState, formD
   logAudit({ userId: session.user.id, action: "EDITAR", entityType: "InstitutionDocumentFormat", entityId: institutionId, details: `Ficha de derivación institucional: ${activo ? "activada" : "desactivada"}`, institutionId });
   revalidatePath(PATH);
   return { error: null, ok: activo ? "Ficha de derivación de la institución activada." : "Se usará la ficha de derivación general." };
+}
+
+export async function setPlanAtencionInstitucionalAction(_prev: FormatState, formData: FormData): Promise<FormatState> {
+  const session = await requireRole(["ADMIN", "DECE"]);
+  const institutionId = requireInstitutionId(session);
+  const activo = formData.get("activo") === "on";
+  setPlanAtencionInstitucionalActivo(institutionId, session.user.id, activo);
+  logAudit({ userId: session.user.id, action: "EDITAR", entityType: "InstitutionDocumentFormat", entityId: institutionId, details: `Plan de atención institucional: ${activo ? "activado" : "desactivado"}`, institutionId });
+  revalidatePath(PATH);
+  return { error: null, ok: activo ? "Plan de atención de la institución activado." : "Se usará el plan de atención general." };
 }

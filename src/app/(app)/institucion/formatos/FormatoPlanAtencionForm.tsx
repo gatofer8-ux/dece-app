@@ -1,0 +1,42 @@
+"use client";
+
+import { useFormState, useFormStatus } from "react-dom";
+import { useToastOnChange } from "@/components/Toast";
+import { setPlanAtencionInstitucionalAction, type FormatState } from "./actions";
+
+const initial: FormatState = { error: null, ok: null };
+
+function Guardar() {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" disabled={pending} className="btn-secondary text-xs disabled:opacity-60">
+      {pending ? "Guardando..." : "Guardar"}
+    </button>
+  );
+}
+
+/** Activa el plan de atención con el formato de la institución. */
+export default function FormatoPlanAtencionForm({ activo }: { activo: boolean }) {
+  const [state, action] = useFormState(setPlanAtencionInstitucionalAction, initial);
+  useToastOnChange(state.error, "error");
+  useToastOnChange(state.ok, "success");
+  return (
+    <section className="card p-5 space-y-3">
+      <h2 className="text-sm font-semibold">Plan de atención psicosocial</h2>
+      <form action={action} className="space-y-2 text-sm">
+        <label className="flex items-start gap-2">
+          <input type="checkbox" name="activo" defaultChecked={activo} className="mt-1" />
+          <span>
+            <span className="font-medium">Usar el plan de atención de la institución</span>
+            <span className="block text-xs text-slate-500">
+              Hoja A4 con membrete institucional y una sola tabla: datos informativos, resumen del diagnóstico, tipos de intervención, acciones
+              para implementar y firma del profesional que elabora el plan. Se usa en la vista de impresión y en la descarga Word; el formulario
+              del plan no cambia. Si no se marca, se usa el plan general.
+            </span>
+          </span>
+        </label>
+        <Guardar />
+      </form>
+    </section>
+  );
+}
