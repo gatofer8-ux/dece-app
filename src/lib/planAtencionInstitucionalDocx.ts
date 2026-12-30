@@ -22,6 +22,7 @@ import {
   WidthType,
 } from "docx";
 import { COLUMNAS_PLAN, TEXTOS_PLAN, type DatosPlanInstitucional } from "./planAtencionInstitucional";
+import { injectStandardsIntoDocx } from "./docxStandards";
 import { imageSize } from "./entrevistaPreguntasDocx";
 import { imagenDeDataUrl, imagenPublica } from "./seguimientoInstitucionalDocx";
 
@@ -203,5 +204,5 @@ export async function generatePlanAtencionInstitucionalDocx(d: DatosPlanInstituc
       },
     ],
   });
-  return Buffer.from(await Packer.toBuffer(doc));
+  return injectStandardsIntoDocx(await Packer.toBuffer(doc), "plan_atencion", { font: FONT, afterLast: 80 });
 }
