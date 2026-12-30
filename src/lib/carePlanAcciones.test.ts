@@ -103,3 +103,21 @@ it("sin autorización se conserva la contención en situación de crisis", () =>
   );
   expect(r.map((a) => a.accion)).toEqual(["Contención emocional en situación de crisis, cuando se presente."]);
 });
+
+it("sin autorización no programa entrevistas ni diálogos con el estudiante, salvo riesgo", () => {
+  const permitidas = [
+    "Entrevista con la representante legal de la estudiante.",
+    "Reunión con docentes sobre el estudiante.",
+    "Diálogo con la estudiante en situación de riesgo.",
+    "Entrevista al estudiante realizada antes de la negativa.",
+  ];
+  const r = leerAccionesPlan(
+    JSON.stringify({ acciones: [
+      { accion: "Entrevista semiestructurada a la estudiante." },
+      { accion: "Diálogo con el estudiante para conocer su situación." },
+      ...permitidas.map((accion) => ({ accion })),
+    ] }),
+    { ...OPTS, sinAutorizacion: true }
+  );
+  expect(r.map((a) => a.accion)).toEqual(permitidas);
+});

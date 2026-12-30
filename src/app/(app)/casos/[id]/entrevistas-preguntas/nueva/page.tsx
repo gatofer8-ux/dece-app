@@ -2,7 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
-import { PageHeader } from "@/components/ui";
+import { PageHeader, getTodayEcuador } from "@/components/ui";
+import { frenoAcercamiento } from "@/lib/acercamientoEstudiante";
+import { FrenoEntrevistaEstudiante } from "../../AvisoNoAutorizacion";
 import { formatStudentCourseFull } from "@/lib/studentCourse";
 import { getInterviewFormat } from "@/lib/entrevistaPreguntasFormat";
 import { TIPOS_ENTREVISTA, tipoEntrevista } from "@/lib/entrevistaPreguntas";
@@ -16,7 +18,7 @@ export default async function NuevaEntrevistaPreguntasPage({
   searchParams,
 }: {
   params: { id: string };
-  searchParams: { tipo?: string };
+  searchParams: { tipo?: string; falta?: string };
 }) {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
@@ -28,6 +30,16 @@ export default async function NuevaEntrevistaPreguntasPage({
   const tipo = tipoEntrevista(searchParams.tipo);
   const fija = TIPOS_ENTREVISTA[tipo].estructura;
   const structure = fija ?? getInterviewFormat(institutionId).structure;
+  // Sin autorización, solo se entrevista al estudiante si consta una situación de riesgo.
+  const freno = tipo === "ESTUDIANTE" ? frenoAcercamiento(caseFile.id, getTodayEcuador()) : null;
+  if (freno) {
+    return (
+      <div className="space-y-4">
+        <PageHeader title={structure.title} description={`${student.full_name} — ${caseFile.code}`} />
+        <FrenoEntrevistaEstudiante caseId={caseFile.id} negativa={freno} formato="preguntas" falta={searchParams.falta === "1"} />
+      </div>
+    );
+  }
   // Quién responde: el estudiante, el representante legal marcado en la ficha o el docente tutor del curso.
   let nombre = student.full_name;
   if (tipo === "REPRESENTANTE") nombre = studentFichaData(student).authName;

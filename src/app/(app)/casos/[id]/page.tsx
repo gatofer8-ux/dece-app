@@ -87,6 +87,8 @@ import { deleteQuestionInterview } from "./entrevistas-preguntas/actions";
 import { TIPOS_ENTREVISTA, tipoEntrevista } from "@/lib/entrevistaPreguntas";
 import { DECISION_ETIQUETA, decisionConsentimiento } from "@/lib/consentimientoPsicosocial";
 import { deleteConsentimiento } from "./consentimiento/actions";
+import { AvisoNoAutorizacion } from "./AvisoNoAutorizacion";
+import { negativaVigente } from "@/lib/acercamientoEstudiante";
 import { createReferral, updateReferralStatus, deleteReferral } from "../../derivaciones/actions";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
@@ -533,6 +535,7 @@ export default async function CasoDetallePage({
 
   return (
     <div>
+      {caseFile.status !== "CERRADO" && <AvisoNoAutorizacion caseId={caseFile.id} negativa={negativaVigente(caseFile.id)} />}
       {!hasChecklist && caseFile.status !== "CERRADO" && (
         <div className="mb-4 bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-md">
           <div className="flex items-start">
