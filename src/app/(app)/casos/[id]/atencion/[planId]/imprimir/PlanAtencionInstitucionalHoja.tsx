@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { getDocumentStandards } from "@/lib/documentStandards";
 import { COLUMNAS_PLAN, TEXTOS_PLAN, type DatosPlanInstitucional } from "@/lib/planAtencionInstitucional";
 
 const celda: React.CSSProperties = { border: "1px solid #000", padding: "0 6.5px", verticalAlign: "middle", whiteSpace: "pre-wrap" };
@@ -82,6 +83,12 @@ export default function PlanAtencionInstitucionalHoja({ d }: { d: DatosPlanInsti
         <tbody>
           <tr>
             <td style={{ padding: `0 ${MARGEN_DER}px 0 ${MARGEN_IZQ}px`, verticalAlign: "top" }}>
+              {/* Estándar de calidad que evidencia el documento, con el mismo tamaño que en el Word (7 pt). */}
+              {getDocumentStandards("plan_atencion").map((s) => (
+                <p key={s.code} style={{ fontSize: "9.33px", margin: "0 0 4px" }}>
+                  <b>{s.code}</b> {s.text}
+                </p>
+              ))}
               <TablaPlan d={d} />
             </td>
           </tr>

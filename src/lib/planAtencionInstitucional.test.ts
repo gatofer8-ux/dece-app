@@ -75,6 +75,10 @@ describe("plan de atención en el formato de la institución", () => {
     const zip = new PizZip(buf);
     const xml = zip.file("word/document.xml")!.asText();
     expect(xml.match(/<w:tbl>/g)).toHaveLength(1);
+    // El estándar de calidad va una vez, entre el membrete y la tabla.
+    const antesDeLaTabla = xml.slice(0, xml.indexOf("<w:tbl>")).replace(/<[^>]+>/g, "");
+    expect(antesDeLaTabla).toContain("E.D3.C1.DE12. Realiza la intervención de estudiantes que requieren atención psicosocial.");
+    expect(xml.match(/E\.D3\.C1\.DE12/g)).toHaveLength(1);
     expect([...xml.matchAll(/<w:gridCol w:w="(\d+)"/g)].map((m) => Number(m[1]))).toEqual([2363, 1034, 709, 709, 1276, 3402]);
     const filas = [...xml.matchAll(/<w:tr>[\s\S]*?<\/w:tr>|<w:tr [\s\S]*?<\/w:tr>/g)].map((f) =>
       [...f[0].matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)].map((c) => [...c[0].matchAll(/<w:t(?: [^>]*)?>([^<]*)/g)].map((x) => x[1]).join(""))
