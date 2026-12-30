@@ -53,6 +53,7 @@ export const INSTITUTION_SCOPED_TABLES = new Set<string>([
   "eneis_fichas_tecnicas",
   "eneis_informes",
   "eneis_informes_dece",
+  "external_care_reports",
   "institution_course_quotas",
   "intern_attendances",
   "interns",

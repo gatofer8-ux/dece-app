@@ -88,6 +88,7 @@ import { TIPOS_ENTREVISTA, tipoEntrevista } from "@/lib/entrevistaPreguntas";
 import { DECISION_ETIQUETA, decisionConsentimiento } from "@/lib/consentimientoPsicosocial";
 import { deleteConsentimiento } from "./consentimiento/actions";
 import { AvisoNoAutorizacion } from "./AvisoNoAutorizacion";
+import InformesExternosSection from "./InformesExternosSection";
 import { negativaVigente } from "@/lib/acercamientoEstudiante";
 import { createReferral, updateReferralStatus, deleteReferral } from "../../derivaciones/actions";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
@@ -117,7 +118,7 @@ export default async function CasoDetallePage({
   searchParams,
 }: {
   params: { id: string };
-  searchParams?: { checklist_guardado?: string; checklist_error?: string };
+  searchParams?: { checklist_guardado?: string; checklist_error?: string; informe?: string };
 }) {
   const session = await requireRole(["ADMIN", "DECE"]);
   const institutionId = requireInstitutionId(session);
@@ -973,6 +974,8 @@ export default async function CasoDetallePage({
               )}
             </div>
           </section>
+
+          <InformesExternosSection caseId={caseFile.id} error={searchParams?.informe === "error"} />
 
           {/* Fichas de observación psicosocial */}
           <section className="card p-5">

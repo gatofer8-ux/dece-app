@@ -2,7 +2,7 @@ import { parseStudentRole, STUDENT_ROLE_LABELS } from "@/lib/studentRole";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
-import { PageHeader, EmptyState, formatDate } from "@/components/ui";
+import { PageHeader, EmptyState, formatDate, getTodayEcuador } from "@/components/ui";
 import {
   CASE_STATUS_LABELS,
   CASE_PRIORITY_LABELS,
@@ -12,6 +12,7 @@ import {
 import { priorityStyle, caseStatusStyle, riskTypeStyle } from "@/lib/statusColors";
 import { getUserCoverage, buildCoverageSqlFilter } from "@/lib/distributivo";
 import { getInactiveCases } from "@/lib/caseAlerts";
+import { casosConInformesFaltantes, etiquetaMes } from "@/lib/informesExternos";
 import { getCasesCustodyMap } from "@/lib/physicalCustodyAudit";
 
 export default async function CasosPage({
@@ -78,6 +79,17 @@ export default async function CasosPage({
     console.error("[casos] Error consultando casos inactivos:", err);
   }
   const inactiveMap = new Map(inactivitySummary.cases.map((c) => [c.id, c]));
+
+  let informesFaltantes = new Map<string, string[]>();
+  try {
+    informesFaltantes = casosConInformesFaltantes(institutionId, getTodayEcuador());
+  } catch (err) {
+    console.error("[casos] Error consultando informes externos:", err);
+  }
+  const conInformeFaltante = cases.filter((c) => informesFaltantes.has(c.id)).length;
+  if (alerta === "informe_externo") {
+    cases = cases.filter((c) => informesFaltantes.has(c.id));
+  }
 
   if (alerta === "sin_contacto") {
     cases = cases.filter((c) => inactiveMap.has(c.id));
@@ -148,6 +160,18 @@ export default async function CasosPage({
             className="btn-primary text-xs font-bold px-3 py-1.5 bg-amber-700 hover:bg-amber-800 text-white shrink-0 flex items-center gap-1"
           >
             <span>👁️</span> Ver casos en riesgo ({inactivitySummary.alertCasesCount}) →
+          </Link>
+        </div>
+      )}
+
+      {/* Representante que no autorizó y no ha entregado el informe mensual (Art. 21, Acuerdo 00044-A) */}
+      {(conInformeFaltante > 0 || alerta === "informe_externo") && (
+        <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-900 flex items-center justify-between gap-2">
+          <span>
+            📄 <strong>{conInformeFaltante} caso(s) sin el informe mensual</strong> del acompañamiento psicológico externo (representante que no autorizó).
+          </span>
+          <Link href={alerta === "informe_externo" ? "/casos" : "/casos?alerta=informe_externo"} className="text-rose-700 hover:underline font-bold shrink-0">
+            {alerta === "informe_externo" ? "Quitar filtro ✕" : "Ver casos →"}
           </Link>
         </div>
       )}
@@ -241,6 +265,14 @@ export default async function CasosPage({
                     <Link href={`/casos/${c.id}`} className="font-medium text-brand-700 hover:underline block">
                       {c.code}
                     </Link>
+                    {informesFaltantes.has(c.id) && (
+                      <span
+                        className="mr-1 inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-900 border border-rose-300 whitespace-nowrap"
+                        title={`No consta el informe de: ${informesFaltantes.get(c.id)?.map(etiquetaMes).join(", ")}`}
+                      >
+                        📄 falta informe externo
+                      </span>
+                    )}
                     {inactiveMap.has(c.id) && (
                       <span
                         className="inline-block mt-0.5 text-[10px] font-bold px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap"
