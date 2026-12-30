@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { derivacionInstitucionalActiva } from "@/lib/derivacionInstitucional";
 import { AvisoNoAutorizacion } from "../../AvisoNoAutorizacion";
 import { negativaVigente } from "@/lib/acercamientoEstudiante";
 import { db } from "@/lib/db";
@@ -36,6 +37,7 @@ export default async function NuevaDerivacionPage({ params }: { params: { id: st
       <AvisoNoAutorizacion caseId={caseFile.id} negativa={negativaVigente(caseFile.id)} />
       <ReferralForm
         caseId={caseFile.id}
+        conAntecedentes={derivacionInstitucionalActiva(institutionId)}
         defaultElaboratedBy={defaults?.deceProfessional.fullName || session.user.name || ""}
         defaultAge={computeAge(student.birth_date)}
         defaultDistrictOfficeLabel={institution.district ? `DIRECCIÓN DISTRITAL DE EDUCACIÓN ${institution.district}` : ""}

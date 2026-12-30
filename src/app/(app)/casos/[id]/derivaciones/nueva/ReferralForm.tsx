@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useFormState, useFormStatus } from "react-dom";
 import { useToastOnChange } from "@/components/Toast";
 import { createOfficialReferral, updateOfficialReferral, type ActionState } from "../../../../derivaciones/actions";
-import { DESTINATION_OPTIONS, DESTINATION_GROUP_LABELS } from "@/lib/referral";
+import { DESTINATION_OPTIONS, DESTINATION_GROUP_LABELS, PLANTILLA_ANTECEDENTES, antecedentesPropios } from "@/lib/referral";
 import type { ReferralRow } from "@/lib/types";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
@@ -30,12 +30,15 @@ export default function ReferralForm({
   defaultAge,
   defaultDistrictOfficeLabel,
   initialData,
+  conAntecedentes = false,
 }: {
   caseId: string;
   defaultElaboratedBy: string;
   defaultAge?: string;
   defaultDistrictOfficeLabel?: string;
   initialData?: ReferralRow;
+  /** El formato de la institución tiene un apartado propio de antecedentes. */
+  conAntecedentes?: boolean;
 }) {
   const isEditing = !!initialData;
   const formHandler = isEditing
@@ -231,6 +234,26 @@ export default function ReferralForm({
           className="textarea"
         />
       </div>
+
+      {conAntecedentes && (
+        <div>
+          <div className="flex items-center justify-between">
+            <label className="label text-xs" htmlFor="referral-antecedentes">Antecedentes familiares, sociales y académicos</label>
+            <div className="flex items-center gap-2">
+              <VoiceDictationButton targetId="referral-antecedentes" />
+              <AIAssistButton targetId="referral-antecedentes" caseId={caseId} fieldLabel="Antecedentes familiares, sociales y académicos en la ficha de derivación" />
+            </div>
+          </div>
+          <p className="text-xs text-slate-400 mb-1">Escriba después de cada apartado. No repita la situación actual.</p>
+          <textarea
+            id="referral-antecedentes"
+            name="background_summary"
+            defaultValue={(initialData && antecedentesPropios(initialData)) || PLANTILLA_ANTECEDENTES}
+            rows={5}
+            className="textarea"
+          />
+        </div>
+      )}
 
       <div>
         <div className="flex items-center justify-between">

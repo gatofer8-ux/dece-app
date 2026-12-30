@@ -542,6 +542,16 @@ export async function draftText(opts: {
       "5. NO emitas juicios de valor ni diagnósticos clínicos nosológicos definitivos.\n"
     : "";
 
+  const isReferralBackground = opts.fieldLabel.toLowerCase().includes("antecedentes familiares, sociales y académicos");
+
+  const referralBackgroundRule = isReferralBackground
+    ? "\nREGLA OBLIGATORIA PARA 'ANTECEDENTES' EN FICHA DE DERIVACIÓN:\n" +
+      "1. Devuelve EXACTAMENTE tres líneas, en este orden, que empiezan con 'Familiar: ', 'Social: ' y 'Académica: '.\n" +
+      "2. En cada una, 1 a 2 oraciones breves, objetivas y en tercera persona, SOLO con lo que consta en el expediente.\n" +
+      "3. Si de un apartado no consta información, escribe después de los dos puntos 'No consta información en el expediente.'. No la supongas.\n" +
+      "4. NO repitas la situación actual ni emitas diagnósticos.\n"
+    : "";
+
   const isReferralObservations =
     opts.fieldLabel.toLowerCase().includes("observaciones") &&
     (opts.fieldLabel.toLowerCase().includes("derivaci") ||
@@ -609,6 +619,7 @@ E. Sé preciso y realista: propuestas y compromisos verificables, con responsabl
   ${interviewCommitmentRule}
   ${referralActionsRule}
   ${currentSituationRule}
+  ${referralBackgroundRule}
   ${referralObservationsRule}
   ${actionDescriptionRule}
   ${actionObservationsRule}

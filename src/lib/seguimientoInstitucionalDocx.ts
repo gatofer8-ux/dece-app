@@ -198,6 +198,8 @@ export function membreteDocx(inst: { nombre: string; lema: string; anioLectivo: 
                     verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: -40000 },
                     behindDocument: true,
                     allowOverlap: true,
+                    // Por encima de la franja del Gobierno, que le tapaba la parte superior.
+                    zIndex: 10_000_000,
                   },
                 }),
               ]
