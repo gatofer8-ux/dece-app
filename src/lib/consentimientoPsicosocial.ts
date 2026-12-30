@@ -2,6 +2,7 @@
 // del DECE, sección "La intervención"), con el formato institucional del Ministerio:
 // datos informativos, AUTORIZO / NO AUTORIZO con el motivo y firmas.
 import { W, SIDE, buildMineducDocx, cell, para, row, run, type MineducBase } from "./entrevistaPreguntasMineduc";
+import { CLAUSULA_NO_AUTORIZO } from "./articulo21";
 
 export type DecisionConsentimiento = "AUTORIZO" | "NO_AUTORIZO" | "PENDIENTE";
 
@@ -79,7 +80,7 @@ export function buildConsentimientoBody(d: ConsentimientoDocData): string {
     row(300, cell(label("Teléfono de representante:", d.phone), { width: C1, vAlign: "center" }) + cell(label("Fecha:", d.date), { width: C2, vAlign: "center" })),
     title("Consentimiento informado"),
     // Con líneas para llenar a mano, el texto va alineado a la izquierda para que no se estire.
-    row(3000, cell(bodyPara(texto, conLineas ? "left" : "both") + bodyPara(aclaracion), { width: W, span: 2 })),
+    row(3000, cell(bodyPara(texto, conLineas ? "left" : "both") + bodyPara(aclaracion) + bodyPara(run(CLAUSULA_NO_AUTORIZO)), { width: W, span: 2 })),
     title("Firmas"),
     row(
       1300,

@@ -284,7 +284,7 @@ export function validarPropuestas(opts: {
       (inicioIso || fechasFuentes[fechasFuentes.length - 1]) >= opts.sinAutorizacionDesde &&
       esAtencionPsicosocialDirecta(descripcion, txt(p.ejecutor, 200))
     ) {
-      rechazar(`El representante no autorizó la atención psicosocial (${aDmy(opts.sinAutorizacionDesde)}): no se registra como brindada por el DECE, salvo contención en situación de crisis.`);
+      rechazar(`El representante no autorizó la atención psicosocial (${aDmy(opts.sinAutorizacionDesde)}): no se registra como brindada por el DECE, salvo en situación de riesgo o de crisis.`);
       continue;
     }
     let fin = txt(p.fin, 20);

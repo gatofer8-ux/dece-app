@@ -34,7 +34,7 @@ export const ETIQUETA_DECISION: Record<DecisionPlan, string> = {
 export const AVISO_CONSENTIMIENTO: Record<DecisionPlan, string | undefined> = {
   AUTORIZO: undefined,
   NO_AUTORIZO:
-    "El representante NO autorizó la atención psicosocial: el plan se limita a registrar la decisión, orientar sobre servicios externos, el acercamiento al estudiante y la contención solo en situación de riesgo o de crisis, el seguimiento institucional y las obligaciones de protección. Se omitió la intervención psicosocial programada del DECE.",
+    "El representante NO autorizó la atención psicosocial: el plan se limita a registrar la decisión, el acta de compromiso, verificar el informe mensual del acompañamiento psicológico externo (Art. 21, Acuerdo 00044-A), el acercamiento al estudiante y la contención solo en situación de riesgo o de crisis, el seguimiento institucional y las obligaciones de protección. Se omitió la intervención psicosocial programada del DECE.",
   PENDIENTE: "El consentimiento informado está pendiente de firma: la atención psicosocial directa queda sujeta a que el representante la autorice.",
   SIN_REGISTRO: "No hay consentimiento informado registrado: la atención psicosocial directa queda sujeta a que el representante la autorice.",
 };

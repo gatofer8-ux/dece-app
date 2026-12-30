@@ -52,6 +52,8 @@ describe("consentimiento informado para la atención psicosocial", () => {
       "Lic. Profesional Ejemplo",
       "0000000002",
       "uso exclusivo del DECE",
+      "informar mensualmente del acompañamiento psicológico externo",
+      "activar inmediatamente la ruta por negligencia",
     ]) {
       expect(body).toContain(s);
     }

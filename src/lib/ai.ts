@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { REGLA_SIN_INVENTAR } from "./sinInventar";
+import { REGLA_IA_ART21 } from "./articulo21";
 import { pseudonymize } from "./aiPrivacy";
 import { generoEnTexto, reglaGeneroSistema, corregirGeneroEstudiante, lineaGeneroEstudiante } from "./generoEstudiante";
 import { REPRESENTATIVE_AWARENESS_NOTE } from "./interviewDefaults";
@@ -1800,7 +1801,8 @@ export async function draftCarePlanActions(opts: {
 - NO incluyas atención psicosocial programada del DECE al estudiante ni a la familia: ni sesiones de contención, ni orientación o acompañamiento psicosocial, ni fortalecimiento socioemocional, ni proyecto de vida, ni intervención individual o familiar.
 - El DECE NO se acerca al estudiante: tampoco programes entrevistas, diálogos ni reuniones con él o ella. Si el expediente documenta una entrevista anterior a la negativa, puedes incluirla indicando que ya fue realizada.
 - Excepción: en SITUACIÓN DE RIESGO O DE CRISIS sí se permite acercarse al estudiante y brindar contención emocional sin autorización. Inclúyela como una acción «Contención emocional en situación de riesgo o de crisis, cuando se presente», con tiempo del año lectivo y sin frecuencia; en observaciones, que se informa al representante.
-- Sí corresponde: registrar la no autorización y su motivo en el expediente; informar al representante sobre la importancia de la atención y sobre servicios externos disponibles, respetando su decisión; derivar a atención externa si el representante lo acepta; seguimiento institucional de asistencia, rendimiento y convivencia con el docente tutor dentro de sus funciones; participación del estudiante en las actividades preventivas generales de su curso.
+- Sí corresponde: registrar la no autorización y su motivo en el expediente; informar al representante sobre la importancia de la atención y sobre servicios externos disponibles; suscribir con él o ella el acta de compromiso; derivar a atención externa; verificar el informe mensual que debe entregar sobre el acompañamiento psicológico externo; seguimiento institucional de asistencia, rendimiento y convivencia con el docente tutor dentro de sus funciones; participación del estudiante en las actividades preventivas generales de su curso.
+${REGLA_IA_ART21}
 - La decisión del representante NO suspende las obligaciones de protección: si el expediente registra indicios de violencia o vulneración de derechos, incluye la activación del protocolo y la notificación a la autoridad o instancia que corresponda.`
       : opts.consentimiento === "PENDIENTE" || opts.consentimiento === "SIN_REGISTRO"
         ? `CONSENTIMIENTO INFORMADO: ${opts.consentimiento === "PENDIENTE" ? "registrado pero PENDIENTE de la firma y decisión del representante" : "aún no registrado"}. No digas que está firmado ni autorizado. Incluye como acción obtener la firma del consentimiento y deja la atención psicosocial directa sujeta a esa autorización (dilo en las observaciones).`

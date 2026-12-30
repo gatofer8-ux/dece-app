@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { AvisoNoAutorizacion } from "../../AvisoNoAutorizacion";
+import { negativaVigente } from "@/lib/acercamientoEstudiante";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
@@ -31,6 +33,7 @@ export default async function NuevaDerivacionPage({ params }: { params: { id: st
   return (
     <div>
       <PageHeader title="Ficha de derivación" description={`${student.full_name} — ${caseFile.code}`} />
+      <AvisoNoAutorizacion caseId={caseFile.id} negativa={negativaVigente(caseFile.id)} />
       <ReferralForm
         caseId={caseFile.id}
         defaultElaboratedBy={defaults?.deceProfessional.fullName || session.user.name || ""}

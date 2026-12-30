@@ -11,6 +11,7 @@ import { lineaGeneroEstudiante } from "@/lib/generoEstudiante";
 import { getSelectedSchoolYear } from "@/lib/schoolYear";
 import { NUMBERED_REPORT_TYPES } from "@/lib/reportNumberingShared";
 import { INTERVENTION_TYPE_OPTIONS, type CarePlanAction } from "@/lib/carePlan";
+import { conAccionesArt21 } from "@/lib/articulo21";
 import { leerAccionesPlan, mesAnio, rangoMeses, textoHitos, AVISO_CONSENTIMIENTO, ETIQUETA_DECISION, type DecisionPlan, type HitoExpediente } from "@/lib/carePlanAcciones";
 import type { CaseFileRow, StudentRow } from "@/lib/types";
 
@@ -173,5 +174,7 @@ export async function generarAccionesPlanAtencion(params: {
     sinAutorizacion: consentimiento.decision === "NO_AUTORIZO",
   });
   if (acciones.length === 0) return { error: "La IA no devolvió acciones válidas. Intente de nuevo." };
-  return { acciones, aviso: AVISO_CONSENTIMIENTO[consentimiento.decision] };
+  const finales =
+    consentimiento.decision === "NO_AUTORIZO" ? conAccionesArt21(acciones, rangoMeses(fechaPlan, fin), mesAnio(fechaPlan)) : acciones;
+  return { acciones: finales, aviso: AVISO_CONSENTIMIENTO[consentimiento.decision] };
 }

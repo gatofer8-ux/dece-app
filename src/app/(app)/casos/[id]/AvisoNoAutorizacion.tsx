@@ -18,6 +18,12 @@ export function AvisoNoAutorizacion({ caseId, negativa }: { caseId: string; nega
         <Link href={`/casos/${caseId}/corresponsabilidad/nueva`} className="font-semibold underline">acta de compromiso</Link>
         ), el seguimiento institucional con docentes y, si hay indicios de vulneración de derechos, activar el protocolo.
       </p>
+      <p className="mt-1 text-xs">
+        <strong>El representante debe informar cada mes</strong> del acompañamiento psicológico externo del estudiante. Si no firma el acta o no
+        informa mensualmente, elabore el{" "}
+        <Link href={`/casos/${caseId}/hecho-violencia/nueva`} className="font-semibold underline">reporte de hecho de violencia</Link> y remítalo a la
+        máxima autoridad para activar la ruta por negligencia (Art. 21, Acuerdo MINEDEC-MINEDEC-2026-00044-A).
+      </p>
     </div>
   );
 }
