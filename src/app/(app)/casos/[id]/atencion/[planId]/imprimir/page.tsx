@@ -60,8 +60,7 @@ export default async function ImprimirPlanAtencionPage({ params }: { params: { i
   const deceSig = signaturesList[0] || null;
 
   return (
-    <div className="max-w-3xl print:max-w-none mx-auto bg-white">
-      {institucional && <style>{`@media print { @page { size: A4 portrait; margin: 1cm 1.7cm 1cm 2.2cm; } }`}</style>}
+    <div className={`${institucional ? "max-w-[794px]" : "max-w-3xl"} print:max-w-none mx-auto bg-white`}>
       {/* Barra superior con botón único de descarga Word y botón de edición */}
       <div className="no-print p-3 bg-slate-100 border-b border-slate-200 flex items-center justify-between mb-4 rounded-lg">
         <div className="flex items-center gap-3">
@@ -101,7 +100,7 @@ export default async function ImprimirPlanAtencionPage({ params }: { params: { i
         <GuiaArchivoFisico documento="plan_atencion" />
       </div>
 
-      <div id="printable-content" className="p-8 print:p-0 text-sm">
+      <div id="printable-content" className={`${institucional ? "" : "p-8"} print:p-0 text-sm`}>
         {institucional ? (
           <PlanAtencionInstitucionalHoja d={armarDatosPlan({ plan, student, institution, professional })} />
         ) : (

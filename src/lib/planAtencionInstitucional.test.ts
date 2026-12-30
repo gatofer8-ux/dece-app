@@ -60,7 +60,7 @@ describe("plan de atención en el formato de la institución", () => {
   it("arma los datos como los escribe el formato", () => {
     expect(armar()).toMatchObject({
       membrete: { nombre: "Unidad Educativa “Ficticia”", anioLectivo: "2026-2027" },
-      curso: "3.° de Bachillerato General Unificado, paralelo “B”",
+      curso: "3ro de Bachillerato General Unificado, paralelo “B”",
       jornada: "Matutina",
       fecha: "11/12/2026",
       tipos: ["Individual ( X )", "Familiar ( X )", "Grupal (   )"],
@@ -83,7 +83,7 @@ describe("plan de atención en el formato de la institución", () => {
       ["PLAN DE ATENCIÓN PSICOSOCIAL Y SEGUIMIENTO"],
       ["DATOS INFORMATIVOS GENERALES"],
       ["Nombre de estudiante a atender:", "Pruebas Ficticia Zoila"],
-      ["Grado/curso: 3.° de Bachillerato General Unificado, paralelo “B”", "Jornada: Matutina"],
+      ["Grado/curso: 3ro de Bachillerato General Unificado, paralelo “B”", "Jornada: Matutina"],
       ["Nombre docente tutor/a: Lcda. Tutora Inventada", "Fecha de elaboración del plan: 11/12/2026"],
       ["Resumen del diagnóstico situacional: Diagnóstico ficticio &amp; de prueba.Segundo párrafo."],
       ["Tipo o tipos de intervención psicosocial a realizar:     Individual ( X )     Familiar ( X )     Grupal (   )"],

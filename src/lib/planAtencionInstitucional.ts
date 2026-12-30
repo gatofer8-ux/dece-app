@@ -50,6 +50,10 @@ export interface DatosPlanInstitucional {
   firma: string | null;
 }
 
+/** El formato escribe el grado como «3ro de Bachillerato…», no «3.° de…». */
+const ORDINALES = ["", "1ro", "2do", "3ro", "4to", "5to", "6to", "7mo", "8vo", "9no", "10mo"];
+const gradoDelFormato = (grado: string) => grado.replace(/^(\d+)\.°/, (todo, n) => ORDINALES[Number(n)] || todo);
+
 /** Textos fijos del formato, compartidos por el Word y la vista de impresión. */
 export const TEXTOS_PLAN = {
   titulo: "PLAN DE ATENCIÓN PSICOSOCIAL Y SEGUIMIENTO",
@@ -89,7 +93,7 @@ export function armarDatosPlan(opts: {
       sello: institution?.seal_image || null,
     },
     estudiante: (student.full_name || "").trim(),
-    curso: [studentGradeOnly(student), paralelo ? `paralelo “${paralelo}”` : ""].filter(Boolean).join(", "),
+    curso: [gradoDelFormato(studentGradeOnly(student)), paralelo ? `paralelo “${paralelo}”` : ""].filter(Boolean).join(", "),
     jornada: (plan.jornada || student.jornada || "").trim(),
     tutor: (plan.tutor_name || "").trim(),
     fecha: fechaDmy(plan.plan_date),

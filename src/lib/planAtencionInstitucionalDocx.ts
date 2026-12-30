@@ -18,7 +18,6 @@ import {
   TableRow,
   TextRun,
   VerticalAlign,
-  VerticalPositionAlign,
   VerticalPositionRelativeFrom,
   WidthType,
 } from "docx";
@@ -28,7 +27,8 @@ import { imagenDeDataUrl, imagenPublica } from "./seguimientoInstitucionalDocx";
 
 const FONT = "Times New Roman";
 const SIZE = 22; // 11 pt
-const ANCHO_PX = 794; // A4
+/** EMU (medida del formato) a píxeles, con decimales: `docx` redondea al convertir de vuelta. */
+const px = (emu: number) => emu / 9525;
 const ANCHO = COLUMNAS_PLAN.reduce((a, b) => a + b, 0);
 const borde = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
 
@@ -61,7 +61,7 @@ function ajustar(img: { data: Buffer; type: "png" | "jpg" }, maxAncho: number, m
 }
 
 function encabezado(m: DatosPlanInstitucional["membrete"]): Header {
-  const banda = imagenPublica("membrete_gobierno_header.png");
+  const banda = imagenPublica("membrete_plan_header.png");
   // Sin sello registrado no se pone ninguno: el de muestra es de otra institución.
   const sello = imagenDeDataUrl(m.sello);
   const linea = (texto: string, bold = false) => p([t(texto, { bold, size: 24 })], AlignmentType.CENTER);
@@ -75,10 +75,10 @@ function encabezado(m: DatosPlanInstitucional["membrete"]): Header {
                 new ImageRun({
                   data: banda,
                   type: "png",
-                  transformation: { width: ANCHO_PX, height: Math.round((ANCHO_PX * 128) / 1274) },
+                  transformation: { width: px(7710170), height: px(838200) },
                   floating: {
-                    horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 },
-                    verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: 0 },
+                    horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: -7620 },
+                    verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: 7620 },
                     behindDocument: true,
                     allowOverlap: true,
                   },
@@ -109,7 +109,7 @@ function encabezado(m: DatosPlanInstitucional["membrete"]): Header {
 }
 
 function piePagina(): Footer {
-  const pie = imagenPublica("membrete_gobierno_footer.png");
+  const pie = imagenPublica("membrete_plan_footer.png");
   const num = (campo: (typeof PageNumber)[keyof typeof PageNumber]) => new TextRun({ children: [campo], bold: true, font: "Calibri", size: SIZE });
   const txt = (text: string) => new TextRun({ text, font: "Calibri", size: SIZE });
   return new Footer({
@@ -122,10 +122,10 @@ function piePagina(): Footer {
                 new ImageRun({
                   data: pie,
                   type: "png",
-                  transformation: { width: ANCHO_PX, height: Math.round((ANCHO_PX * 108) / 1274) },
+                  transformation: { width: px(8692515), height: px(807720) },
                   floating: {
-                    horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 },
-                    verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, align: VerticalPositionAlign.BOTTOM },
+                    horizontalPosition: { relative: HorizontalPositionRelativeFrom.MARGIN, offset: -877570 },
+                    verticalPosition: { relative: VerticalPositionRelativeFrom.PARAGRAPH, offset: -26035 },
                     behindDocument: true,
                     allowOverlap: true,
                   },
