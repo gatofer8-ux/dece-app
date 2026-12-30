@@ -3,7 +3,7 @@ import ExcelJS from "exceljs";
 import fs from "fs";
 import path from "path";
 import PizZip from "pizzip";
-import { CAMPOS_RPS, buscarEstudiantesRps, construirExcelRpsEis, datosDelFormulario, filaRpsEis, generarMatrizRpsEis, lugarDesdeTexto, relacionDesdeTexto } from "./matrizRpsEis";
+import { CAMPOS_RPS, UBICACION_RPS, buscarEstudiantesRps, construirExcelRpsEis, datosDelFormulario, filaRpsEis, generarMatrizRpsEis, lugarDesdeTexto, relacionDesdeTexto } from "./matrizRpsEis";
 import { nivelEducativo } from "./nivelEducativoRps";
 import { CAT_GRADO, type CasoCompleto } from "./matrices18d02";
 import { columnaANumero } from "./xlsxRelleno";
@@ -52,32 +52,50 @@ describe("Matriz RPS-EIS", () => {
     expect(Object.keys(z.files).some((n) => /externalLink|calcChain/.test(n))).toBe(false);
     const todo = Object.keys(z.files).map((n) => z.files[n].asText()).join("");
     expect(todo).not.toMatch(/\b1[0-9]\d{8}\b(?=<\/t>)|\[1\]|absPath/);
-    // La fila «Ejemplo» solo lleva fechas genéricas (1 de enero).
-    const h = z.file("xl/worksheets/sheet1.xml")!.asText();
-    expect(h).toMatch(/<c r="O4"[^>]*><v>46023</);
-    expect(h).toMatch(/<c r="W4"[^>]*><v>42005</);
-    expect(todo).not.toMatch(/UNIDAD EDUCATIVA RUMI/);
+    const casos = z.file("xl/worksheets/sheet1.xml")!.asText();
+    expect(casos + z.file("xl/sharedStrings.xml")!.asText()).not.toMatch(/UNIDAD EDUCATIVA RUMI/);
+    // Sin la fila «Ejemplo»: la primera fila está en blanco.
+    for (const c of ["A4", "G4", "O4", "Y4"]) expect(casos).toMatch(new RegExp(`<c r="${c}"[^>]*/>`));
   });
 
   it("solo cambian las celdas llenadas: el resto del archivo es el formato", () => {
     const a = zip(fs.readFileSync(ruta));
     const b = zip(construirExcelRpsEis([filaRpsEis(caso(), ie)]));
     for (const n of Object.keys(a.files)) if (n !== "xl/worksheets/sheet1.xml") expect(b.files[n].asText()).toBe(a.files[n].asText());
-    const resto = (x: string) => x.replace(/<row [^>]*?r="5"[\s\S]*?<\/row>/, "").replace(/<dimension[^>]*>/, "");
+    const resto = (x: string) => x.replace(/<row [^>]*?r="4"[\s\S]*?<\/row>/, "").replace(/<dimension[^>]*>/, "");
     expect(resto(b.file("xl/worksheets/sheet1.xml")!.asText())).toBe(resto(a.file("xl/worksheets/sheet1.xml")!.asText()));
   });
 
-  it("llena la fila 5 con opciones de lista, fecha con formato y nivel educativo", async () => {
+  it("llena la fila 4 con opciones de lista, fecha con formato y nivel educativo", async () => {
     const f = filaRpsEis(caso({}, { rps_data: JSON.stringify({ derivacion_medica: "No", espacio_interaccion: "inventado" }) }), ie);
     expect(f).toMatchObject({ G: "18H00000", S: "Acoso escolar", T: "", Y: "Estudiante Ficticia", Z: "8vo año Básica", AB: "Femenino", AC: "Mestizo/a", AD: "Ecuatoriana", AH: "Plan de atención y seguimiento psicosocial", AL: "No", AM: "Individual" });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(construirExcelRpsEis([f]) as unknown as ArrayBuffer);
     const ws = wb.getWorksheet("CASOS")!;
-    expect(ws.getCell("O5").value).toBeInstanceOf(Date);
-    expect((ws.getCell("AA5").value as ExcelJS.CellFormulaValue).result).toBe("Básica Superior");
-    expect(ws.getCell("A4").value).toBe("Ejemplo");
+    expect(ws.getCell("O4").value).toBeInstanceOf(Date);
+    expect((ws.getCell("AA4").value as ExcelJS.CellFormulaValue).result).toBe("Básica Superior");
+    expect(ws.getCell("A4").value).toBeNull();
+    expect((ws.getCell("X4").value as ExcelJS.CellFormulaValue).formula).toBe('IF(W4="","",DATEDIF(W4,TODAY(),"Y"))');
     expect(CAT_GRADO.map(nivelEducativo)).toEqual(["Inicial", "Inicial", "Preparatoria", ...Array(3).fill("Básica elemental"), ...Array(3).fill("Básica media"), ...Array(3).fill("Básica Superior"), ...Array(3).fill("Bachillerato")]);
   });
+
+  it("la ubicación sale del AMIE con funciones, también en las filas vacías", async () => {
+    const f = filaRpsEis(caso(), { name: "Nombre en SADEX", amie_code: "18h00905" } as InstitutionRow);
+    const sinCatalogo = filaRpsEis(caso(), { name: "UE «A & B»", amie_code: "18H99999" } as InstitutionRow);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(construirExcelRpsEis([f, f, sinCatalogo]) as unknown as ArrayBuffer);
+    const ws = wb.getWorksheet("CASOS")!;
+    const amie = wb.getWorksheet("AMIE")!;
+    expect(amie.state).toBe("hidden");
+    const n = amie.rowCount;
+    const celda = (c: string) => ws.getCell(c).value as ExcelJS.CellFormulaValue;
+    for (const [col, o] of Object.entries(UBICACION_RPS)) {
+      for (const r of [4, 5, 7, 519]) expect(celda(`${col}${r}`).formula).toBe(`IF($G${r}="","",IFERROR(INDEX(AMIE!$${o}$2:$${o}$${n},MATCH($G${r},AMIE!$A$2:$A$${n},0))&"",""))`);
+    }
+    const esperado = { B: "ZONA 3", C: "TUNGURAHUA", D: "AMBATO", F: "18D01 Ambato 1", H: "CENTRO DE EDUCACION INICIAL TIA TITY", I: "Particular", J: "Educación Regular", K: "Particular", L: "Sierra", M: "Intercultural", N: "Presencial" };
+    for (const r of [4, 5]) for (const [col, v] of Object.entries(esperado)) expect(celda(`${col}${r}`).result).toBe(v);
+    expect(ws.getCell("H6").value).toBe("UE «A & B»");
+  }, 30000);
 
   it("si el estudiante es la presunta persona agresora, va en las columnas de infractora", () => {
     const f = filaRpsEis(caso({ student_role: "PRESUNTA_AGRESORA" }, { student_ethnicity: "Mestizo/a" }), ie);
@@ -126,7 +144,7 @@ describe("Matriz RPS-EIS", () => {
     e.run("e-b", "c-b", "Violencia sexual");
     const r = generarMatrizRpsEis("i-rps", "2026-12");
     expect(r.filas).toBe(1);
-    expect(/<c r="S5"[^>]*>.*?<\/c>/.exec(hoja(r.buffer))![0]).toContain("Maternidad");
+    expect(/<c r="S4"[^>]*>.*?<\/c>/.exec(hoja(r.buffer))![0]).toContain("Maternidad");
     expect(generarMatrizRpsEis("i-rps", "2026-11").filas).toBe(0);
   });
 

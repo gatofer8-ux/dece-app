@@ -9,7 +9,7 @@ import PizZip from "pizzip";
 export type ValorCelda = string | number | { fecha: string; estilo?: string } | null | undefined;
 export type FilaXlsx = Record<string, ValorCelda>;
 
-const esc = (s: string) =>
+export const escaparXml = (s: string) =>
   s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -37,7 +37,7 @@ export function serialExcel(iso: string): number | null {
 export function rutaHoja(zip: PizZip, nombre: string): string {
   const wb = zip.file("xl/workbook.xml")!.asText();
   const rels = zip.file("xl/_rels/workbook.xml.rels")!.asText();
-  const nombreXml = esc(nombre).replace(/"/g, "&quot;");
+  const nombreXml = escaparXml(nombre).replace(/"/g, "&quot;");
   const m = new RegExp(`<sheet [^>]*name="${nombreXml.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*r:id="([^"]+)"`).exec(wb);
   if (!m) throw new Error(`La plantilla no tiene la hoja «${nombre}»`);
   const rel = new RegExp(`<Relationship [^>]*Id="${m[1]}"[^>]*/>`).exec(rels)?.[0] || "";
@@ -49,9 +49,9 @@ export function rutaHoja(zip: PizZip, nombre: string): string {
 /** Cambia el nombre de una hoja (p. ej. el mes de la matriz). */
 export function renombrarHoja(zip: PizZip, actual: string, nuevo: string) {
   const wb = zip.file("xl/workbook.xml")!.asText();
-  const a = esc(actual);
+  const a = escaparXml(actual);
   const limpio = nuevo.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim() || actual;
-  zip.file("xl/workbook.xml", wb.replace(`name="${a}"`, `name="${esc(limpio)}"`));
+  zip.file("xl/workbook.xml", wb.replace(`name="${a}"`, `name="${escaparXml(limpio)}"`));
 }
 
 function celdaXml(ref: string, estilo: string, valor: ValorCelda): string {
@@ -62,7 +62,7 @@ function celdaXml(ref: string, estilo: string, valor: ValorCelda): string {
     const n = serialExcel(valor.fecha);
     return n === null ? `<c r="${ref}"${s}/>` : `<c r="${ref}"${s}><v>${n}</v></c>`;
   }
-  return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${esc(valor)}</t></is></c>`;
+  return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${escaparXml(valor)}</t></is></c>`;
 }
 
 const RE_CELDA = /<c r="([A-Z]+)(\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
