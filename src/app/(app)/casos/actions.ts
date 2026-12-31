@@ -969,12 +969,14 @@ export async function createRestitutionPlan(
 
     const accCategoria = formData.getAll("accomp_categoria").filter((v): v is string => typeof v === "string");
     const accEjecutor = formData.getAll("accomp_ejecutor").filter((v): v is string => typeof v === "string");
+    const accEstrategias = formData.getAll("accomp_estrategias").filter((v): v is string => typeof v === "string");
     const accNumPersonas = formData.getAll("accomp_num_personas").filter((v): v is string => typeof v === "string");
     const accFechaInicio = formData.getAll("accomp_fecha_inicio").filter((v): v is string => typeof v === "string");
     const accFechaFin = formData.getAll("accomp_fecha_fin").filter((v): v is string => typeof v === "string");
     const accompanimentActions = accCategoria.map((categoria, i) => ({
       categoria,
       ejecutor: (accEjecutor[i] || "").trim(),
+      estrategias: (accEstrategias[i] || "").trim(),
       num_personas: (accNumPersonas[i] || "").trim(),
       fecha_inicio: (accFechaInicio[i] || "").trim(),
       fecha_fin: (accFechaFin[i] || "").trim(),
@@ -1121,12 +1123,14 @@ export async function updateRestitutionPlan(
 
     const accCategoria = formData.getAll("accomp_categoria").filter((v): v is string => typeof v === "string");
     const accEjecutor = formData.getAll("accomp_ejecutor").filter((v): v is string => typeof v === "string");
+    const accEstrategias = formData.getAll("accomp_estrategias").filter((v): v is string => typeof v === "string");
     const accNumPersonas = formData.getAll("accomp_num_personas").filter((v): v is string => typeof v === "string");
     const accFechaInicio = formData.getAll("accomp_fecha_inicio").filter((v): v is string => typeof v === "string");
     const accFechaFin = formData.getAll("accomp_fecha_fin").filter((v): v is string => typeof v === "string");
     const accompanimentActions = accCategoria.map((categoria, i) => ({
       categoria,
       ejecutor: (accEjecutor[i] || "").trim(),
+      estrategias: (accEstrategias[i] || "").trim(),
       num_personas: (accNumPersonas[i] || "").trim(),
       fecha_inicio: (accFechaInicio[i] || "").trim(),
       fecha_fin: (accFechaFin[i] || "").trim(),

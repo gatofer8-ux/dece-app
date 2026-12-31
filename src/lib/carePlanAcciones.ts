@@ -111,6 +111,12 @@ export function sinFrecuenciasExigentes(t: string): string {
 const ACCION_FUERA_DE_COMPETENCIA =
   /^(?!.*\b(deriva|coordina|gesti[oó]n|solicitud|seguimiento|verificaci[oó]n)).*\b(psicoterapia|terapia|tratamiento psicol[oó]gico|diagn[oó]stico cl[ií]nico|test psicom[eé]trico|bater[ií]a psicom[eé]trica|tutor[ií]as? acad[eé]micas?|refuerzo acad[eé]mico|recuperaci[oó]n acad[eé]mica|sanci[oó]n)\b/i;
 
+export const esAccionFueraDeCompetencia = (t: string) => ACCION_FUERA_DE_COMPETENCIA.test(t);
+
+/** Atención o acercamiento al estudiante que el DECE no puede programar sin autorización del representante. */
+export const noPermitidaSinAutorizacion = (t: string) =>
+  !NO_ES_ATENCION_DIRECTA.test(t) && (ATENCION_DIRECTA.test(t) || ACERCAMIENTO_ESTUDIANTE.test(t));
+
 /**
  * Lee la respuesta de la IA ({"acciones":[…]}) y la deja lista para la tabla:
  * - descarta filas vacías y duplicadas, y limita la cantidad;
