@@ -29,6 +29,9 @@ import { formatStudentCourseFull } from "@/lib/studentCourse";
 import StandardsBlock from "@/components/StandardsBlock";
 import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 import { usaFormatos18d02 } from "@/lib/formatos18d02";
+import { membreteDe } from "@/lib/informeCasoTutor";
+import { derivacionSaludDelCaso, filasPlan, planRestitucionInstitucionalActivo } from "@/lib/planRestitucionInstitucional";
+import PlanRestitucionInstitucionalHoja from "./PlanRestitucionInstitucionalHoja";
 
 export default async function ImprimirPlanRestitucionPage({
   params,
@@ -66,6 +69,37 @@ export default async function ImprimirPlanRestitucionPage({
       rector_phone?: string;
       email?: string;
     }) | undefined;
+
+  // Formato propio de la institución (activado en «Formatos de documentos»).
+  if (institution && planRestitucionInstitucionalActivo(institutionId)) {
+    return (
+      <div className="max-w-4xl print:max-w-none mx-auto bg-white">
+        <div className="no-print p-3 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 mb-4 rounded-lg">
+          <div>
+            <Link href={`/casos/${caseFile.id}`} className="text-xs text-slate-600 hover:text-slate-900 font-semibold">
+              ← Volver al caso
+            </Link>
+            <p className="text-xs text-slate-500">Plan de acompañamiento y restitución con el formato de la institución.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link href={`/casos/${caseFile.id}/restitucion/${plan.id}/editar`} className="text-xs bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold px-3 py-1.5 rounded-md">
+              ✏️ Editar
+            </Link>
+            <a href={`/api/casos/${caseFile.id}/restitucion/${plan.id}/export-word`} className="text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold px-3 py-1.5 rounded-md">
+              📥 Descargar Word (.docx)
+            </a>
+            <PrintButton hideWordButton={true} className="p-0 bg-transparent border-none" />
+          </div>
+        </div>
+        <div id="printable-content" className="p-6 print:p-0">
+          <PlanRestitucionInstitucionalHoja
+            filas={filasPlan({ plan, student, institution, salud: derivacionSaludDelCaso(caseFile) })}
+            membrete={membreteDe(institution)}
+          />
+        </div>
+      </div>
+    );
+  }
 
   const activeYear = institutionId ? ensureDefaultSchoolYear(institutionId) : null;
 

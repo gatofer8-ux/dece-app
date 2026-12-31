@@ -9,6 +9,8 @@ import FormatoSeguimientoForm from "./FormatoSeguimientoForm";
 import FormatoInformeCasoForm from "./FormatoInformeCasoForm";
 import FormatoDerivacionForm from "./FormatoDerivacionForm";
 import FormatoPlanAtencionForm from "./FormatoPlanAtencionForm";
+import FormatoPlanRestitucionForm from "./FormatoPlanRestitucionForm";
+import { planRestitucionInstitucionalActivo } from "@/lib/planRestitucionInstitucional";
 import { planAtencionInstitucionalActivo } from "@/lib/planAtencionInstitucional";
 import { derivacionInstitucionalActiva } from "@/lib/derivacionInstitucional";
 import { informeCasoActivo } from "@/lib/informeCasoTutor";
@@ -57,6 +59,7 @@ export default async function FormatosDocumentosPage() {
       <FormatoInformeCasoForm activo={informeCasoActivo(institutionId)} />
       <FormatoDerivacionForm activo={derivacionInstitucionalActiva(institutionId)} />
       <FormatoPlanAtencionForm activo={planAtencionInstitucionalActivo(institutionId)} />
+      <FormatoPlanRestitucionForm activo={planRestitucionInstitucionalActivo(institutionId)} />
       <h2 className="text-base font-semibold pt-2">Entrevista a estudiantes</h2>
       <FormatoEntrevistaForm
         initialLetterhead={format.letterhead}

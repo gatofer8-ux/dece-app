@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
 import { generateRestitutionPlanDocx } from "@/lib/restitutionDocxExport";
+import { derivacionSaludDelCaso, filasPlan, planRestitucionInstitucionalActivo } from "@/lib/planRestitucionInstitucional";
+import { generatePlanRestitucionInstitucionalDocx } from "@/lib/planRestitucionInstitucionalDocx";
+import { membreteDe } from "@/lib/informeCasoTutor";
 import { ensureDefaultSchoolYear } from "@/lib/schoolYear";
 import { nombreArchivo18d02, rellenar18d02, respuestaDocx18d02, usaFormatos18d02 } from "@/lib/formatos18d02";
 import { datosPlanRestitucion18d02 } from "@/lib/formatos18d02Proteccion";
@@ -55,6 +58,15 @@ export async function GET(
         | InstitutionRow
         | undefined)
     : null;
+
+  // Formato propio de la institución (activado en «Formatos de documentos»).
+  if (institution && planRestitucionInstitucionalActivo(institutionId)) {
+    const buf = await generatePlanRestitucionInstitucionalDocx(
+      filasPlan({ plan, student, institution, salud: derivacionSaludDelCaso(caseFile) }),
+      membreteDe(institution)
+    );
+    return respuestaDocx18d02(buf, nombreArchivo18d02("Plan_Acompanamiento_Restitucion", student.full_name));
+  }
 
   // Distrito 18D02: formato de Estándares de Calidad del distrito.
   if (usaFormatos18d02(institutionId)) {

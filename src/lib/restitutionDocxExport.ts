@@ -811,8 +811,8 @@ export async function generateRestitutionPlanDocx(data: {
 
   const dualSigs = parseDocxSignatures(plan.signatures_json);
   const prepSig = dualSigs.find((s) => s.signer_id === "prepared");
-  const coordSig = dualSigs.find((s) => s.signer_id === "reviewed_coord");
-  const authSig = dualSigs.find((s) => s.signer_id === "reviewed_auth");
+  const coordSig = dualSigs.find((s) => s.signer_id === "reviewed_coordinator");
+  const authSig = dualSigs.find((s) => s.signer_id === "reviewed_authority");
   const appSig = dualSigs.find((s) => s.signer_id === "approved");
 
   const makeFirmaCell = (sig?: DocxSignerInfo | null) => {
