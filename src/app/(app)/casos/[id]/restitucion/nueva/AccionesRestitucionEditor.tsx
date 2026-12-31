@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ACCOMPANIMENT_ACTION_CATEGORIES, type AccompanimentActionEntry } from "@/lib/restitutionPlan";
+import { ACCOMPANIMENT_ACTION_CATEGORIES, accompanimentActionLabel, procesosDelPlan, type AccompanimentActionEntry } from "@/lib/restitutionPlan";
 import { aplicarPropuesta } from "@/lib/restitucionAcciones";
 import { generarAccionesRestitucion } from "../ia-actions";
 
@@ -11,7 +11,7 @@ import { generarAccionesRestitucion } from "../ia-actions";
  */
 export default function AccionesRestitucionEditor({ caseId, inicial }: { caseId: string; inicial: AccompanimentActionEntry[] }) {
   const [acciones, setAcciones] = useState<AccompanimentActionEntry[]>(() =>
-    ACCOMPANIMENT_ACTION_CATEGORIES.map(
+    procesosDelPlan(inicial).map(
       (c) => inicial.find((a) => a.categoria === c.value) || { categoria: c.value, ejecutor: "", num_personas: "1", fecha_inicio: "", fecha_fin: "" }
     )
   );
@@ -22,6 +22,21 @@ export default function AccionesRestitucionEditor({ caseId, inicial }: { caseId:
 
   const cambiar = (i: number, campo: keyof AccompanimentActionEntry, valor: string) =>
     setAcciones((prev) => prev.map((a, j) => (j === i ? { ...a, [campo]: valor } : a)));
+
+  // Se guarda solo lo que queda en la tabla; al volver a agregar, regresa con lo que tenía.
+  const [quitadas, setQuitadas] = useState<AccompanimentActionEntry[]>([]);
+  const quitar = (a: AccompanimentActionEntry) => {
+    setAcciones((p) => p.filter((x) => x.categoria !== a.categoria));
+    setQuitadas((p) => [...p, a]);
+  };
+  const agregar = (categoria: string) => {
+    const fila = quitadas.find((x) => x.categoria === categoria) || { categoria, ejecutor: "", num_personas: "1", fecha_inicio: "", fecha_fin: "" };
+    setQuitadas((p) => p.filter((x) => x.categoria !== categoria));
+    setAcciones((p) =>
+      ACCOMPANIMENT_ACTION_CATEGORIES.flatMap((c) => (c.value === categoria ? [fila] : p.filter((x) => x.categoria === c.value)))
+    );
+  };
+  const faltan = ACCOMPANIMENT_ACTION_CATEGORIES.filter((c) => !acciones.some((a) => a.categoria === c.value));
 
   const generar = async () => {
     const form = raiz.current?.closest("form");
@@ -92,14 +107,25 @@ export default function AccionesRestitucionEditor({ caseId, inicial }: { caseId:
       {aviso && <p className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{aviso}</p>}
 
       <div className="space-y-3">
-        {ACCOMPANIMENT_ACTION_CATEGORIES.map((cat, i) => {
-          const a = acciones[i];
+        {acciones.map((a, i) => {
           return (
-            <div key={cat.value} className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
-              <p className="text-xs font-bold text-slate-800">
-                {i + 1}. {cat.label}
-              </p>
-              <input type="hidden" name="accomp_categoria" value={cat.value} />
+            <div key={a.categoria} className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-slate-800">
+                  {i + 1}. {accompanimentActionLabel(a.categoria)}
+                </p>
+                {acciones.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => quitar(a)}
+                    className="text-xs text-red-600 hover:text-red-800 hover:underline shrink-0"
+                    aria-label={`Quitar ${accompanimentActionLabel(a.categoria)}`}
+                  >
+                    ✕ Quitar
+                  </button>
+                )}
+              </div>
+              <input type="hidden" name="accomp_categoria" value={a.categoria} />
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <label className="block">
                   <span className="label text-[11px]">
@@ -132,6 +158,18 @@ export default function AccionesRestitucionEditor({ caseId, inicial }: { caseId:
           );
         })}
       </div>
+      {faltan.length > 0 && (
+        <div className="rounded-lg border border-dashed border-slate-300 p-3 space-y-2">
+          <p className="text-xs text-slate-500">Quitadas del plan: no salen en la impresión ni en el Word. Puede volver a agregarlas.</p>
+          <div className="flex flex-wrap gap-2">
+            {faltan.map((c) => (
+              <button key={c.value} type="button" onClick={() => agregar(c.value)} className="text-xs px-2.5 py-1 rounded border border-slate-200 bg-white text-brand-700 hover:bg-slate-50">
+                + {c.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

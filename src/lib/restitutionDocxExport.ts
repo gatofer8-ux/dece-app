@@ -35,7 +35,7 @@ import {
   OBJECTIVE_GENERAL_TEXT,
   OBJECTIVES_SPECIFIC_TEXT,
   LEGAL_INSTANCE_CATEGORIES,
-  ACCOMPANIMENT_ACTION_CATEGORIES,
+  procesosDelPlan,
 } from "./restitutionPlan";
 import { formatStudentCourseFull } from "./studentCourse";
 import { formatDate } from "@/components/ui";
@@ -811,8 +811,8 @@ export async function generateRestitutionPlanDocx(data: {
 
   const dualSigs = parseDocxSignatures(plan.signatures_json);
   const prepSig = dualSigs.find((s) => s.signer_id === "prepared");
-  const coordSig = dualSigs.find((s) => s.signer_id === "reviewed_coord");
-  const authSig = dualSigs.find((s) => s.signer_id === "reviewed_auth");
+  const coordSig = dualSigs.find((s) => s.signer_id === "reviewed_coordinator");
+  const authSig = dualSigs.find((s) => s.signer_id === "reviewed_authority");
   const appSig = dualSigs.find((s) => s.signer_id === "approved");
 
   const makeFirmaCell = (sig?: DocxSignerInfo | null) => {
@@ -845,7 +845,7 @@ export async function generateRestitutionPlanDocx(data: {
       ],
     }),
     // Filas dinámicas de acciones
-    ...ACCOMPANIMENT_ACTION_CATEGORIES.map((cat) => {
+    ...procesosDelPlan(accompanimentActions).map((cat) => {
       const entry = accompanimentActions.find((a) => a.categoria === cat.value) || {
         categoria: cat.value,
         ejecutor: "No aplica",

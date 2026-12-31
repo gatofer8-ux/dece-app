@@ -74,6 +74,15 @@ export interface AccompanimentActionEntry {
   fecha_fin: string;
 }
 
+/**
+ * Procesos que lleva la tabla del plan, en el orden del formato. El formulario siempre guarda las
+ * filas que se ven: la que falta es porque el profesional la quitó. Sin ninguna guardada, van las ocho.
+ */
+export function procesosDelPlan(acciones: { categoria: string }[]) {
+  const quedan = ACCOMPANIMENT_ACTION_CATEGORIES.filter((c) => acciones.some((a) => a.categoria === c.value));
+  return quedan.length ? quedan : ACCOMPANIMENT_ACTION_CATEGORIES;
+}
+
 export interface VictimEntry {
   iniciales: string;
   cedula: string;
