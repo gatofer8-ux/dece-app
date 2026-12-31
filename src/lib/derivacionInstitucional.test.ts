@@ -118,6 +118,23 @@ describe("ficha de derivación de la institución", () => {
     expect(mod.textoOtroInterna(interna)).toBe("Rectorado / Vicerrectorado");
   });
 
+  it("no repite la situación actual como antecedentes y no pierde lo que se escribe en la ficha", () => {
+    const armar = (extra: Partial<ReferralRow>, inst: Partial<InstitutionRow> = {}) =>
+      mod.armarDatosDerivacion({ referral: derivacion(extra), student: estudiante, institution: { ...institucion, ...inst }, elaboradoPor: usuario });
+    // Fichas anteriores: los antecedentes guardaban una copia de la situación actual.
+    expect(armar({ background_summary: "Igual.", current_situation_history: "Igual." }).antecedentes).toBe("Familiar: \nSocial: \nAcadémica: ");
+    expect(armar({ background_summary: "Familiar: ficticio." }).antecedentes).toBe("Familiar: ficticio.");
+
+    expect(armar({ representative_document_id: "0000000002" }).estudiante.representante).toBe("Representante Inventada — C.I. 0000000002");
+    expect(armar({ student_disability: "Visual 40 %" }).estudiante.discapacidad).toBe("Visual 40 %");
+    expect(armar({ student_disability: "Ninguna" }).estudiante.discapacidad).toBe("");
+    expect(armar({ scope: "INTERNA", destination_detail: "UDAI", institution: "UDAI Ficticia" }).tipo).toBe("Interna — UDAI Ficticia");
+
+    // La coordinación de «Mi institución» manda; sin ella, la autoridad escrita en la ficha.
+    expect(armar({ authority_name: "Autoridad Inventada" }).firmas).toMatchObject({ autorizo: "Coordinadora Inventada", autorizoCargo: "Coordinador/a DECE" });
+    expect(armar({ authority_name: "Autoridad Inventada" }, { dece_coordinator_name: null }).firmas).toMatchObject({ autorizo: "Autoridad Inventada", autorizoCargo: "Rector/a" });
+  });
+
   it("genera el Word con la estructura del formato", async () => {
     const d = mod.armarDatosDerivacion({ referral: derivacion(), student: estudiante, institution: institucion, elaboradoPor: usuario });
     const buf = await docx.generateDerivacionInstitucionalDocx(d, { nombre: "UNIDAD EDUCATIVA “FICTICIA”", lema: "", anioLectivo: "2026 - 2027", sello: null });

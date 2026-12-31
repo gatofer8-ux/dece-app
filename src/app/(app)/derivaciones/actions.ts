@@ -29,6 +29,8 @@ function insertReferral(
   const id = randomUUID();
 
   const currentSituation = str(formData, "current_situation_history") || str(formData, "background_summary");
+  // Solo el formato de la institución pide los antecedentes aparte; el general guarda la misma historia.
+  const antecedentes = formData.has("background_summary") ? str(formData, "background_summary") : currentSituation;
   const signaturesJson = str(formData, "signatures_json") || "[]";
   const signatureType = str(formData, "signature_type") || "PENDIENTE";
   const physicalFileRef = str(formData, "physical_file_ref");
@@ -53,7 +55,7 @@ function insertReferral(
     str(formData, "reason") || currentSituation || "",
     str(formData, "referral_date") || new Date().toISOString(),
     str(formData, "destination_detail"),
-    currentSituation,
+    antecedentes,
     currentSituation,
     str(formData, "actions_taken"),
     str(formData, "care_type_required"),
@@ -134,6 +136,8 @@ export async function updateOfficialReferral(
   requireOwnedCase(caseId, institutionId);
 
   const currentSituation = str(formData, "current_situation_history") || str(formData, "background_summary");
+  // Solo el formato de la institución pide los antecedentes aparte; el general guarda la misma historia.
+  const antecedentes = formData.has("background_summary") ? str(formData, "background_summary") : currentSituation;
   const signaturesJson = str(formData, "signatures_json");
   const signatureType = str(formData, "signature_type");
   const physicalFileRef = str(formData, "physical_file_ref");
@@ -173,7 +177,7 @@ export async function updateOfficialReferral(
       str(formData, "reason") || currentSituation || "",
       str(formData, "referral_date") || new Date().toISOString(),
       str(formData, "destination_detail"),
-      currentSituation,
+      antecedentes,
       currentSituation,
       str(formData, "actions_taken"),
       str(formData, "care_type_required"),

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { derivacionInstitucionalActiva } from "@/lib/derivacionInstitucional";
 import { db } from "@/lib/db";
 import { requireRole, requireInstitutionId } from "@/lib/session";
 import { PageHeader } from "@/components/ui";
@@ -45,6 +46,7 @@ export default async function EditarDerivacionPage({
       />
       <ReferralForm
         caseId={caseFile.id}
+        conAntecedentes={derivacionInstitucionalActiva(institutionId)}
         defaultElaboratedBy={referral.elaborated_by_name || session.user.name || ""}
         defaultAge={referral.student_age || computeAge(student.birth_date)}
         defaultDistrictOfficeLabel={referral.district_office_label || (institution.district ? `DIRECCIÓN DISTRITAL DE EDUCACIÓN ${institution.district}` : "")}

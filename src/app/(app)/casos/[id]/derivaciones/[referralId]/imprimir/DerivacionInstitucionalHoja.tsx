@@ -148,6 +148,7 @@ export default function DerivacionInstitucionalHoja({ d, membrete }: { d: DatosD
           <Dato etiqueta="N° documento identidad:" valor={e.cedula} />
           <Dato etiqueta="Dirección domiciliaria:" valor={e.direccion} />
           <Dato etiqueta="Nacionalidad:" valor={e.nacionalidad} />
+          {e.discapacidad && <Dato etiqueta="Discapacidad:" valor={e.discapacidad} />}
           <Dato etiqueta="Nombre del representante:" valor={e.representante} />
           <Dato etiqueta="Número telefónico:" valor={e.telefono} />
           <Barra>MOTIVO DE REFERENCIA</Barra>

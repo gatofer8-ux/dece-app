@@ -30,11 +30,12 @@ const bordes = { top: borde, bottom: borde, left: borde, right: borde, insideHor
 
 type Alineacion = (typeof AlignmentType)[keyof typeof AlignmentType];
 
-function p(texto: string, o: { bold?: boolean; centro?: boolean; justificado?: boolean; size?: number } = {}) {
+function p(texto: string, o: { bold?: boolean; centro?: boolean; justificado?: boolean; size?: number; unido?: boolean } = {}) {
   const alignment: Alineacion | undefined = o.centro ? AlignmentType.CENTER : o.justificado ? AlignmentType.BOTH : undefined;
-  return new Paragraph({ alignment, children: [t(texto, { bold: o.bold, size: o.size })] });
+  return new Paragraph({ alignment, keepNext: o.unido, children: [t(texto, { bold: o.bold, size: o.size })] });
 }
 
+// `unido`: no se separa de la fila siguiente, para que las firmas queden en una sola página.
 /** Párrafos de un texto con saltos de línea, justificados. */
 const parrafos = (texto: string) => (texto || "").split("\n").map((l) => p(l, { justificado: true }));
 
@@ -49,6 +50,8 @@ function celda(children: Paragraph[], span: number, o: { centro?: boolean; ancho
 }
 
 const fila = (...celdas: TableCell[]) => new TableRow({ cantSplit: true, children: celdas });
+/** Fila de texto largo: puede continuar en la página siguiente. */
+const filaTexto = (children: Paragraph[]) => new TableRow({ children: [celda(children, 8)] });
 const barra = (texto: string) => fila(celda([p(texto, { bold: true, centro: true })], 8));
 const dato = (etiqueta: string, valor: string, negrita = true) => fila(celda([p(etiqueta, { bold: negrita })], 3), celda([p(valor)], 5));
 const check = (marca: string) => celda([p(marca, { centro: true })], 1, { centro: true });
@@ -98,22 +101,18 @@ function tablaPrincipal(d: DatosDerivacionInstitucional): Table {
       dato("N° documento identidad:", e.cedula),
       dato("Dirección domiciliaria:", e.direccion),
       dato("Nacionalidad:", e.nacionalidad),
+      ...(e.discapacidad ? [dato("Discapacidad:", e.discapacidad)] : []),
       dato("Nombre del representante:", e.representante),
       dato("Número telefónico:", e.telefono),
       barra("MOTIVO DE REFERENCIA"),
-      fila(
-        celda(
-          [
+      filaTexto([
             ...bloque("Situación actual:", d.situacionActual),
             new Paragraph({ spacing: { before: 120 }, alignment: AlignmentType.BOTH, children: [t("Antecedentes familiares, sociales y académicos:", { bold: true })] }),
             ...parrafos(d.antecedentes),
-          ],
-          8
-        )
-      ),
-      fila(celda(bloque("Acciones desarrolladas:", d.acciones), 8)),
+      ]),
+      filaTexto(bloque("Acciones desarrolladas:", d.acciones)),
       fila(celda(bloque("Tipo de atención que se requiere de parte de la entidad interna/externa:", d.atencion), 8)),
-      fila(celda(bloque("Observaciones:", d.observaciones), 8)),
+      filaTexto(bloque("Observaciones:", d.observaciones)),
     ],
   });
 }
@@ -127,20 +126,20 @@ function tablaFirmas(d: DatosDerivacionInstitucional): Table {
     layout: TableLayoutType.FIXED,
     borders: bordes,
     rows: [
-      fila(c([p("FICHA ELABORADA POR:", { bold: true, centro: true })]), c([p("AUTORIZADA POR:", { bold: true, centro: true })]), c([p("RECIBIDA POR:", { bold: true, centro: true })])),
+      fila(...["FICHA ELABORADA POR:", "AUTORIZADA POR:", "RECIBIDA POR:"].map((h) => c([p(h, { bold: true, centro: true, unido: true })]))),
       new TableRow({
         height: { value: 1100, rule: "atLeast" },
         cantSplit: true,
         children: [
-          c([p("")]),
-          c([p("")]),
-          c([p("Nombres y apellidos:", { bold: true }), p("Número de cédula:", { bold: true }), p("Cargo:", { bold: true }), p("Sello de la Institución:", { bold: true })]),
+          c([p("", { unido: true })]),
+          c([p("", { unido: true })]),
+          c(["Nombres y apellidos:", "Número de cédula:", "Cargo:", "Sello de la Institución:"].map((x) => p(x, { bold: true, unido: true }))),
         ],
       }),
       fila(
-        c([p(f.elaboro, { centro: true }), p(f.elaboroCargo, { bold: true, centro: true })]),
-        c([p(f.autorizo, { centro: true }), p(f.autorizoCargo, { bold: true, centro: true })]),
-        c([p("")])
+        c([p(f.elaboro, { centro: true, unido: true }), p(f.elaboroCargo, { bold: true, centro: true, unido: true })]),
+        c([p(f.autorizo, { centro: true, unido: true }), p(f.autorizoCargo, { bold: true, centro: true, unido: true })]),
+        c([p("", { unido: true })])
       ),
       fila(c([p(`Fecha: ${d.fecha}`, { bold: true })]), c([p("Fecha:", { bold: true })]), c([p("Fecha:", { bold: true })])),
     ],

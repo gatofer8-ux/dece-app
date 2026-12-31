@@ -7,7 +7,7 @@
  */
 import { db } from "./db";
 import type { InstitutionRow, ReferralRow, StudentRow, UserRow } from "./types";
-import { destinationGroup, destinationLabel, referralFichaNumber } from "./referral";
+import { PLANTILLA_ANTECEDENTES, antecedentesPropios, destinationGroup, destinationLabel, referralFichaNumber } from "./referral";
 import { fechaDmy } from "./seguimientoInstitucional";
 import { articuloEstudiante } from "./informeCasoTutor";
 
@@ -90,6 +90,8 @@ export interface DatosDerivacionInstitucional {
     cedula: string;
     direccion: string;
     nacionalidad: string;
+    /** Solo si la tiene registrada: el formato no trae esta fila. */
+    discapacidad: string;
     representante: string;
     telefono: string;
   };
@@ -124,6 +126,12 @@ export function generoFormato(genero: string | null | undefined): string {
   return (genero || "").trim();
 }
 
+/** Discapacidad registrada, o "" si no tiene («Ninguna», «No», «N/A»…). */
+function discapacidadRegistrada(texto: string | null | undefined): string {
+  const d = (texto || "").trim();
+  return /^(ningun[ao]|no|no (aplica|presenta|tiene|registra)|n\/?a|sin discapacidad|-+)\.?$/i.test(d) ? "" : d;
+}
+
 /** «3ro BGU» y «B» → «3ro BGU “B”». */
 export function cursoFormato(curso: string | null | undefined, paralelo: string | null | undefined): string {
   return [(curso || "").trim(), (paralelo || "").trim() ? `“${(paralelo || "").trim()}”` : ""].filter(Boolean).join(" ");
@@ -150,10 +158,15 @@ export function armarDatosDerivacion(opts: {
   const tipo = grupo === "EXTERNA" ? "Externa" : grupo ? "Interna" : r.scope === "EXTERNA" ? "Externa" : r.scope === "INTERNA" ? "Interna" : "";
   const telefono = (i?.institution_phone || "").trim();
   const direccion = (i?.address || "").trim();
+  const cedulaRep = (r.representative_document_id || s.representative_document_id || "").trim();
+  const representante = (s.representative || s.legal_guardian || "").trim();
+  const coordinacion = (i?.dece_coordinator_name || "").trim();
+  // En las internas el formato no tiene dónde escribir la entidad, salvo en «Otro (indique)».
+  const entidadInterna = grupo && grupo !== "EXTERNA" && !/^OTRO_|^RECTORADO/.test(r.destination_detail || "") ? (r.institution || "").trim() : "";
   const nombreElaboro = (r.elaborated_by_name || u?.name || "").trim();
   return {
     numero: referralFichaNumber(r, opts.caseCode),
-    tipo,
+    tipo: [tipo, entidadInterna].filter(Boolean).join(" — "),
     articulo: articuloEstudiante(s.gender),
     institucion: {
       nombre: (i?.name || "").trim().replace(/"([^"]*)"/g, "“$1”"),
@@ -170,19 +183,21 @@ export function armarDatosDerivacion(opts: {
       cedula: s.document_id || "",
       direccion: s.address || "",
       nacionalidad: r.student_nationality || s.nationality || "",
-      representante: s.representative || s.legal_guardian || "",
+      discapacidad: discapacidadRegistrada(r.student_disability || s.disability_card_detail),
+      representante: [representante, cedulaRep ? `C.I. ${cedulaRep}` : ""].filter(Boolean).join(" — "),
       telefono: s.rep_phone || "",
     },
     situacionActual: (r.current_situation_history || r.reason || "").trim(),
-    antecedentes: (r.background_summary || "").trim(),
+    antecedentes: antecedentesPropios(r) || PLANTILLA_ANTECEDENTES,
     acciones: (r.actions_taken || "").trim(),
     atencion: (r.care_type_required || "").trim(),
     observaciones: (r.observations || "").trim(),
     firmas: {
       elaboro: [u?.title_prefix, nombreElaboro].filter(Boolean).join(" "),
       elaboroCargo: (u?.job_title || "").trim() || "Analista DECE",
-      autorizo: (i?.dece_coordinator_name || "").trim(),
-      autorizoCargo: "Coordinador/a DECE",
+      // Sin coordinación en «Mi institución», la autoridad escrita en la ficha.
+      autorizo: coordinacion || (r.authority_name || "").trim(),
+      autorizoCargo: coordinacion || !(r.authority_name || "").trim() ? "Coordinador/a DECE" : "Rector/a",
     },
   };
 }

@@ -43,6 +43,18 @@ export function destinationGroup(value: string | null): DestinationOption["group
   return DESTINATION_OPTIONS.find((o) => o.value === value)?.group || null;
 }
 
+/** Apartados de «Antecedentes familiares, sociales y académicos» en el formato de la institución. */
+export const PLANTILLA_ANTECEDENTES = "Familiar: \nSocial: \nAcadémica: ";
+
+/**
+ * Antecedentes propios de la ficha. Las fichas anteriores al campo guardaban ahí una copia de la
+ * situación actual: esa copia no cuenta como antecedentes.
+ */
+export function antecedentesPropios(r: { background_summary?: string | null; current_situation_history?: string | null }): string {
+  const a = (r.background_summary || "").trim();
+  return a === (r.current_situation_history || "").trim() ? "" : a;
+}
+
 /**
  * "Ficha No." que se imprime en la ficha de derivación: el número registrado
  * por el DECE; si no hay, los últimos dígitos del código del expediente
