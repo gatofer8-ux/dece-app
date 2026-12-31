@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { aplicarPropuesta, armarAcciones, catalogoEstrategias, edadNumero, ejecutoresPorCategoria, leerEstrategias, orientacionPorEdad } from "./restitucionAcciones";
-import { DEFAULT_ACCOMPANIMENT_ACTIONS } from "./restitutionPlan";
+import { ACCOMPANIMENT_ACTION_CATEGORIES, DEFAULT_ACCOMPANIMENT_ACTIONS, procesosDelPlan } from "./restitutionPlan";
 
 const json = (e: Record<string, string[]>) => "```json\n" + JSON.stringify({ estrategias: e }) + "\n```";
 
@@ -41,6 +41,14 @@ describe("estrategias del plan de restitución", () => {
     expect(r.PSICOLOGICO_VICTIMA).toContain("riesgo o de crisis");
     expect(r.PSICOLOGICO_FAMILIA).toContain("informe mensual");
     expect(r.PEDAGOGICO_VICTIMA).toBe("- Ajustes razonables.");
+  });
+
+  it("la tabla lleva solo los procesos que quedan, y la IA no devuelve los quitados", () => {
+    expect(procesosDelPlan([])).toEqual(ACCOMPANIMENT_ACTION_CATEGORIES);
+    const quedan = [DEFAULT_ACCOMPANIMENT_ACTIONS[1], DEFAULT_ACCOMPANIMENT_ACTIONS[0]];
+    expect(procesosDelPlan(quedan).map((c) => c.value)).toEqual(["LEGAL", "PSICOLOGICO_VICTIMA"]);
+    const propuesta = DEFAULT_ACCOMPANIMENT_ACTIONS.map((a) => ({ ...a, estrategias: "- Ficticia." }));
+    expect(aplicarPropuesta(quedan, propuesta)).toHaveLength(2);
   });
 
   it("completa los textos iniciales y conserva lo que escribió el profesional", () => {

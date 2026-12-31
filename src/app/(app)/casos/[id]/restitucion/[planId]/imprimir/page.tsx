@@ -21,7 +21,7 @@ import {
   OBJECTIVE_GENERAL_TEXT,
   OBJECTIVES_SPECIFIC_TEXT,
   LEGAL_INSTANCE_CATEGORIES,
-  ACCOMPANIMENT_ACTION_CATEGORIES,
+  procesosDelPlan,
 } from "@/lib/restitutionPlan";
 import { formatDate } from "@/components/ui";
 import { type DualSignatureData } from "@/components/DualSignatureModal";
@@ -626,7 +626,7 @@ export default async function ImprimirPlanRestitucionPage({
               </tr>
             </thead>
             <tbody>
-              {ACCOMPANIMENT_ACTION_CATEGORIES.map((cat) => {
+              {procesosDelPlan(accompanimentActions).map((cat) => {
                 const entry = accompanimentActions.find((a) => a.categoria === cat.value) || {
                   categoria: cat.value,
                   ejecutor: "No aplica",
