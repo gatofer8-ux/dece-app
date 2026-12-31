@@ -12,7 +12,6 @@ import {
   VIOLENCE_TYPE_OPTIONS,
   VIOLENCE_MODALITY_OPTIONS,
   LEGAL_INSTANCE_CATEGORIES,
-  ACCOMPANIMENT_ACTION_CATEGORIES,
   DEFAULT_ACCOMPANIMENT_ACTIONS,
   RISK_FACTORS_CATALOG,
   PERPETRATOR_RELATION_OPTIONS,
@@ -29,6 +28,8 @@ import {
 import type { CaseRestitutionPlanRow, StudentRow, InstitutionRow, SchoolYearRow } from "@/lib/types";
 import VoiceDictationButton from "@/components/VoiceDictationButton";
 import AIAssistButton from "@/components/AIAssistButton";
+import { REGLAS_FACTORES_RIESGO } from "@/lib/restitucionAcciones";
+import AccionesRestitucionEditor from "./AccionesRestitucionEditor";
 import DualSignatureModal, { type DualSignatureData } from "@/components/DualSignatureModal";
 import GuiaArchivoFisico from "@/components/GuiaArchivoFisico";
 
@@ -165,7 +166,6 @@ export default function RestitutionPlanForm({
   const [victims, setVictims] = useState<VictimEntry[]>(defaultVictimList.length > 0 ? defaultVictimList : [{ iniciales: "", cedula: "", edad: "", genero: "", nivel_instruccion: "" }]);
   const [perpetrators, setPerpetrators] = useState<PerpetratorEntry[]>(defaultPerpList.length > 0 ? defaultPerpList : [{ nombre: "", edad: "", sexo: "Masculino", cargo_funcion: "" }]);
   const [legalInstances, setLegalInstances] = useState<LegalInstanceEntry[]>(defaultLegalInstances);
-  const [accompanimentActions, setAccompanimentActions] = useState<AccompanimentActionEntry[]>(defaultAccompActions);
   const [preparedByRole, setPreparedByRole] = useState<string>(initialData?.prepared_by_role || "Analista DECE");
 
   // Estados de firmas duales y custodia física
@@ -381,6 +381,8 @@ export default function RestitutionPlanForm({
               targetId="restitution-risk-factors"
               caseId={caseId}
               fieldLabel="Factores de riesgo individual, familiar, escolar y comunitario"
+              institutionalRules={REGLAS_FACTORES_RIESGO}
+              listaConGuiones
             />
           </div>
         </div>
@@ -874,79 +876,7 @@ export default function RestitutionPlanForm({
       </div>
 
       {/* 8. 2.- Acciones de Acompañamiento y Restitución (Tabla oficial de 8 procesos) */}
-      <div className="border border-slate-200 rounded-xl p-5 space-y-4">
-        <div>
-          <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
-            <span>🤝</span> 2.- Acciones de Acompañamiento y Restitución (describir brevemente los puntos señalados)
-          </h3>
-          <p className="text-xs text-slate-500">
-            Los 8 procesos reglamentarios de intervención y seguimiento integral según normativa oficial.
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          {ACCOMPANIMENT_ACTION_CATEGORIES.map((cat, idx) => {
-            const entry = accompanimentActions.find((a) => a.categoria === cat.value) || {
-              categoria: cat.value,
-              ejecutor: "",
-              num_personas: "1",
-              fecha_inicio: "",
-              fecha_fin: "",
-            };
-
-            return (
-              <div key={cat.value} className="p-3 bg-slate-50 rounded-lg border border-slate-200 space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold text-slate-800">
-                    {idx + 1}. {cat.label}
-                  </p>
-                  <input type="hidden" name="accomp_categoria" value={cat.value} />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                  <div className="sm:col-span-2">
-                    <label className="label text-[11px]">¿QUIÉNES EJECUTARÁN? <span className="text-slate-500 font-normal">(mencione la institución que brindará el servicio)</span></label>
-                    <input
-                      name="accomp_ejecutor"
-                      defaultValue={entry.ejecutor}
-                      placeholder="Ej. DECE / Directivos / Centro de Salud"
-                      className="input text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="label text-[11px]">NÚMERO DE PERSONAS QUE RECIBIRÁN EL ACOMPAÑAMIENTO <span className="text-slate-500 font-normal">(mencione el N° de personas que recibirán el servicio)</span></label>
-                    <input
-                      name="accomp_num_personas"
-                      defaultValue={entry.num_personas}
-                      placeholder="Ej. 1, Paralelo..."
-                      className="input text-xs"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <div>
-                      <label className="label text-[11px]">FECHA DE INICIO <span className="text-slate-500 font-normal">(mencione la fecha de inicio del servicio)</span></label>
-                      <input
-                        name="accomp_fecha_inicio"
-                        defaultValue={entry.fecha_inicio}
-                        placeholder="Ej. 01-09-2025"
-                        className="input text-xs"
-                      />
-                    </div>
-                    <div>
-                      <label className="label text-[11px]">FECHA DE FINALIZACIÓN <span className="text-slate-500 font-normal">(mencione la fecha de finalización del servicio)</span></label>
-                      <input
-                        name="accomp_fecha_fin"
-                        defaultValue={entry.fecha_fin}
-                        placeholder="Ej. Finalización del año lectivo"
-                        className="input text-xs"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <AccionesRestitucionEditor caseId={caseId} inicial={defaultAccompActions} />
 
       {/* 9. Firmas de Responsabilidad */}
       <div className="border border-slate-200 rounded-xl p-5 space-y-4">

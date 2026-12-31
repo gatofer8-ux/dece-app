@@ -262,7 +262,8 @@ export function datosPlanRestitucion18d02(d: {
   const tipos = parseJsonArray<string>(plan.violence_types);
   const modalidad = parseJsonArray<string>(plan.violence_modality);
   const acciones = parseJsonArray<AccompanimentActionEntry>(plan.accompaniment_actions).map((a) => ({
-    titulo: TITULO_PROCESO_18D02[a.categoria] || s(a.categoria),
+    // El formato del distrito no tiene columna de estrategias: van bajo el proceso («describir brevemente…»).
+    titulo: [TITULO_PROCESO_18D02[a.categoria] || s(a.categoria), s(a.estrategias)].filter(Boolean).join("\n"),
     ejecutor: ejecutores(a.ejecutor),
     personas: s(a.num_personas),
     inicio: fechaGuiones(a.fecha_inicio),

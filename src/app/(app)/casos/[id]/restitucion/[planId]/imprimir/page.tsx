@@ -75,6 +75,8 @@ export default async function ImprimirPlanRestitucionPage({
   const perpetrators = parseJsonArray<PerpetratorEntry>(plan.perpetrators);
   const legalInstances = parseJsonArray<LegalInstanceEntry>(plan.legal_instances);
   const accompanimentActions = parseJsonArray<AccompanimentActionEntry>(plan.accompaniment_actions);
+  // Los planes sin estrategias conservan la tabla de cinco columnas.
+  const conEstrategias = accompanimentActions.some((a) => a.estrategias?.trim());
 
   const primaryVictim = victims[0] || {
     iniciales: student.full_name
@@ -601,12 +603,15 @@ export default async function ImprimirPlanRestitucionPage({
           <table className="w-full border-collapse border border-black text-[9.5px] mb-6">
             <thead>
               <tr style={{ backgroundColor: "#9CC2E5" }} className="bg-[#9CC2E5] font-bold text-center text-[9px] uppercase leading-tight">
-                <th className="border border-black px-1.5 py-1.5 w-[26%]">PROCESO IMPLEMENTADO</th>
-                <th className="border border-black px-1.5 py-1.5 w-[28%]">
+                <th className={`border border-black px-1.5 py-1.5 ${conEstrategias ? "w-[16%]" : "w-[26%]"}`}>PROCESO IMPLEMENTADO</th>
+                <th className={`border border-black px-1.5 py-1.5 ${conEstrategias ? "w-[22%]" : "w-[28%]"}`}>
                   ¿QUIÉNES EJECUTARÁN?<br />
                   <span className="text-[8px] font-normal lowercase">(mencione la institución que brindará el servicio)</span>
                 </th>
-                <th className="border border-black px-1.5 py-1.5 w-[16%]">
+                {conEstrategias && (
+                  <th className="border border-black px-1.5 py-1.5 w-[28%]">¿QUÉ ESTRATEGIAS SE IMPLEMENTARÁN PARA EL ACOMPAÑAMIENTO?</th>
+                )}
+                <th className={`border border-black px-1.5 py-1.5 ${conEstrategias ? "w-[12%]" : "w-[16%]"}`}>
                   NÚMERO DE PERSONAS QUE RECIBIRÁN EL ACOMPAÑAMIENTO<br />
                   <span className="text-[8px] font-normal lowercase">(mencione el N° de personas que recibirán el servicio)</span>
                 </th>
@@ -634,6 +639,7 @@ export default async function ImprimirPlanRestitucionPage({
                   <tr key={cat.value}>
                     <td className="border border-black px-1.5 py-1 font-medium">{cat.label}</td>
                     <td className="border border-black px-1.5 py-1 whitespace-pre-wrap">{entry.ejecutor || "No aplica"}</td>
+                    {conEstrategias && <td className="border border-black px-1.5 py-1 whitespace-pre-wrap">{entry.estrategias || "No aplica"}</td>}
                     <td className="border border-black px-1 py-1 text-center">{entry.num_personas || "1"}</td>
                     <td className="border border-black px-1 py-1 text-center">{entry.fecha_inicio || "—"}</td>
                     <td className="border border-black px-1 py-1 text-center">{entry.fecha_fin || "—"}</td>
@@ -653,7 +659,7 @@ export default async function ImprimirPlanRestitucionPage({
                   </p>
                 </td>
                 <td className="border border-black px-2 py-2 text-center font-bold">Nombre</td>
-                <td colSpan={2} className="border border-black px-2 py-2 font-semibold">
+                <td colSpan={conEstrategias ? 3 : 2} className="border border-black px-2 py-2 font-semibold">
                   {plan.prepared_by_name || "[COMPLETAR]"}
                 </td>
                 <td className="border border-black px-2 py-2">
@@ -672,7 +678,7 @@ export default async function ImprimirPlanRestitucionPage({
                     </p>
                   </td>
                   <td className="border border-black px-2 py-2 text-center font-bold">Nombre</td>
-                  <td colSpan={2} className="border border-black px-2 py-2 font-semibold">
+                  <td colSpan={conEstrategias ? 3 : 2} className="border border-black px-2 py-2 font-semibold">
                     {plan.reviewed_coordinator_name || "[COMPLETAR]"}
                   </td>
                   <td className="border border-black px-2 py-2">
@@ -691,7 +697,7 @@ export default async function ImprimirPlanRestitucionPage({
                   </p>
                 </td>
                 <td className="border border-black px-2 py-2 text-center font-bold">Nombre</td>
-                <td colSpan={2} className="border border-black px-2 py-2 font-semibold">
+                <td colSpan={conEstrategias ? 3 : 2} className="border border-black px-2 py-2 font-semibold">
                   {plan.reviewed_authority_name || institution?.rector_name || "[COMPLETAR]"}
                 </td>
                 <td className="border border-black px-2 py-2">
@@ -709,7 +715,7 @@ export default async function ImprimirPlanRestitucionPage({
                   </p>
                 </td>
                 <td className="border border-black px-2 py-2 text-center font-bold">Nombre</td>
-                <td colSpan={2} className="border border-black px-2 py-2 font-semibold">
+                <td colSpan={conEstrategias ? 3 : 2} className="border border-black px-2 py-2 font-semibold">
                   {plan.approved_by_name || "[COMPLETAR]"}
                 </td>
                 <td className="border border-black px-2 py-2">

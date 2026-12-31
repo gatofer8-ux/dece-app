@@ -826,15 +826,22 @@ export async function generateRestitutionPlanDocx(data: {
     });
   };
 
+  const conEstrategias = accompanimentActions.some((x) => x.estrategias?.trim());
+  const lineas = (texto?: string) =>
+    (texto?.trim() || "No aplica").split("\n").map((t) => new Paragraph({ children: [new TextRun({ text: t.trim(), font: FONT_NAME, size: 15 })] }));
+
   const t2Rows: TableRow[] = [
-    // Header 5 columnas
+    // Encabezado: 5 columnas; 6 si el plan tiene estrategias
     new TableRow({
       children: [
-        new TableCell({ width: { size: 2470, type: WidthType.DXA }, shading: { fill: HEADER_FILL }, margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "PROCESO IMPLEMENTADO", bold: true, font: FONT_NAME, size: 15 })] })] }),
-        new TableCell({ width: { size: 2660, type: WidthType.DXA }, shading: { fill: HEADER_FILL }, margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "¿QUIÉNES EJECUTARÁN?\n(mencione la institución que brindará el servicio)", bold: true, font: FONT_NAME, size: 14 })] })] }),
-        new TableCell({ width: { size: 1520, type: WidthType.DXA }, shading: { fill: HEADER_FILL }, margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "NÚMERO DE PERSONAS\n(que recibirán el servicio)", bold: true, font: FONT_NAME, size: 14 })] })] }),
-        new TableCell({ width: { size: 1425, type: WidthType.DXA }, shading: { fill: HEADER_FILL }, margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "FECHA DE INICIO\n(del servicio)", bold: true, font: FONT_NAME, size: 14 })] })] }),
-        new TableCell({ width: { size: 1425, type: WidthType.DXA }, shading: { fill: HEADER_FILL }, margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "FECHA DE FINALIZACIÓN\n(del servicio)", bold: true, font: FONT_NAME, size: 14 })] })] }),
+        new TableCell({ width: { size: conEstrategias ? 1700 : 2470, type: WidthType.DXA }, shading: { fill: HEADER_FILL }, margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "PROCESO IMPLEMENTADO", bold: true, font: FONT_NAME, size: 15 })] })] }),
+        new TableCell({ width: { size: conEstrategias ? 2150 : 2660, type: WidthType.DXA }, shading: { fill: HEADER_FILL }, margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "¿QUIÉNES EJECUTARÁN?\n(mencione la institución que brindará el servicio)", bold: true, font: FONT_NAME, size: 14 })] })] }),
+        ...(conEstrategias
+          ? [new TableCell({ width: { size: 2300, type: WidthType.DXA }, shading: { fill: HEADER_FILL }, margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "¿QUÉ ESTRATEGIAS SE IMPLEMENTARÁN PARA EL ACOMPAÑAMIENTO?", bold: true, font: FONT_NAME, size: 14 })] })] })]
+          : []),
+        new TableCell({ width: { size: conEstrategias ? 1150 : 1520, type: WidthType.DXA }, shading: { fill: HEADER_FILL }, margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "NÚMERO DE PERSONAS\n(que recibirán el servicio)", bold: true, font: FONT_NAME, size: 14 })] })] }),
+        new TableCell({ width: { size: conEstrategias ? 1100 : 1425, type: WidthType.DXA }, shading: { fill: HEADER_FILL }, margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "FECHA DE INICIO\n(del servicio)", bold: true, font: FONT_NAME, size: 14 })] })] }),
+        new TableCell({ width: { size: conEstrategias ? 1100 : 1425, type: WidthType.DXA }, shading: { fill: HEADER_FILL }, margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "FECHA DE FINALIZACIÓN\n(del servicio)", bold: true, font: FONT_NAME, size: 14 })] })] }),
       ],
     }),
     // Filas dinámicas de acciones
@@ -850,7 +857,8 @@ export async function generateRestitutionPlanDocx(data: {
       return new TableRow({
         children: [
           new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: cat.label, font: FONT_NAME, size: 15 })] })] }),
-          new TableCell({ margins: cellMargins, children: [new Paragraph({ children: [new TextRun({ text: entry.ejecutor || "No aplica", font: FONT_NAME, size: 15 })] })] }),
+          new TableCell({ margins: cellMargins, children: lineas(entry.ejecutor) }),
+          ...(conEstrategias ? [new TableCell({ margins: cellMargins, children: lineas(entry.estrategias) })] : []),
           new TableCell({ margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: entry.num_personas || "1", font: FONT_NAME, size: 15 })] })] }),
           new TableCell({ margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: entry.fecha_inicio || "—", font: FONT_NAME, size: 15 })] })] }),
           new TableCell({ margins: cellMargins, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: entry.fecha_fin || "—", font: FONT_NAME, size: 15 })] })] }),
@@ -874,7 +882,7 @@ export async function generateRestitutionPlanDocx(data: {
           children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Nombre", bold: true, font: FONT_NAME, size: 15 })] })],
         }),
         new TableCell({
-          columnSpan: 2,
+          columnSpan: conEstrategias ? 3 : 2,
           margins: cellMargins,
           children: [new Paragraph({ children: [new TextRun({ text: plan.prepared_by_name || "[COMPLETAR]", bold: true, font: FONT_NAME, size: 15 })] })],
         }),
@@ -899,7 +907,7 @@ export async function generateRestitutionPlanDocx(data: {
                 children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Nombre", bold: true, font: FONT_NAME, size: 15 })] })],
               }),
               new TableCell({
-                columnSpan: 2,
+                columnSpan: conEstrategias ? 3 : 2,
                 margins: cellMargins,
                 children: [new Paragraph({ children: [new TextRun({ text: plan.reviewed_coordinator_name || "[COMPLETAR]", bold: true, font: FONT_NAME, size: 15 })] })],
               }),
@@ -924,7 +932,7 @@ export async function generateRestitutionPlanDocx(data: {
           children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Nombre", bold: true, font: FONT_NAME, size: 15 })] })],
         }),
         new TableCell({
-          columnSpan: 2,
+          columnSpan: conEstrategias ? 3 : 2,
           margins: cellMargins,
           children: [new Paragraph({ children: [new TextRun({ text: plan.reviewed_authority_name || institution?.rector_name || "[COMPLETAR]", bold: true, font: FONT_NAME, size: 15 })] })],
         }),
@@ -947,7 +955,7 @@ export async function generateRestitutionPlanDocx(data: {
           children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "Nombre", bold: true, font: FONT_NAME, size: 15 })] })],
         }),
         new TableCell({
-          columnSpan: 2,
+          columnSpan: conEstrategias ? 3 : 2,
           margins: cellMargins,
           children: [new Paragraph({ children: [new TextRun({ text: plan.approved_by_name || "[COMPLETAR]", bold: true, font: FONT_NAME, size: 15 })] })],
         }),

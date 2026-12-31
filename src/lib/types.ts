@@ -712,7 +712,7 @@ export interface CaseRestitutionPlanRow {
   perpetrators: string; // JSON {nombre, edad, cargo_funcion}[]
   report_narrative: string | null;
   legal_instances: string; // JSON {instancia, fecha_denuncia, numero_denuncia, medidas, estado}[]
-  accompaniment_actions: string; // JSON {categoria, ejecutor, num_personas, fecha_inicio, fecha_fin}[]
+  accompaniment_actions: string; // JSON {categoria, ejecutor, estrategias?, num_personas, fecha_inicio, fecha_fin}[]
   prepared_by_name: string | null;
   prepared_by_email?: string | null;
   prepared_by_role?: string | null;

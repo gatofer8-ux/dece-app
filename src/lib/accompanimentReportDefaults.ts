@@ -46,7 +46,7 @@ export function getAccompanimentPrefill(
           (a) =>
             `• ${a.categoria || "Acción"}: a cargo de ${a.ejecutor || "—"}${
               a.fecha_inicio ? `, desde ${a.fecha_inicio}` : ""
-            }${a.fecha_fin ? ` hasta ${a.fecha_fin}` : ""}.`
+            }${a.fecha_fin ? ` hasta ${a.fecha_fin}` : ""}.${a.estrategias ? ` ${a.estrategias.replace(/\s*\n\s*-?\s*/g, " ").replace(/^-\s*/, "")}` : ""}`
         )
         .join("\n");
     } catch {

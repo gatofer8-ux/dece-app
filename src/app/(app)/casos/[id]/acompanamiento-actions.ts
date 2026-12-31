@@ -213,7 +213,7 @@ export async function draftAccompanimentField(
           const fIni = pa.fecha_inicio || "";
           const fFin = pa.fecha_fin ? ` hasta ${pa.fecha_fin}` : "";
           actionItems.push(
-            `• ${fIni ? `[Fecha: desde ${fIni}${fFin}] ` : ""}${pa.categoria || "Acción planificada"}: a cargo de ${pa.ejecutor || "DECE"}. ${pa.descripcion || pa.accion || ""}`
+            `• ${fIni ? `[Fecha: desde ${fIni}${fFin}] ` : ""}${pa.categoria || "Acción planificada"}: a cargo de ${pa.ejecutor || "DECE"}. ${pa.estrategias || pa.descripcion || pa.accion || ""}`
           );
         }
       } catch {

@@ -67,6 +67,8 @@ export const ACCOMPANIMENT_ACTION_CATEGORIES = [
 export interface AccompanimentActionEntry {
   categoria: string; // value de ACCOMPANIMENT_ACTION_CATEGORIES
   ejecutor: string;
+  /** «¿Qué estrategias se implementarán?»: una por línea. Los planes anteriores no la tienen. */
+  estrategias?: string;
   num_personas: string;
   fecha_inicio: string;
   fecha_fin: string;

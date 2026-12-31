@@ -17,6 +17,8 @@ export interface AIAssistButtonProps {
   relatedFieldIds?: string[];
   onResult?: (text: string) => void;
   compact?: boolean;
+  /** El formato usa listas con guion: la limpieza común de la IA las convierte en numeradas. */
+  listaConGuiones?: boolean;
 }
 
 export default function AIAssistButton({
@@ -31,6 +33,7 @@ export default function AIAssistButton({
   relatedFieldIds,
   onResult,
   compact = false,
+  listaConGuiones = false,
 }: AIAssistButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -143,7 +146,7 @@ export default function AIAssistButton({
         return;
       }
 
-      setAiProposal(res.text);
+      setAiProposal(listaConGuiones ? (res.text).replace(/^\d+\.\s+/gm, "- ") : res.text);
       setAppliedStrategy(res.strategy);
       setDetectedIntentLabel(res.detectedIntent);
       setAppliedConstraints(res.extractedConstraints || []);

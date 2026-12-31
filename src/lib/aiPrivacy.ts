@@ -66,7 +66,7 @@ function escapeRegExp(s: string): string {
 }
 
 /** Reemplaza cada token "significativo" de `fullName` por `placeholder`. */
-function redactName(text: string, fullName: string | null | undefined, placeholder: string): string {
+export function redactName(text: string, fullName: string | null | undefined, placeholder: string): string {
   if (!fullName) return text;
   let out = text;
   const tokens = fullName
