@@ -117,6 +117,17 @@ export function StatCard({
   );
 }
 
+/** Desfase fijo de Ecuador continental (America/Guayaquil, sin horario de verano). */
+const ECUADOR_UTC_OFFSET = "-05:00";
+
+/**
+ * Convierte una fecha almacenada en un Date.
+ * - "YYYY-MM-DD": mediodía UTC (evita saltos de día al formatear).
+ * - "YYYY-MM-DDTHH:mm[:ss[.sss]]" sin zona (valor de <input type="datetime-local">):
+ *   hora local de Ecuador (UTC-5).
+ * - "YYYY-MM-DD HH:MM:SS" (SQLite datetime('now')): UTC.
+ * - Valores con "Z" u offset explícito: se respetan.
+ */
 export function parseUtcDate(value?: string | null): Date | null {
   if (!value) return null;
   const s = String(value).trim();
@@ -124,6 +135,10 @@ export function parseUtcDate(value?: string | null): Date | null {
   if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
     const [y, m, d] = s.split("-").map(Number);
     return new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+  }
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)) {
+    const dt = new Date(`${s}${ECUADOR_UTC_OFFSET}`);
+    return isNaN(dt.getTime()) ? null : dt;
   }
   const iso = s.endsWith("Z") || s.includes("+") || /-\d{2}:\d{2}$/.test(s)
     ? s
